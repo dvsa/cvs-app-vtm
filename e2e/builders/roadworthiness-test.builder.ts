@@ -1,12 +1,10 @@
-import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
 import type { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
 import type { TechRecordType } from '@dvsa/cvs-type-definitions/types/v3/tech-record/tech-record-verb-vehicle-type';
 import type { CreatedTechnicalRecord } from '../api/technical-records.api';
 import type { TestVisit } from '../api/test-results.api';
-import { ContingencyTestBuilder } from './contingency-test.builder';
-import { registrationPlateDefect, trailerCouplingDefect } from './helpers/test-defects';
+import { DefectBasedTestBuilder } from './defect-based-test.builder';
 
-export class RoadworthinessTestBuilder extends ContingencyTestBuilder {
+export class RoadworthinessTestBuilder extends DefectBasedTestBuilder {
 	constructor(
 		vehicle: TechRecordType<'hgv' | 'trl', 'put'>,
 		reference: CreatedTechnicalRecord,
@@ -26,28 +24,6 @@ export class RoadworthinessTestBuilder extends ContingencyTestBuilder {
 
 	withWeights(weights: NonNullable<TestResultSchema['weights']>): this {
 		this.record.weights = structuredClone(weights);
-		return this;
-	}
-
-	pass(): this {
-		this.record.testTypes[0].testResult = TestResults.PASS;
-		this.record.testTypes[0].defects = [];
-		return this;
-	}
-
-	override fail(): this {
-		super.fail();
-		this.record.testTypes[0].defects = [
-			this.record.vehicleType === 'trl' ? trailerCouplingDefect() : registrationPlateDefect(),
-		];
-		return this;
-	}
-
-	prs(): this {
-		this.record.testTypes[0].testResult = TestResults.PRS;
-		this.record.testTypes[0].defects = [
-			this.record.vehicleType === 'trl' ? trailerCouplingDefect(true) : registrationPlateDefect(true),
-		];
 		return this;
 	}
 }

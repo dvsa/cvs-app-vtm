@@ -60,3 +60,33 @@ export function trailerCouplingDefect(prs = false): DefectDetailsSchema {
 		metadata: { category: { additionalInfo: { location: {}, notes: false } } },
 	};
 }
+
+export function brakePerformanceDefect(): DefectDetailsSchema {
+	return {
+		imNumber: 71,
+		imDescription: 'Service Brake Performance',
+		itemNumber: 1,
+		itemDescription: 'All Roller Brake Test Machines:',
+		deficiencyRef: '71.1.a',
+		deficiencyId: 'a',
+		deficiencySubId: null,
+		deficiencyCategory: 'major',
+		deficiencyText: 'A brake on any wheel binding.',
+		stdForProhibition: false,
+		prs: false,
+		prohibitionIssued: false,
+		additionalInformation: {
+			location: {
+				vertical: null,
+				horizontal: null,
+				lateral: 'nearside',
+				longitudinal: null,
+				rowNumber: null,
+				seatNumber: null,
+				axleNumber: 1,
+			},
+			notes: 'Brake binding on axle 1',
+		},
+		metadata: { category: { additionalInfo: { location: {}, notes: false } } },
+	};
+}

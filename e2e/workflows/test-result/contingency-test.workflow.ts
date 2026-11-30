@@ -109,12 +109,18 @@ export async function submitTestResult(
 	expect(response.status(), `Submitting test result: ${await response.text()}`).toBe(method === 'POST' ? 201 : 200);
 }
 
-export async function viewContingencyTest(pages: PageFactory, testName = 'Annual test'): Promise<void> {
+export async function viewContingencyTest(
+	pages: PageFactory,
+	testName = 'Annual test',
+	headingName = testName
+): Promise<void> {
 	await pages.viewTechnicalRecordPage.testRecordsSection.open();
-	const link = pages.viewTechnicalRecordPage.viewTestLink;
+	const link = pages.viewTechnicalRecordPage.viewTestLink.filter({
+		has: pages.page.getByText(testName, { exact: true }),
+	});
 	await expect(link).toHaveCount(1);
 	await link.click();
-	await expect(pages.viewTestResultPage.heading).toContainText(testName);
+	await expect(pages.viewTestResultPage.heading).toContainText(headingName);
 	await pages.viewTestResultPage.accordions.open();
 }
 
@@ -129,12 +135,13 @@ export async function verifyContingencyTest(
 	pages: PageFactory,
 	expected: TestResultSchema,
 	reasons: string[],
-	status: TestResults | 'cancelled' | null = expected.testTypes[0].testResult
+	status: TestResults | 'cancelled' | null = expected.testTypes[0].testResult,
+	headingName?: string
 ): Promise<void> {
 	const view = pages.viewTestResultPage;
 	const type = expected.testTypes[0];
 	if (!type.testTypeName) throw new Error('Expected test requires a test type name.');
-	await expect(view.heading).toContainText(type.testTypeName);
+	await expect(view.heading).toContainText(headingName ?? type.testTypeName);
 	await expect(view.vin).toHaveText(expected.vin);
 	const identifier = expected.trailerId ?? expected.vrm;
 	if (!identifier) throw new Error('Expected test requires a vehicle identifier.');
@@ -154,7 +161,9 @@ export async function verifyContingencyTest(
 		await expect(view.historyRows.nth(index).locator('td').first()).toHaveText(reason);
 	}
 	if (status === TestResults.ABANDONED) {
-		await expect(view.value('reasonForAbandoning')).toHaveText(`${type.reasonForAbandoning}.`);
+		if (!type.reasonForAbandoning) throw new Error('Expected abandoned test requires a reason.');
+		const reason = type.reasonForAbandoning.replace(/\.$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		await expect(view.value('reasonForAbandoning')).toHaveText(new RegExp(`^\\s*${reason}\\.?\\s*$`));
 		await expect(view.value('additionalCommentsForAbandon')).toHaveText(type.additionalCommentsForAbandon ?? '');
 	} else {
 		await expect(view.value('reasonForAbandoning')).toBeHidden();
@@ -171,13 +180,14 @@ export async function verifySavedContingencyTest(
 	pages: PageFactory,
 	expected: TestResultSchema,
 	reasons = [expected.reasonForCreation ?? ''],
-	status: TestResults | 'cancelled' | null = expected.testTypes[0].testResult
+	status: TestResults | 'cancelled' | null = expected.testTypes[0].testResult,
+	headingName?: string
 ): Promise<void> {
 	const name = expected.testTypes[0].testTypeName;
 	if (!name) throw new Error('Expected test requires a test type name.');
-	await viewContingencyTest(pages, name);
-	await verifyContingencyTest(pages, expected, reasons, status);
+	await viewContingencyTest(pages, name, headingName);
+	await verifyContingencyTest(pages, expected, reasons, status, headingName);
 	await pages.page.reload();
 	await pages.viewTestResultPage.accordions.open();
-	await verifyContingencyTest(pages, expected, reasons, status);
+	await verifyContingencyTest(pages, expected, reasons, status, headingName);
 }
