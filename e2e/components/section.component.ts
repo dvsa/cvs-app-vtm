@@ -2,7 +2,7 @@ import { Locator, Page } from '@playwright/test';
 import { Accordion } from './accordion.component';
 
 export type SectionFields<Values> = {
-	[Key in keyof Values]: { fill(value: Values[Key]): Promise<void> };
+	[Key in keyof Values]: { fill(value: Values[Key]): Promise<void>; locator?: Locator };
 };
 
 export type SectionValues<Fields> = {
@@ -11,6 +11,14 @@ export type SectionValues<Fields> = {
 
 export type NullableSectionValues<Values> = { [Key in keyof Values]?: Values[Key] | null };
 
+export async function waitForLegacyFormUpdate(locator: Locator): Promise<void> {
+	await locator.evaluate(async (element) => {
+		if (!element.closest('app-dynamic-form-group')) return;
+		// Legacy dynamic-form-group emits to the store after debounceTime(400).
+		await new Promise<void>((resolve) => setTimeout(resolve, 450));
+	});
+}
+
 export async function fillFields<Values>(
 	fields: SectionFields<Values>,
 	values: NullableSectionValues<Values>
@@ -18,7 +26,13 @@ export async function fillFields<Values>(
 	for (const key in values) {
 		if (!Object.hasOwn(fields, key)) throw new Error(`Unknown section field "${key}".`);
 		const value = values[key];
-		if (value != null) await fields[key].fill(value);
+		if (value != null) {
+			await fields[key].fill(value);
+			const field = fields[key];
+			if (field.locator) {
+				await waitForLegacyFormUpdate(field.locator);
+			}
+		}
 	}
 }
 
@@ -47,8 +61,13 @@ export class Section extends Accordion {
 	readonly content: Locator;
 
 	constructor(scope: Page | Locator, id: string) {
-		super(scope, `accordion-control-${id}`);
-		this.content = scope.locator(`[id=${JSON.stringify(`accordion-details-${id}`)}]`);
+		const legacyId = `${id.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())}Section`;
+		super(scope, [`accordion-control-${id}`, `accordion-control-${legacyId}`]);
+		this.content = scope.locator(
+			[`accordion-details-${id}`, `accordion-details-${legacyId}`]
+				.map((value) => `[id=${JSON.stringify(value)}]`)
+				.join(', ')
+		);
 	}
 }
 

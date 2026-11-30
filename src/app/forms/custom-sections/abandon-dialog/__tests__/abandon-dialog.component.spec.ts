@@ -1,3 +1,5 @@
+import { createMockTestResult } from '@/src/mocks/test-result.mock';
+import { createMockTestType } from '@/src/mocks/test-type.mock';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -91,6 +93,28 @@ describe('AbandonDialogComponent', () => {
 	});
 
 	describe('handleFormChange', () => {
+		it('merges abandonment details without mutating frozen test state', () => {
+			const original = createMockTestResult({ testTypes: [createMockTestType({ testTypeId: '30' })] });
+			Object.freeze(original.testTypes[0]);
+			Object.freeze(original.testTypes);
+			Object.freeze(original);
+			fixture.componentRef.setInput('testResult', original);
+			const emitSpy = vi.spyOn(component.newTestResult, 'emit');
+			const details = {
+				reasonForAbandoning: 'Current Health and Safety legislation cannot be met in testing the vehicle',
+				additionalCommentsForAbandon: 'Unsafe access',
+			};
+
+			component.handleFormChange({ testTypes: [details] });
+
+			expect(emitSpy).toHaveBeenCalledWith(
+				expect.objectContaining({
+					testTypes: [expect.objectContaining({ ...details, testTypeId: original.testTypes[0].testTypeId })],
+				})
+			);
+			expect(original.testTypes[0].reasonForAbandoning).not.toBe(details.reasonForAbandoning);
+		});
+
 		it('should emit the merged test result when the event has keys', () => {
 			const mockTestResult = { vin: 'ABC123', testTypes: [{ testTypeId: 'foobar' }] } as TestResultSchema;
 			fixture.componentRef.setInput('testResult', mockTestResult);

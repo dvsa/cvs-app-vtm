@@ -1,7 +1,9 @@
 import type { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
 import { expect } from '@playwright/test';
 import type { CreatedTechnicalRecord } from '../../api/technical-records.api';
+import { type SectionValues, waitForLegacyFormUpdate } from '../../components/section.component';
 import type { PageFactory } from '../../page-objects/page.factory';
+import type { TestSection } from '../../page-objects/test-result/sections/test.section';
 import { openTechnicalRecord } from '../technical-record/open-technical-record.workflow';
 import { addDefect } from './defects/add-defect.workflow';
 
@@ -17,7 +19,11 @@ export async function startContingencyTest(
 	await expect(pages.createTestResultPage.reviewButton.locator).toBeVisible();
 }
 
-export async function fillContingencyTest(pages: PageFactory, record: TestResultSchema): Promise<void> {
+export async function fillContingencyTest(
+	pages: PageFactory,
+	record: TestResultSchema,
+	testFields: Partial<SectionValues<TestSection['fields']>> = {}
+): Promise<void> {
 	const form = pages.createTestResultPage;
 	const type = record.testTypes[0];
 	for (const defect of type.defects) await addDefect(pages, defect);
@@ -31,12 +37,15 @@ export async function fillContingencyTest(pages: PageFactory, record: TestResult
 		contingencyTestNumber: record.contingencyTestNumber,
 		testTypeStartTimestamp: type.testTypeStartTimestamp,
 		testTypeEndTimestamp: type.testTypeEndTimestamp,
+		...testFields,
 	});
-	await form.seatbelts.fill({
-		seatbeltInstallationCheckDate: type.seatbeltInstallationCheckDate,
-		numberOfSeatbeltsFitted: type.numberOfSeatbeltsFitted,
-		lastSeatbeltInstallationCheckDate: type.lastSeatbeltInstallationCheckDate,
-	});
+	if (type.seatbeltInstallationCheckDate != null) {
+		await form.seatbelts.fill({
+			seatbeltInstallationCheckDate: type.seatbeltInstallationCheckDate,
+			numberOfSeatbeltsFitted: type.numberOfSeatbeltsFitted,
+			lastSeatbeltInstallationCheckDate: type.lastSeatbeltInstallationCheckDate,
+		});
+	}
 	await form.visit.fill({
 		testStationPNumber: `${record.testStationName} - ${record.testStationPNumber}`,
 		testerStaffId: record.testerName,
@@ -60,7 +69,9 @@ export async function abandonContingencyTest(pages: PageFactory, record: TestRes
 		throw new Error('Abandonment scenario requires a reason and notes.');
 	}
 	await abandon.reasons.fill([type.reasonForAbandoning]);
+	await waitForLegacyFormUpdate(abandon.reasons.locator);
 	await abandon.notes.fill(type.additionalCommentsForAbandon);
+	await waitForLegacyFormUpdate(abandon.notes.locator);
 	await submitContingencyChange(pages, 'POST', () => abandon.submitButton.click());
 }
 
@@ -90,12 +101,12 @@ export async function submitTestResult(
 	expect(response.status(), `Submitting test result: ${await response.text()}`).toBe(method === 'POST' ? 201 : 200);
 }
 
-export async function viewContingencyTest(pages: PageFactory): Promise<void> {
+export async function viewContingencyTest(pages: PageFactory, testName = 'Annual test'): Promise<void> {
 	await pages.viewTechnicalRecordPage.testRecordsSection.open();
 	const link = pages.viewTechnicalRecordPage.viewTestLink;
 	await expect(link).toHaveCount(1);
 	await link.click();
-	await expect(pages.viewTestResultPage.heading).toContainText('Annual test');
+	await expect(pages.viewTestResultPage.heading).toContainText(testName);
 	await pages.viewTestResultPage.accordions.open();
 }
 

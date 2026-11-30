@@ -11,7 +11,7 @@ import { ValidatorNames } from '@models/validators.enum';
 import { FormNode, FormNodeEditTypes, FormNodeTypes } from '@services/dynamic-forms/dynamic-form.types';
 import { SpecialRefData } from '@services/multi-options/multi-options.service';
 import { TestRecordsService } from '@services/test-records/test-records.service';
-import { merge } from 'lodash-es';
+import { cloneDeep, merge } from 'lodash-es';
 import { BaseDialogComponent } from '../../../components/base-dialog/base-dialog.component';
 import { ButtonGroupComponent } from '../../../components/button-group/button-group.component';
 import { ButtonComponent } from '../../../components/button/button.component';
@@ -103,7 +103,7 @@ export class AbandonDialogComponent extends BaseDialogComponent implements OnIni
 
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	handleFormChange(event: any) {
-		const latestTest = merge(this.testResult(), event);
+		const latestTest = merge(cloneDeep(this.testResult()), event);
 		if (latestTest && Object.keys(latestTest).length > 0) {
 			this.newTestResult.emit(latestTest);
 		}
