@@ -24,9 +24,9 @@ export class AnnualFirstTestBuilder extends DefectBasedTestBuilder {
 		return this;
 	}
 
-	documentsIssuedCentrally(): this {
+	documentsIssuedCentrally(required = true): this {
 		if (!this.record.testTypes[0].centralDocs) throw new Error('Only first tests offer central document issue.');
-		this.record.testTypes[0].centralDocs.issueRequired = true;
-		return this.withNotes('First test documents must be issued centrally');
+		this.record.testTypes[0].centralDocs.issueRequired = required;
+		return required ? this.withNotes('First test documents must be issued centrally') : this;
 	}
 }

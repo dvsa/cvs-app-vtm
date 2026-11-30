@@ -201,7 +201,16 @@ async function verifyDetails(pages: PageFactory, expected: TestResultSchema, sav
 	} else {
 		await expect(pages.viewTestResultPage.value('vehicleLoadStatus')).toBeHidden();
 	}
-	if (type.centralDocs) expect(savedType.centralDocs?.issueRequired).toBe(type.centralDocs.issueRequired);
+	if (type.centralDocs) {
+		expect(savedType.centralDocs?.issueRequired).toBe(type.centralDocs.issueRequired);
+		if (type.testResult === TestResults.FAIL) {
+			await expect(pages.viewTestResultPage.value('issueRequired')).toBeHidden();
+		} else {
+			await expect(pages.viewTestResultPage.value('issueRequired')).toHaveText(
+				type.centralDocs.issueRequired ? 'Yes' : 'No'
+			);
+		}
+	}
 	for (const field of ['testExpiryDate', 'testAnniversaryDate'] as const) {
 		const date = type[field]?.slice(0, 10);
 		if (!date) continue;
@@ -256,6 +265,16 @@ async function createTest(
 	} else {
 		await submitContingencyTest(pages, 'POST');
 	}
+	return verifyCreatedTest(pages, record, scenario, expected, api);
+}
+
+async function verifyCreatedTest(
+	pages: PageFactory,
+	record: CreatedTechnicalRecord,
+	scenario: AnnualFirstScenario,
+	expected: TestResultSchema,
+	api: TestResultsApi
+) {
 	await verifySavedContingencyTest(
 		pages,
 		expected,
@@ -265,7 +284,41 @@ async function createTest(
 	);
 	const id = new URL(pages.page.url()).pathname.match(/\/test-result\/([^/]+)\//)?.[1];
 	if (!id) throw new Error('Saved test URL must contain the test result ID.');
-	await verifyDetails(pages, expected, await api.get(record.systemNumber, id));
+	const saved = await api.get(record.systemNumber, id);
+	await verifyDetails(pages, expected, saved);
+	return saved;
+}
+
+async function verifyAmendedTest(
+	pages: PageFactory,
+	original: TestResultSchema,
+	expected: TestResultSchema,
+	api: TestResultsApi
+) {
+	const originalResult = original.testTypes[0].testResult;
+	if (!originalResult) throw new Error('Amendment verification requires the original test result.');
+	const reasons = [expected.reasonForCreation ?? '', original.reasonForCreation ?? ''];
+	for (const reload of [false, true]) {
+		if (reload) await pages.page.reload();
+		await pages.viewTestResultPage.accordions.open();
+		await verifyContingencyTest(pages, expected, reasons);
+	}
+	const saved = await api.get(original.systemNumber, original.testResultId);
+	await verifyDetails(pages, expected, saved);
+	expect(saved.testHistory).toHaveLength(1);
+	expect(saved.testHistory?.[0].testTypes[0].testResult).toBe(original.testTypes[0].testResult);
+	if (original.testTypes[0].centralDocs) {
+		expect(saved.testHistory?.[0].testTypes[0].centralDocs).toEqual(original.testTypes[0].centralDocs);
+	}
+	await pages.viewTestResultPage.historyRows.nth(1).getByRole('link', { name: 'View', exact: true }).click();
+	await expect(pages.viewTestResultPage.result).toHaveText(new RegExp(`^\\s*${originalResult}\\s*$`, 'i'));
+	await pages.viewTestResultPage.accordions.open();
+	await verifyContingencyTest(pages, original, []);
+	if (original.testTypes[0].centralDocs && original.testTypes[0].testResult === TestResults.PASS) {
+		await expect(pages.viewTestResultPage.value('issueRequired')).toHaveText(
+			original.testTypes[0].centralDocs.issueRequired ? 'Yes' : 'No'
+		);
+	}
 }
 
 test.describe(
@@ -278,132 +331,266 @@ test.describe(
 
 		for (const vehicle of vehicles) {
 			for (const type of types) {
-				test.describe(`${vehicle.vehicleType.toUpperCase()} ${vehicle.axles} axle ${type.name}`, () => {
-					const scenario = { ...vehicle, type };
-					test.use({ scenario });
-					test('creates a PASS with the correct test type and persisted details', async ({
-						page,
-						annualFirst,
-						testResultsApi,
-					}) => {
-						await createTest(
-							new PageFactory(page),
-							annualFirst.record,
-							scenario,
-							annualFirst.builder.build(),
-							testResultsApi
-						);
-					});
-				});
+				test.describe(
+					`${vehicle.vehicleType.toUpperCase()} ${vehicle.axles} axle ${type.name}`,
+					{
+						tag: type.centralDocs ? ['@group-9-10-central-docs'] : [],
+					},
+					() => {
+						const scenario = { ...vehicle, type };
+						test.use({ scenario });
+						test('creates a PASS with the correct test type and persisted details', async ({
+							page,
+							annualFirst,
+							testResultsApi,
+						}) => {
+							await createTest(
+								new PageFactory(page),
+								annualFirst.record,
+								scenario,
+								annualFirst.builder.build(),
+								testResultsApi
+							);
+						});
+						if (type.centralDocs) {
+							test('creates a PASS with documents issued centrally', async ({ page, annualFirst, testResultsApi }) => {
+								await createTest(
+									new PageFactory(page),
+									annualFirst.record,
+									scenario,
+									annualFirst.builder.documentsIssuedCentrally().build(),
+									testResultsApi
+								);
+							});
+						}
+					}
+				);
 			}
 		}
 
 		for (const vehicle of [vehicles[0], vehicles[2]]) {
 			for (const type of [types[0], types[6]]) {
 				const scenario = { ...vehicle, type };
-				test.describe(`${vehicle.vehicleType.toUpperCase()} ${type.name} outcomes`, () => {
-					test.use({ scenario });
-					for (const result of ['fail', 'prs', 'abandoned'] as const) {
-						test(`creates ${result.toUpperCase()} with persisted outcome details`, async ({
-							page,
-							annualFirst,
-							testResultsApi,
-						}) => {
-							await createTest(
-								new PageFactory(page),
-								annualFirst.record,
-								scenario,
-								annualFirst.builder[result]().build(),
-								testResultsApi
+				test.describe(
+					`${vehicle.vehicleType.toUpperCase()} ${type.name} outcomes`,
+					{
+						tag: type.centralDocs ? ['@group-9-10-central-docs'] : [],
+					},
+					() => {
+						test.use({ scenario });
+						for (const result of ['fail', 'prs', 'abandoned'] as const) {
+							test(`creates ${result.toUpperCase()} with persisted outcome details`, async ({
+								page,
+								annualFirst,
+								testResultsApi,
+							}) => {
+								await createTest(
+									new PageFactory(page),
+									annualFirst.record,
+									scenario,
+									annualFirst.builder[result]().build(),
+									testResultsApi
+								);
+							});
+						}
+
+						for (const originalResult of ['pass', 'fail'] as const) {
+							const amendedResult = originalResult === 'pass' ? 'fail' : 'pass';
+							test(`amends ${originalResult.toUpperCase()} to ${amendedResult.toUpperCase()} and preserves history`, async ({
+								page,
+								annualFirst,
+								testResultsApi,
+							}) => {
+								const pages = new PageFactory(page);
+								const original = await testResultsApi.create(annualFirst.builder[originalResult]().build());
+								await openTechnicalRecord(pages, annualFirst.record);
+								await viewContingencyTest(pages, type.name);
+								await startTestAmendment(pages);
+								const reason = `Correct ${type.name} result from ${originalResult} to ${amendedResult}`;
+								const expected = annualFirst.builder[amendedResult]().withReason(reason).build();
+								if (amendedResult === 'fail') {
+									await addDefect(pages, expected.testTypes[0].defects[0]);
+								} else {
+									await pages.amendTestResultPage.defects.open();
+									await pages.amendTestResultPage.defects.defectLinks.click();
+									await pages.editDefectPage.removeButton.click();
+									await expect(pages.amendTestResultPage.defects.defectLinks).toHaveCount(0);
+									const expiry = new Date(Date.now() + 350 * 24 * 60 * 60_000).toISOString();
+									expected.testTypes[0].testExpiryDate = expiry;
+									expected.testTypes[0].testAnniversaryDate = expiry;
+									await pages.amendTestResultPage.test.fill({
+										testExpiryDate: expiry,
+										testAnniversaryDate: expiry,
+										issueRequired: type.centralDocs ? false : undefined,
+									});
+								}
+								await pages.amendTestResultPage.reasonForCreation.fill({ reasonForCreation: reason });
+								await submitContingencyTest(pages, 'PUT');
+								await verifyAmendedTest(pages, original, expected, testResultsApi);
+							});
+						}
+
+						test('cancels a submitted test and records history', async ({ page, annualFirst, testResultsApi }) => {
+							const pages = new PageFactory(page);
+							const original = await testResultsApi.create(annualFirst.builder.build());
+							await openTechnicalRecord(pages, annualFirst.record);
+							await viewContingencyTest(pages, type.name);
+							await pages.viewTestResultPage.cancelTestButton.click();
+							const reason = `${type.name} submitted against the wrong vehicle`;
+							await pages.confirmCancelTestPage.reason.fill(reason);
+							await submitTestResult(pages, 'PUT', () => pages.confirmCancelTestPage.submitButton.click());
+							await expect(pages.viewTechnicalRecordPage.heading).toBeVisible();
+							await verifySavedContingencyTest(
+								pages,
+								original,
+								[reason, original.reasonForCreation ?? ''],
+								'cancelled'
 							);
+							await expect(pages.viewTestResultPage.amendButton.locator).toBeHidden();
+							await expect(pages.viewTestResultPage.cancelTestButton.locator).toBeHidden();
+							const cancelled = await testResultsApi.get(original.systemNumber, original.testResultId);
+							expect(cancelled.testStatus).toBe('cancelled');
+							expect(cancelled.reasonForCancellation).toBe(reason);
+							expect(cancelled.testHistory).toHaveLength(1);
 						});
 					}
+				);
+			}
+		}
 
-					for (const originalResult of ['pass', 'fail'] as const) {
-						const amendedResult = originalResult === 'pass' ? 'fail' : 'pass';
-						test(`amends ${originalResult.toUpperCase()} to ${amendedResult.toUpperCase()} and preserves history`, async ({
+		test.describe('Central document workflows', { tag: '@group-9-10-central-docs' }, () => {
+			for (const vehicle of [vehicles[0], vehicles[2]]) {
+				const scenario = { ...vehicle, type: types[7] };
+				test.describe(`${vehicle.vehicleType.toUpperCase()} paid first test retest`, () => {
+					test.use({ scenario });
+
+					test('creates a PRS with documents issued centrally', async ({ page, annualFirst, testResultsApi }) => {
+						await createTest(
+							new PageFactory(page),
+							annualFirst.record,
+							scenario,
+							annualFirst.builder.prs().documentsIssuedCentrally().build(),
+							testResultsApi
+						);
+					});
+
+					for (const result of ['fail', 'abandoned'] as const) {
+						test(`clears central document issue when recording ${result.toUpperCase()}`, async ({
 							page,
 							annualFirst,
 							testResultsApi,
 						}) => {
 							const pages = new PageFactory(page);
-							const original = await testResultsApi.create(annualFirst.builder[originalResult]().build());
-							await openTechnicalRecord(pages, annualFirst.record);
-							await viewContingencyTest(pages, type.name);
-							await startTestAmendment(pages);
-							const reason = `Correct ${type.name} result from ${originalResult} to ${amendedResult}`;
-							const expected = annualFirst.builder[amendedResult]().withReason(reason).build();
-							if (amendedResult === 'fail') {
-								await addDefect(pages, expected.testTypes[0].defects[0]);
+							const initial = annualFirst.builder.documentsIssuedCentrally().build();
+							await selectTest(pages, annualFirst.record, scenario);
+							const expected = annualFirst.builder[result]().documentsIssuedCentrally(false).build();
+							if (result === 'fail') {
+								await pages.createTestResultPage.test.fill({ issueRequired: true });
+								await fillTest(pages, expected);
+								await pages.createTestResultPage.test.open();
+								await expect(pages.createTestResultPage.test.fields.issueRequired.locator).toBeHidden();
+								await submitContingencyTest(pages, 'POST');
 							} else {
-								await pages.amendTestResultPage.defects.open();
-								await pages.amendTestResultPage.defects.defectLinks.click();
-								await pages.editDefectPage.removeButton.click();
-								await expect(pages.amendTestResultPage.defects.defectLinks).toHaveCount(0);
-								const expiry = new Date(Date.now() + 350 * 24 * 60 * 60_000).toISOString();
-								expected.testTypes[0].testExpiryDate = expiry;
-								expected.testTypes[0].testAnniversaryDate = expiry;
-								await pages.amendTestResultPage.test.fill({
-									testExpiryDate: expiry,
-									testAnniversaryDate: expiry,
-									issueRequired: type.centralDocs ? false : undefined,
-								});
+								await fillTest(pages, initial);
+								await abandonContingencyTest(pages, expected);
 							}
-							await pages.amendTestResultPage.reasonForCreation.fill({ reasonForCreation: reason });
-							await submitContingencyTest(pages, 'PUT');
-							const reasons = [reason, original.reasonForCreation ?? ''];
-							for (const reload of [false, true]) {
-								if (reload) await pages.page.reload();
-								await pages.viewTestResultPage.accordions.open();
-								await verifyContingencyTest(pages, expected, reasons);
-							}
-							const saved = await testResultsApi.get(original.systemNumber, original.testResultId);
-							await verifyDetails(pages, expected, saved);
-							expect(saved.testHistory).toHaveLength(1);
-							expect(saved.testHistory?.[0].testTypes[0].testResult).toBe(original.testTypes[0].testResult);
-							await pages.viewTestResultPage.historyRows
-								.nth(1)
-								.getByRole('link', { name: 'View', exact: true })
-								.click();
-							await expect(pages.viewTestResultPage.result).toHaveText(new RegExp(originalResult, 'i'));
-							await pages.viewTestResultPage.accordions.open();
-							await verifyContingencyTest(pages, original, []);
+							await verifyCreatedTest(pages, annualFirst.record, scenario, expected, testResultsApi);
 						});
 					}
 
-					test('cancels a submitted test and records history', async ({ page, annualFirst, testResultsApi }) => {
+					for (const initialIssue of [false, true]) {
+						test(`amends central document issue from ${initialIssue ? 'Yes to No' : 'No to Yes'} and preserves history`, async ({
+							page,
+							annualFirst,
+							testResultsApi,
+						}) => {
+							const pages = new PageFactory(page);
+							const original = await createTest(
+								pages,
+								annualFirst.record,
+								scenario,
+								annualFirst.builder.documentsIssuedCentrally(initialIssue).build(),
+								testResultsApi
+							);
+							await startTestAmendment(pages);
+							const expected = annualFirst.builder
+								.documentsIssuedCentrally(!initialIssue)
+								.withReason(`Correct central document issue to ${!initialIssue}`)
+								.build();
+							const expiry = new Date(Date.now() + 350 * 24 * 60 * 60_000).toISOString();
+							expected.testTypes[0].testExpiryDate = expiry;
+							expected.testTypes[0].testAnniversaryDate = expiry;
+							await pages.amendTestResultPage.test.fill({
+								issueRequired: !initialIssue,
+								testExpiryDate: expiry,
+								testAnniversaryDate: expiry,
+							});
+							await pages.amendTestResultPage.notes.fill({
+								additionalNotesRecorded: expected.testTypes[0].additionalNotesRecorded,
+							});
+							await pages.amendTestResultPage.reasonForCreation.fill({ reasonForCreation: expected.reasonForCreation });
+							await submitContingencyTest(pages, 'PUT');
+							await verifyAmendedTest(pages, original, expected, testResultsApi);
+						});
+					}
+
+					test('amends a central-issue PASS to FAIL and clears the request', async ({
+						page,
+						annualFirst,
+						testResultsApi,
+					}) => {
 						const pages = new PageFactory(page);
-						const original = await testResultsApi.create(annualFirst.builder.build());
-						await openTechnicalRecord(pages, annualFirst.record);
-						await viewContingencyTest(pages, type.name);
+						const original = await createTest(
+							pages,
+							annualFirst.record,
+							scenario,
+							annualFirst.builder.documentsIssuedCentrally().build(),
+							testResultsApi
+						);
+						await startTestAmendment(pages);
+						const expected = annualFirst.builder
+							.fail()
+							.documentsIssuedCentrally(false)
+							.withReason('Correct central-issue test to a failure')
+							.build();
+						await addDefect(pages, expected.testTypes[0].defects[0]);
+						await pages.amendTestResultPage.test.open();
+						await expect(pages.amendTestResultPage.test.fields.issueRequired.locator).toBeHidden();
+						await pages.amendTestResultPage.reasonForCreation.fill({ reasonForCreation: expected.reasonForCreation });
+						await submitContingencyTest(pages, 'PUT');
+						await verifyAmendedTest(pages, original, expected, testResultsApi);
+					});
+
+					test('cancels a centrally issued test and retains the original request in history', async ({
+						page,
+						annualFirst,
+						testResultsApi,
+					}) => {
+						const pages = new PageFactory(page);
+						const original = await createTest(
+							pages,
+							annualFirst.record,
+							scenario,
+							annualFirst.builder.documentsIssuedCentrally().build(),
+							testResultsApi
+						);
 						await pages.viewTestResultPage.cancelTestButton.click();
-						const reason = `${type.name} submitted against the wrong vehicle`;
+						const reason = 'Central document issue requested against the wrong vehicle';
 						await pages.confirmCancelTestPage.reason.fill(reason);
 						await submitTestResult(pages, 'PUT', () => pages.confirmCancelTestPage.submitButton.click());
 						await expect(pages.viewTechnicalRecordPage.heading).toBeVisible();
 						await verifySavedContingencyTest(pages, original, [reason, original.reasonForCreation ?? ''], 'cancelled');
 						await expect(pages.viewTestResultPage.amendButton.locator).toBeHidden();
 						await expect(pages.viewTestResultPage.cancelTestButton.locator).toBeHidden();
-						const cancelled = await testResultsApi.get(original.systemNumber, original.testResultId);
-						expect(cancelled.testStatus).toBe('cancelled');
-						expect(cancelled.reasonForCancellation).toBe(reason);
-						expect(cancelled.testHistory).toHaveLength(1);
+						const saved = await testResultsApi.get(original.systemNumber, original.testResultId);
+						expect(saved.testStatus).toBe('cancelled');
+						expect(saved.reasonForCancellation).toBe(reason);
+						expect(saved.testHistory).toHaveLength(1);
+						expect(saved.testHistory?.[0].testTypes[0].centralDocs).toEqual(original.testTypes[0].centralDocs);
 					});
-
-					if (type.centralDocs) {
-						test('creates a PASS with documents issued centrally', async ({ page, annualFirst, testResultsApi }) => {
-							await createTest(
-								new PageFactory(page),
-								annualFirst.record,
-								scenario,
-								annualFirst.builder.documentsIssuedCentrally().build(),
-								testResultsApi
-							);
-						});
-					}
 				});
 			}
-		}
+		});
 
 		const loads = [
 			{
