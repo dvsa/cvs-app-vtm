@@ -8,7 +8,6 @@ import { PageFactory } from '../../page-objects/page.factory';
 import { openTechnicalRecord } from '../../workflows/technical-record/open-technical-record.workflow';
 import {
 	abandonContingencyTest,
-	fillContingencyTest,
 	startContingencyTest,
 	startTestAmendment,
 	submitContingencyTest,
@@ -18,6 +17,10 @@ import {
 	viewContingencyTest,
 } from '../../workflows/test-result/contingency-test.workflow';
 import { addCustomDefect } from '../../workflows/test-result/custom-defects/add-custom-defect.workflow';
+import {
+	fillCustomDefectTest as fillCoif,
+	verifyCustomDefectTest,
+} from '../../workflows/test-result/custom-defects/custom-defect-test.workflow';
 import { removeCustomDefect } from '../../workflows/test-result/custom-defects/remove-custom-defect.workflow';
 
 interface CoifType {
@@ -65,44 +68,12 @@ function displayDate(value: string): string {
 	return `${day}/${month}/${year}`;
 }
 
-async function fillCoif(pages: PageFactory, expected: TestResultSchema): Promise<void> {
-	const type = expected.testTypes[0];
-	for (const defect of type.customDefects ?? []) await addCustomDefect(pages, defect);
-	await fillContingencyTest(pages, expected, {
-		secondaryCertificateNumber: type.secondaryCertificateNumber,
-		prohibitionIssued: type.prohibitionIssued,
-		testResult: type.testResult === TestResults.ABANDONED ? TestResults.PASS : type.testResult,
-	});
-}
-
 async function verifyCoif(pages: PageFactory, expected: TestResultSchema, saved: TestResultSchema): Promise<void> {
+	await verifyCustomDefectTest(pages, expected, saved);
 	const type = expected.testTypes[0];
 	const actual = saved.testTypes[0];
-	expect(saved).toMatchObject({
-		systemNumber: expected.systemNumber,
-		vin: expected.vin,
-		vehicleType: 'psv',
-		countryOfRegistration: expected.countryOfRegistration,
-		odometerReading: expected.odometerReading,
-		odometerReadingUnits: expected.odometerReadingUnits,
-		contingencyTestNumber: expected.contingencyTestNumber,
-	});
-	expect(actual).toMatchObject({
-		testTypeId: type.testTypeId,
-		testResult: type.testResult,
-		prohibitionIssued: type.prohibitionIssued,
-		testTypeStartTimestamp: type.testTypeStartTimestamp,
-		testTypeEndTimestamp: type.testTypeEndTimestamp,
-		seatbeltInstallationCheckDate: type.seatbeltInstallationCheckDate,
-		additionalNotesRecorded: type.additionalNotesRecorded,
-	});
-	expect(actual.customDefects ?? []).toEqual(type.customDefects ?? []);
-	if (type.testResult === TestResults.ABANDONED) {
-		expect(actual.reasonForAbandoning).toBe(type.reasonForAbandoning);
-		expect(actual.additionalCommentsForAbandon).toBe(type.additionalCommentsForAbandon);
-	}
+	expect(actual.seatbeltInstallationCheckDate).toBe(type.seatbeltInstallationCheckDate);
 	const view = pages.viewTestResultPage;
-	await expect(view.odometerReading).toHaveText(`${expected.odometerReading?.toLocaleString('en-GB')} km`);
 	await expect(view.value('seatbeltInstallationCheckDate')).toHaveText(
 		type.seatbeltInstallationCheckDate ? 'Yes' : 'No'
 	);
@@ -121,13 +92,6 @@ async function verifyCoif(pages: PageFactory, expected: TestResultSchema, saved:
 		await expect(view.value('secondaryCertificateNumber')).toHaveText(type.secondaryCertificateNumber ?? '');
 	} else {
 		await expect(view.value('secondaryCertificateNumber')).toBeHidden();
-	}
-	await expect(view.customDefects.defectRows).toHaveCount(type.customDefects?.length ?? 0);
-	for (const [index, defect] of (type.customDefects ?? []).entries()) {
-		const row = view.customDefects.defectRows.nth(index);
-		await expect(row).toContainText(defect.referenceNumber ?? '');
-		await expect(row).toContainText(defect.defectName ?? '');
-		await expect(row).toContainText(defect.defectNotes ?? '');
 	}
 	for (const field of ['testExpiryDate', 'testAnniversaryDate'] as const) {
 		if (!type[field]) continue;

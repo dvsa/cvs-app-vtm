@@ -48,7 +48,7 @@ export class CoifTestBuilder extends ContingencyTestBuilder {
 		return this;
 	}
 
-	withSeatbeltCheck(carriedOut = true): this {
+	withSeatbeltCheck(carriedOut: boolean | null = true): this {
 		const type = this.record.testTypes[0];
 		type.seatbeltInstallationCheckDate = carriedOut;
 		type.numberOfSeatbeltsFitted = carriedOut ? 30 : null;
