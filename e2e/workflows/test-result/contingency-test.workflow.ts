@@ -1,3 +1,4 @@
+import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
 import type { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
 import { expect } from '@playwright/test';
 import type { CreatedTechnicalRecord } from '../../api/technical-records.api';
@@ -44,6 +45,13 @@ export async function fillContingencyTest(
 			seatbeltInstallationCheckDate: type.seatbeltInstallationCheckDate,
 			numberOfSeatbeltsFitted: type.numberOfSeatbeltsFitted,
 			lastSeatbeltInstallationCheckDate: type.lastSeatbeltInstallationCheckDate,
+		});
+	}
+	if (record.weights) {
+		await form.weights.fill({
+			designGrossVehicleWeight: record.weights.designGrossVehicleWeight,
+			designGrossTrainWeight: record.weights.designGrossTrainWeight,
+			designGrossAxleWeight: record.weights.designGrossAxleWeight,
 		});
 	}
 	await form.visit.fill({
@@ -115,4 +123,61 @@ export async function startTestAmendment(pages: PageFactory): Promise<void> {
 	await pages.amendTestResultPage.reason.fill(2);
 	await pages.amendTestResultPage.continueButton.click();
 	await expect(pages.amendTestResultPage.reviewButton.locator).toBeVisible();
+}
+
+export async function verifyContingencyTest(
+	pages: PageFactory,
+	expected: TestResultSchema,
+	reasons: string[],
+	status: TestResults | 'cancelled' | null = expected.testTypes[0].testResult
+): Promise<void> {
+	const view = pages.viewTestResultPage;
+	const type = expected.testTypes[0];
+	if (!type.testTypeName) throw new Error('Expected test requires a test type name.');
+	await expect(view.heading).toContainText(type.testTypeName);
+	await expect(view.vin).toHaveText(expected.vin);
+	const identifier = expected.trailerId ?? expected.vrm;
+	if (!identifier) throw new Error('Expected test requires a vehicle identifier.');
+	await expect(view.vrm).toHaveText(new RegExp(`^\\s*${identifier.replace(/ /g, '').split('').join('\\s*')}\\s*$`));
+	await expect(view.result).toHaveText(new RegExp(`^\\s*${status}\\s*$`, 'i'));
+	if (type.prohibitionIssued != null) {
+		await expect(view.value('prohibitionIssued')).toHaveText(type.prohibitionIssued ? 'Yes' : 'No');
+	} else {
+		await expect(view.value('prohibitionIssued')).toBeHidden();
+	}
+	await expect(view.value('additionalNotesRecorded')).toHaveText(type.additionalNotesRecorded ?? '');
+	await expect(view.testFacility).toContainText(expected.testStationPNumber ?? '');
+	const tester = expected.testerName ?? '';
+	await expect(view.value('testerName')).toHaveText(tester.charAt(0).toUpperCase() + tester.slice(1));
+	await expect(view.historyRows).toHaveCount(reasons.length);
+	for (const [index, reason] of reasons.entries()) {
+		await expect(view.historyRows.nth(index).locator('td').first()).toHaveText(reason);
+	}
+	if (status === TestResults.ABANDONED) {
+		await expect(view.value('reasonForAbandoning')).toHaveText(`${type.reasonForAbandoning}.`);
+		await expect(view.value('additionalCommentsForAbandon')).toHaveText(type.additionalCommentsForAbandon ?? '');
+	} else {
+		await expect(view.value('reasonForAbandoning')).toBeHidden();
+	}
+	if (expected.weights) {
+		for (const field of ['designGrossVehicleWeight', 'designGrossTrainWeight', 'designGrossAxleWeight'] as const) {
+			const weight = expected.weights[field];
+			if (weight != null) await expect(view.value(field)).toHaveText(`${weight} kg`);
+		}
+	}
+}
+
+export async function verifySavedContingencyTest(
+	pages: PageFactory,
+	expected: TestResultSchema,
+	reasons = [expected.reasonForCreation ?? ''],
+	status: TestResults | 'cancelled' | null = expected.testTypes[0].testResult
+): Promise<void> {
+	const name = expected.testTypes[0].testTypeName;
+	if (!name) throw new Error('Expected test requires a test type name.');
+	await viewContingencyTest(pages, name);
+	await verifyContingencyTest(pages, expected, reasons, status);
+	await pages.page.reload();
+	await pages.viewTestResultPage.accordions.open();
+	await verifyContingencyTest(pages, expected, reasons, status);
 }

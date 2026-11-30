@@ -10,6 +10,7 @@ import { SeatbeltsSection } from './sections/seatbelts.section';
 import { TestSection } from './sections/test.section';
 import { VehicleSection } from './sections/vehicle.section';
 import { VisitSection } from './sections/visit.section';
+import { WeightsSection } from './sections/weights.section';
 
 export abstract class TestResultPage extends BasePage {
 	readonly accordions = new AccordionGroup(this.page, 'accordian-show-all-button');
@@ -17,6 +18,7 @@ export abstract class TestResultPage extends BasePage {
 	readonly test = new TestSection(this.page);
 	readonly seatbelts = new SeatbeltsSection(this.page);
 	readonly visit = new VisitSection(this.page);
+	readonly weights = new WeightsSection(this.page);
 	readonly notes = new NotesSection(this.page);
 	readonly defects = new DefectsSection(this.page);
 	readonly requiredStandards = new RequiredStandardsSection(this.page);

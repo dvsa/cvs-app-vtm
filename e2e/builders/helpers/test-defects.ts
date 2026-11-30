@@ -29,3 +29,34 @@ export function registrationPlateDefect(prs = false): DefectDetailsSchema {
 		metadata: { category: { additionalInfo: { location: { longitudinal: ['front', 'rear'] }, notes: false } } },
 	};
 }
+
+export function trailerCouplingDefect(prs = false): DefectDetailsSchema {
+	return {
+		imNumber: 11,
+		imDescription: 'Vehicle to Trailer Coupling',
+		itemNumber: 1,
+		itemDescription:
+			'A drawing hitch, bar, hook, eye, ball or ball socket; or a fifth wheel king pin and its mounting or a turntable which:',
+		deficiencyRef: '11.1.a.i',
+		deficiencyId: 'a',
+		deficiencySubId: 'i',
+		deficiencyCategory: 'major',
+		deficiencyText: 'is excessively worn.',
+		stdForProhibition: false,
+		prs,
+		prohibitionIssued: false,
+		additionalInformation: {
+			location: {
+				vertical: null,
+				horizontal: null,
+				lateral: null,
+				longitudinal: null,
+				rowNumber: null,
+				seatNumber: null,
+				axleNumber: null,
+			},
+			notes: 'Trailer coupling excessively worn',
+		},
+		metadata: { category: { additionalInfo: { location: {}, notes: false } } },
+	};
+}

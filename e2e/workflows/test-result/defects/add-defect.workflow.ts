@@ -9,11 +9,12 @@ export async function addDefect(pages: PageFactory, defect: DefectDetailsSchema)
 	const select = pages.selectDefectPage;
 	await select.searchInput.fill(String(defect.imNumber));
 	await select.searchButton.click();
-	const reference = `${defect.imNumber}.${defect.itemNumber} (${defect.deficiencyId})`;
+	const reference = `${defect.imNumber}.${defect.itemNumber} (${defect.deficiencyId})${defect.deficiencySubId ? `(${defect.deficiencySubId})` : ''}`;
 	await select.deficiency(reference).click();
 	const edit = pages.editDefectPage;
 	await expect(edit.heading).toBeVisible();
-	await edit.frontLocation.check();
+	const longitudinal = defect.additionalInformation.location?.longitudinal;
+	if (longitudinal) await edit.location(longitudinal).check();
 	await edit.notes.fill(defect.additionalInformation.notes);
 	await edit.repairedDuringTest.setChecked(defect.prs === true);
 	await edit.confirmButton.click();

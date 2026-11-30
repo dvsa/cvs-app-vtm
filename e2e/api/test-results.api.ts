@@ -42,9 +42,9 @@ export class TestResultsApi {
 			headers: this.headers,
 			data: {
 				...record,
-				testTypes: record.testTypes.map((type) => ({
+				testTypes: record.testTypes.map(({ testCode: _testCode, ...type }) => ({
 					...type,
-					// Taxonomy metadata is FE-only and is rejected by the POST schema.
+					// Derived test codes and defect taxonomy metadata are rejected by the POST schema.
 					defects: type.defects.map(({ metadata: _metadata, ...defect }) => defect),
 				})),
 			},

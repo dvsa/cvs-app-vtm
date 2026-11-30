@@ -15,6 +15,8 @@ import {
 	startTestAmendment,
 	submitContingencyTest,
 	submitTestResult,
+	verifySavedContingencyTest as verifySavedTest,
+	verifyContingencyTest as verifyTest,
 	viewContingencyTest,
 } from '../../workflows/test-result/contingency-test.workflow';
 
@@ -100,53 +102,6 @@ const test = apiTest.extend<{
 		await use({ record, builder: new Group348TestBuilder(vehicle, record, visit, scenario) });
 	},
 });
-
-async function verifyTest(
-	pages: PageFactory,
-	expected: TestResultSchema,
-	reasons: string[],
-	status: TestResults | 'cancelled' | null = expected.testTypes[0].testResult
-): Promise<void> {
-	const view = pages.viewTestResultPage;
-	const type = expected.testTypes[0];
-	if (!type.testTypeName) throw new Error('Expected test requires a test type name.');
-	await expect(view.heading).toContainText(type.testTypeName);
-	await expect(view.vin).toHaveText(expected.vin);
-	const identifier = expected.trailerId ?? expected.vrm;
-	if (!identifier) throw new Error('Expected test requires a vehicle identifier.');
-	await expect(view.vrm).toHaveText(new RegExp(`^\\s*${identifier.replace(/ /g, '').split('').join('\\s*')}\\s*$`));
-	await expect(view.result).toHaveText(new RegExp(`^\\s*${status}\\s*$`, 'i'));
-	await expect(view.value('prohibitionIssued')).toHaveText(type.prohibitionIssued ? 'Yes' : 'No');
-	await expect(view.value('additionalNotesRecorded')).toHaveText(type.additionalNotesRecorded ?? '');
-	await expect(view.testFacility).toContainText(expected.testStationPNumber ?? '');
-	const tester = expected.testerName ?? '';
-	await expect(view.value('testerName')).toHaveText(tester.charAt(0).toUpperCase() + tester.slice(1));
-	await expect(view.historyRows).toHaveCount(reasons.length);
-	for (const [index, reason] of reasons.entries()) {
-		await expect(view.historyRows.nth(index).locator('td').first()).toHaveText(reason);
-	}
-	if (status === TestResults.ABANDONED) {
-		await expect(view.value('reasonForAbandoning')).toHaveText(`${type.reasonForAbandoning}.`);
-		await expect(view.value('additionalCommentsForAbandon')).toHaveText(type.additionalCommentsForAbandon ?? '');
-	} else {
-		await expect(view.value('reasonForAbandoning')).toBeHidden();
-	}
-}
-
-async function verifySavedTest(
-	pages: PageFactory,
-	expected: TestResultSchema,
-	reasons = [expected.reasonForCreation ?? ''],
-	status: TestResults | 'cancelled' | null = expected.testTypes[0].testResult
-): Promise<void> {
-	const name = expected.testTypes[0].testTypeName;
-	if (!name) throw new Error('Expected test requires a test type name.');
-	await viewContingencyTest(pages, name);
-	await verifyTest(pages, expected, reasons, status);
-	await pages.page.reload();
-	await pages.viewTestResultPage.accordions.open();
-	await verifyTest(pages, expected, reasons, status);
-}
 
 async function createTest(
 	pages: PageFactory,
