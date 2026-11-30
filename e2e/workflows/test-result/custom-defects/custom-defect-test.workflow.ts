@@ -55,3 +55,26 @@ export async function verifyCustomDefectTest(
 		await expect(row).toContainText(defect.defectNotes ?? '');
 	}
 }
+
+export async function verifySeatbeltCheck(
+	pages: PageFactory,
+	expected: TestResultSchema,
+	saved: TestResultSchema
+): Promise<void> {
+	const type = expected.testTypes[0];
+	const actual = saved.testTypes[0];
+	const view = pages.viewTestResultPage;
+	expect(actual.seatbeltInstallationCheckDate).toBe(type.seatbeltInstallationCheckDate);
+	await expect(view.value('seatbeltInstallationCheckDate')).toHaveText(
+		type.seatbeltInstallationCheckDate ? 'Yes' : 'No'
+	);
+	expect(actual.numberOfSeatbeltsFitted).toBe(type.numberOfSeatbeltsFitted);
+	expect(actual.lastSeatbeltInstallationCheckDate?.slice(0, 10)).toBe(
+		type.lastSeatbeltInstallationCheckDate?.slice(0, 10)
+	);
+	if (type.seatbeltInstallationCheckDate) {
+		await expect(view.value('numberOfSeatbeltsFitted')).toHaveText(String(type.numberOfSeatbeltsFitted));
+		const [year, month, day] = (type.lastSeatbeltInstallationCheckDate ?? '').slice(0, 10).split('-');
+		await expect(view.value('lastSeatbeltInstallationCheckDate')).toHaveText(`${day}/${month}/${year}`);
+	}
+}

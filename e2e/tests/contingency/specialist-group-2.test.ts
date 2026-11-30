@@ -20,6 +20,7 @@ import { addCustomDefect } from '../../workflows/test-result/custom-defects/add-
 import {
 	fillCustomDefectTest as fillCoif,
 	verifyCustomDefectTest,
+	verifySeatbeltCheck,
 } from '../../workflows/test-result/custom-defects/custom-defect-test.workflow';
 import { removeCustomDefect } from '../../workflows/test-result/custom-defects/remove-custom-defect.workflow';
 
@@ -70,23 +71,10 @@ function displayDate(value: string): string {
 
 async function verifyCoif(pages: PageFactory, expected: TestResultSchema, saved: TestResultSchema): Promise<void> {
 	await verifyCustomDefectTest(pages, expected, saved);
+	await verifySeatbeltCheck(pages, expected, saved);
 	const type = expected.testTypes[0];
 	const actual = saved.testTypes[0];
-	expect(actual.seatbeltInstallationCheckDate).toBe(type.seatbeltInstallationCheckDate);
 	const view = pages.viewTestResultPage;
-	await expect(view.value('seatbeltInstallationCheckDate')).toHaveText(
-		type.seatbeltInstallationCheckDate ? 'Yes' : 'No'
-	);
-	if (type.seatbeltInstallationCheckDate) {
-		expect(actual.numberOfSeatbeltsFitted).toBe(type.numberOfSeatbeltsFitted);
-		expect(actual.lastSeatbeltInstallationCheckDate?.slice(0, 10)).toBe(
-			type.lastSeatbeltInstallationCheckDate?.slice(0, 10)
-		);
-		await expect(view.value('numberOfSeatbeltsFitted')).toHaveText(String(type.numberOfSeatbeltsFitted));
-		await expect(view.value('lastSeatbeltInstallationCheckDate')).toHaveText(
-			displayDate(type.lastSeatbeltInstallationCheckDate ?? '')
-		);
-	}
 	if (type.testResult === TestResults.PASS) {
 		expect(actual.secondaryCertificateNumber).toBe(type.secondaryCertificateNumber);
 		await expect(view.value('secondaryCertificateNumber')).toHaveText(type.secondaryCertificateNumber ?? '');
