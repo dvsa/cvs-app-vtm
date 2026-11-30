@@ -1,0 +1,21 @@
+<div class="govuk-width-container">
+  <h1 class="govuk-heading-l">Create or update a batch of technical records</h1>
+
+  <form [formGroup]="form">
+    <govuk-form-group-radio
+      id="mode"
+      label="What do you want to do?"
+      formControlName="mode"
+      [options]="options"
+    />
+  </form>
+
+  <app-button-group>
+    <app-button id="continue-btn" (clicked)="handleContinue()"
+      >Continue</app-button
+    >
+    <app-button id="cancel-btn" design="link" (clicked)="handleCancel()"
+      >Cancel</app-button
+    >
+  </app-button-group>
+</div>

@@ -48,6 +48,7 @@ export class TechRecordSearchTyresComponent implements OnInit {
 	globalErrorService = inject(GlobalErrorService);
 	referenceDataService = inject(ReferenceDataService);
 	route = inject(ActivatedRoute);
+	readonly pageTitle = this.route.snapshot.data['title'] ?? 'Tyre search';
 	router = inject(Router);
 	technicalRecordService = inject(TechnicalRecordService);
 	store = inject(Store<TechnicalRecordServiceState>);

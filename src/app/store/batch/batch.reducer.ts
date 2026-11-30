@@ -17,6 +17,7 @@ export const batchAdapter = createEntityAdapter<BatchRecord>({
 });
 
 export const initialBatchState: BatchState = batchAdapter.getInitialState({
+	mode: null,
 	vehicleType: null,
 	vehicleStatus: null,
 	trlFormType: null,

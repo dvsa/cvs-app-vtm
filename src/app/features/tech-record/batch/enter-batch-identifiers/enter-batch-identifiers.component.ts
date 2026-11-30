@@ -13,9 +13,15 @@ import { StatusCodes, VehicleTypes } from '@/src/app/models/vehicle-tech-record.
 import { HttpService } from '@/src/app/services/http/http.service';
 import { TechnicalRecordService } from '@/src/app/services/technical-record/technical-record.service';
 import { updateBatch, upsertBatchVehicles } from '@/src/app/store/batch/batch.actions';
-import { BatchRecord } from '@/src/app/store/batch/batch.models';
-import { selectBatchDetails, selectBatchVehicleTypeDescriptor } from '@/src/app/store/batch/batch.selectors';
-import { Component, DestroyRef, OnInit, computed, effect, inject } from '@angular/core';
+import { BatchMode, BatchRecord } from '@/src/app/store/batch/batch.models';
+import {
+	selectBatchDetails,
+	selectBatchMode,
+	selectBatchModeDescriptor,
+	selectBatchVehicleTypeDescriptor,
+} from '@/src/app/store/batch/batch.selectors';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, computed, effect, inject } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
 	AbstractControl,
@@ -32,7 +38,7 @@ import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TechRecordType } from '@dvsa/cvs-type-definitions/types/v3/tech-record/tech-record-verb';
 import { Store } from '@ngrx/store';
-import { Observable, catchError, filter, map, of, take } from 'rxjs';
+import { Observable, catchError, filter, map, of, switchMap, take } from 'rxjs';
 
 @Component({
 	selector: 'app-enter-batch-identifiers',
@@ -59,11 +65,15 @@ export class EnterBatchIdentifiers implements OnInit {
 	readonly httpService = inject(HttpService);
 	readonly technicalRecordService = inject(TechnicalRecordService);
 	readonly destroyRef = inject(DestroyRef);
+	readonly cdr = inject(ChangeDetectorRef);
 	readonly activatedRoute = inject(ActivatedRoute);
 
 	readonly queryParamMap = toSignal(this.activatedRoute.queryParamMap);
 	readonly redirectUrl = computed(() => this.queryParamMap()?.get('redirectUrl'));
 	readonly savedBatchDetails = this.store.selectSignal(selectBatchDetails);
+	readonly mode = this.store.selectSignal(selectBatchMode);
+	readonly modeDescriptor = this.store.selectSignal(selectBatchModeDescriptor);
+	readonly BatchMode = BatchMode;
 	readonly vehicleTypeDescriptor = this.store.selectSignal(selectBatchVehicleTypeDescriptor);
 	readonly pageTitle = computed(() => this.computePageTitle());
 	readonly duplicateVins: string[] = [];
@@ -83,7 +93,7 @@ export class EnterBatchIdentifiers implements OnInit {
 	}
 
 	computePageTitle(): string {
-		return `Enter details for each ${this.vehicleTypeDescriptor()}`;
+		return `Enter details for each ${this.vehicleTypeDescriptor()} in this ${this.modeDescriptor()}`;
 	}
 
 	handlePopulateForm(): void {
@@ -93,7 +103,9 @@ export class EnterBatchIdentifiers implements OnInit {
 		this.addVehicles(vehicleType, Math.max(batchSize, vehicles.length));
 
 		// Restore batch details if returning to this page
-		this.form.patchValue({ vehicles });
+		this.form.patchValue({
+			vehicles: vehicles.map(({ vin, trailerIdOrVrm }) => ({ vin, trailerIdOrVrm })),
+		});
 		this.form.markAllAsTouched();
 	}
 
@@ -104,78 +116,81 @@ export class EnterBatchIdentifiers implements OnInit {
 	}
 
 	addVehicle(vehicleType: VehicleTypes, index: number) {
-		const form = this.fb.group<VehicleForm>({
-			id: this.fb.nonNullable.control<number>(index),
-			systemNumber: this.fb.control<string | null>(''),
-			createdTimestamp: this.fb.control<string | null>(''),
-			vehicleType: this.fb.nonNullable.control<string>(vehicleType),
-			vin: this.fb.control<string | null>(null, {
-				updateOn: 'blur',
-				validators: [
-					this.validators.alphanumeric(() => ({
-						error: `Vehicle ${index + 1} - VIN must be alphanumeric`,
-						anchorLink: `vin-${index}`,
-					})),
-					this.validators.minLength(3, () => ({
-						error: `Vehicle ${index + 1} - VIN must be greater than or equal to 3 characters`,
-						anchorLink: `vin-${index}`,
-					})),
-					this.validators.maxLength(21, () => ({
-						error: `Vehicle ${index + 1} - VIN must be less than or equal to 21 characters`,
-						anchorLink: `vin-${index}`,
-					})),
-					this.validators.pattern('^(?!.*[OIQoij]).*$', () => ({
-						error: `Vehicle ${index + 1} - VIN should not contain O, I or Q`,
-						anchorLink: `vin-${index}`,
-					})),
-					// Checked last so that a badly formatted VIN reports its format error first
-					this.validateVinIsNotDuplicated(index),
-				],
-				asyncValidators: [this.validateVehicle(index, vehicleType)],
-			}),
-			trailerIdOrVrm: this.fb.control<string | null>(null, {
-				updateOn: 'blur',
-				validators: [
-					this.validators.applyWhen(
-						() => vehicleType === VehicleTypes.TRL,
+		const form = this.fb.group<VehicleForm>(
+			{
+				id: this.fb.nonNullable.control<number>(index),
+				systemNumber: this.fb.control<string | null>(''),
+				createdTimestamp: this.fb.control<string | null>(''),
+				vehicleType: this.fb.nonNullable.control<string>(vehicleType),
+				vin: this.fb.control<string | null>(null, {
+					updateOn: 'blur',
+					validators: [
 						this.validators.alphanumeric(() => ({
-							error: `Vehicle ${index + 1} - Trailer ID must be alphanumeric`,
-							anchorLink: `trailerIdOrVrm-${index}`,
+							error: `Vehicle ${index + 1} - VIN must be alphanumeric`,
+							anchorLink: `vin-${index}`,
 						})),
-						this.validators.minLength(7, () => ({
-							error: `Vehicle ${index + 1} - Trailer ID must be greater than or equal to 7 characters`,
-							anchorLink: `trailerIdOrVrm-${index}`,
+						this.validators.minLength(3, () => ({
+							error: `Vehicle ${index + 1} - VIN must be greater than or equal to 3 characters`,
+							anchorLink: `vin-${index}`,
 						})),
-						this.validators.maxLength(8, () => ({
-							error: `Vehicle ${index + 1} - Trailer ID must be less than or equal to 8 characters`,
-							anchorLink: `trailerIdOrVrm-${index}`,
-						}))
-					),
-					this.validators.applyWhen(
-						() => vehicleType === VehicleTypes.HGV || vehicleType === VehicleTypes.PSV,
-						this.validators.alphanumeric(() => ({
-							error: `Vehicle ${index + 1} - VRM must be alphanumeric`,
-							anchorLink: `trailerIdOrVrm-${index}`,
+						this.validators.maxLength(21, () => ({
+							error: `Vehicle ${index + 1} - VIN must be less than or equal to 21 characters`,
+							anchorLink: `vin-${index}`,
 						})),
-						this.validators.minLength(1, () => ({
-							error: `Vehicle ${index + 1} - VRM must be greater than or equal to 1 character`,
-							anchorLink: `trailerIdOrVrm-${index}`,
+						this.validators.pattern('^(?!.*[OIQoij]).*$', () => ({
+							error: `Vehicle ${index + 1} - VIN should not contain O, I or Q`,
+							anchorLink: `vin-${index}`,
 						})),
-						this.validators.maxLength(9, () => ({
-							error: `Vehicle ${index + 1} - VRM must be less than or equal to 9 characters`,
-							anchorLink: `trailerIdOrVrm-${index}`,
-						}))
-					),
-				],
-				asyncValidators: [this.validateVehicle(index, vehicleType)],
-			}),
-		});
+						// Checked last so that a badly formatted VIN reports its format error first
+						this.validateVinIsNotDuplicated(index),
+					],
+				}),
+				trailerIdOrVrm: this.fb.control<string | null>(null, {
+					updateOn: 'blur',
+					validators: [
+						this.validators.applyWhen(
+							() => vehicleType === VehicleTypes.TRL,
+							this.validators.alphanumeric(() => ({
+								error: `Vehicle ${index + 1} - Trailer ID must be alphanumeric`,
+								anchorLink: `trailerIdOrVrm-${index}`,
+							})),
+							this.validators.minLength(7, () => ({
+								error: `Vehicle ${index + 1} - Trailer ID must be greater than or equal to 7 characters`,
+								anchorLink: `trailerIdOrVrm-${index}`,
+							})),
+							this.validators.maxLength(8, () => ({
+								error: `Vehicle ${index + 1} - Trailer ID must be less than or equal to 8 characters`,
+								anchorLink: `trailerIdOrVrm-${index}`,
+							}))
+						),
+						this.validators.applyWhen(
+							() => vehicleType === VehicleTypes.HGV || vehicleType === VehicleTypes.PSV,
+							this.validators.alphanumeric(() => ({
+								error: `Vehicle ${index + 1} - VRM must be alphanumeric`,
+								anchorLink: `trailerIdOrVrm-${index}`,
+							})),
+							this.validators.minLength(1, () => ({
+								error: `Vehicle ${index + 1} - VRM must be greater than or equal to 1 character`,
+								anchorLink: `trailerIdOrVrm-${index}`,
+							})),
+							this.validators.maxLength(9, () => ({
+								error: `Vehicle ${index + 1} - VRM must be less than or equal to 9 characters`,
+								anchorLink: `trailerIdOrVrm-${index}`,
+							}))
+						),
+					],
+				}),
+			},
+			{ asyncValidators: [this.validateVehicle(index, vehicleType)] }
+		);
 
 		form.controls.vin.valueChanges
 			.pipe(takeUntilDestroyed(this.destroyRef))
 			.subscribe((vin) => this.revalidateDuplicateVins(index, vin));
 
+		form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.cdr.markForCheck());
 		this.form.controls.vehicles.push(form, { emitEvent: false });
+		this.cdr.markForCheck();
 	}
 
 	validateVinIsNotDuplicated(index: number): ValidatorFn {
@@ -209,15 +224,53 @@ export class EnterBatchIdentifiers implements OnInit {
 		const vin = form.getRawValue().vin?.toUpperCase();
 		if (!vin) return of(null);
 
-		return this.technicalRecordService.isUnique(vin, SEARCH_TYPES.VIN).pipe(
-			map((isUnique) => {
-				if (!isUnique) {
-					this.duplicateVins.push(vin);
-				}
+		const { id, trailerIdOrVrm, vehicleType } = form.getRawValue();
+		const index = id ?? 0;
+		const identifier = vehicleType === VehicleTypes.TRL ? 'Trailer ID' : 'VRM';
+		const checkVin = () =>
+			this.technicalRecordService.isUnique(vin, SEARCH_TYPES.VIN).pipe(
+				map((isUnique) => {
+					const existingWarning = this.duplicateVins.indexOf(vin);
+					if (existingWarning >= 0) this.duplicateVins.splice(existingWarning, 1);
+					if (!isUnique) {
+						this.duplicateVins.push(vin);
+					}
 
-				return null;
-			}),
-			catchError(() => of(null))
+					return null;
+				})
+			);
+
+		const validation = trailerIdOrVrm
+			? this.httpService.searchTechRecords(SEARCH_TYPES.VIN, vin).pipe(
+					catchError((error: HttpErrorResponse) => {
+						if (error.status === 404) return of([]);
+						throw error;
+					}),
+					switchMap((results) =>
+						results.some(
+							(record) =>
+								record.trailerId === trailerIdOrVrm.toUpperCase() || record.primaryVrm === trailerIdOrVrm.toUpperCase()
+						)
+							? of({
+									vehicle: {
+										error: `Vehicle ${index + 1} - Cannot create a record with this VIN and ${identifier} because a record already exists`,
+										anchorLink: `vin-${index}`,
+									},
+								})
+							: checkVin()
+					)
+				)
+			: checkVin();
+
+		return validation.pipe(
+			catchError(() =>
+				of({
+					vehicle: {
+						error: `Vehicle ${index + 1} - Could not check whether this record already exists. Try again`,
+						anchorLink: `vin-${index}`,
+					},
+				})
+			)
 		);
 	}
 
@@ -251,10 +304,6 @@ export class EnterBatchIdentifiers implements OnInit {
 						},
 					};
 
-					// Apply error to both VIN and VRM/Trailer ID simultaneously
-					form.controls.vin.setErrors({ ...form.controls.vin.errors, ...error });
-					form.controls.trailerIdOrVrm.setErrors({ ...form.controls.trailerIdOrVrm.errors, ...error });
-
 					return error;
 				}
 
@@ -267,34 +316,25 @@ export class EnterBatchIdentifiers implements OnInit {
 						},
 					};
 
-					// Apply error to both VIN and VRM/Trailer ID simultaneously
-					form.controls.vin.setErrors({ ...form.controls.vin.errors, ...error });
-					form.controls.trailerIdOrVrm.setErrors({ ...form.controls.trailerIdOrVrm.errors, ...error });
-
 					return error;
 				}
 
 				const vehicleToUpdate = matches.find((record) => record.techRecord_statusCode !== StatusCodes.ARCHIVED);
 				if (vehicleToUpdate) {
-					form.patchValue(
-						{
-							systemNumber: vehicleToUpdate.systemNumber,
-							createdTimestamp: vehicleToUpdate.createdTimestamp,
+					form.controls.systemNumber.setValue(vehicleToUpdate.systemNumber, { onlySelf: true, emitEvent: false });
+					form.controls.createdTimestamp.setValue(vehicleToUpdate.createdTimestamp, {
+						onlySelf: true,
+						emitEvent: false,
+					});
+				}
+
+				if (!vehicleToUpdate) {
+					return {
+						vehicle: {
+							error: `Vehicle ${index + 1} - Could not find an active record with matching VIN and ${identifier}`,
+							anchorLink,
 						},
-						{ emitEvent: false }
-					);
-				}
-
-				// Clear vehicle error from VIN
-				if (form.controls.vin.errors && form.controls.vin.hasError('vehicle')) {
-					const { vehicle, ...errors } = form.controls.vin.errors;
-					form.controls.vin.setErrors(Object.values(errors).length > 0 ? errors : null);
-				}
-
-				// Clear vehicle error from VRM/Trailer ID
-				if (form.controls.trailerIdOrVrm.errors && form.controls.trailerIdOrVrm.hasError('vehicle')) {
-					const { vehicle, ...errors } = form.controls.trailerIdOrVrm.errors;
-					form.controls.trailerIdOrVrm.setErrors(Object.values(errors).length > 0 ? errors : null);
+					};
 				}
 
 				return null;
@@ -312,16 +352,29 @@ export class EnterBatchIdentifiers implements OnInit {
 
 	validateVehicle(index: number, vehicleType: VehicleTypes): AsyncValidatorFn {
 		return (control: AbstractControl): Observable<ValidationErrors | null> => {
-			if (!control.parent || control.errors) return of(null);
+			if (!(control instanceof FormGroup) && (!control.parent || control.errors)) return of(null);
 
-			const form = control.parent as FormGroup<VehicleForm>;
+			const form = (control instanceof FormGroup ? control : control.parent) as FormGroup<VehicleForm>;
 			const vehicle = form.getRawValue();
+			form.controls.systemNumber.setValue(null, { onlySelf: true, emitEvent: false });
+			form.controls.createdTimestamp.setValue(null, { onlySelf: true, emitEvent: false });
 
-			if (vehicle.trailerIdOrVrm) {
-				if (!vehicle.vin) {
-					return of({ vin: { error: `Vehicle ${index + 1} - VIN is required`, anchorLink: `vin-${index}` } });
+			if (!vehicle.vin && !vehicle.trailerIdOrVrm) return of(null);
+
+			if (!vehicle.vin) {
+				return of({ vin: { error: `Vehicle ${index + 1} - VIN is required`, anchorLink: `vin-${index}` } });
+			}
+
+			if (this.mode() === BatchMode.UPDATE) {
+				if (!vehicle.trailerIdOrVrm) {
+					const identifier = vehicleType === VehicleTypes.TRL ? 'Trailer ID' : 'VRM';
+					return of({
+						vehicle: {
+							error: `Vehicle ${index + 1} - ${identifier} is required`,
+							anchorLink: `trailerIdOrVrm-${index}`,
+						},
+					});
 				}
-
 				return this.validateVehicleForUpdate(form, index, vehicleType);
 			}
 
@@ -341,14 +394,13 @@ export class EnterBatchIdentifiers implements OnInit {
 	// re-running validation clears the results of the VIN and VRM checks before they can be collected
 	extractVehicleErrors(): GlobalError[] {
 		const errors: GlobalError[] = this.form.controls.vehicles.controls.flatMap((vehicle) =>
-			Object.values(vehicle.controls).flatMap((control) => {
+			[...Object.values(vehicle.controls), vehicle].flatMap((control) => {
 				// Only report the first error of each field to prevent duplication
 				const [error] = Object.values(control.errors ?? {});
 				return error ? [{ error: error.error, anchorLink: error.anchorLink }] : [];
 			})
 		);
 
-		// The VIN and VRM are validated together, so both fields report the same error
 		return errors.filter((error, position) => errors.findIndex((it) => it.error === error.error) === position);
 	}
 

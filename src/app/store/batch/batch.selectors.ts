@@ -1,12 +1,24 @@
 import { createFeatureSelector, createSelector } from '@ngrx/store';
 import { VehicleTypes } from '../../models/vehicle-tech-record.model';
 import { STORE_FEATURE_BATCH_KEY } from './batch.feature';
-import { BatchState } from './batch.models';
+import { BatchMode, BatchState } from './batch.models';
 import { batchAdapter } from './batch.reducer';
 
 export const { selectAll } = batchAdapter.getSelectors();
 
 export const selectBatchFeature = createFeatureSelector<BatchState>(STORE_FEATURE_BATCH_KEY);
+
+export const selectBatchMode = createSelector(selectBatchFeature, (state) => state.mode);
+export const selectBatchModeDescriptor = createSelector(selectBatchMode, (mode) => {
+	switch (mode) {
+		case BatchMode.CREATE:
+			return 'batch creation';
+		case BatchMode.UPDATE:
+			return 'batch amendment';
+		default:
+			return 'batch';
+	}
+});
 
 export const selectBatchDetails = createSelector(selectBatchFeature, (state) => ({
 	vehicleType: state.vehicleType,

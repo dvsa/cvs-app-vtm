@@ -4,11 +4,13 @@ import { GlobalErrorService } from '@/src/app/core/components/global-error/globa
 import { BatchRoutes, RootRoutes } from '@/src/app/models/routes.enum';
 import { BatchUpdateVehicleModel, VehicleTypes } from '@/src/app/models/vehicle-tech-record.model';
 import { TechnicalRecordService } from '@/src/app/services/technical-record/technical-record.service';
-import { selectBatchDetails } from '@/src/app/store/batch/batch.selectors';
+import { BatchMode } from '@/src/app/store/batch/batch.models';
+import { selectBatchDetails, selectBatchMode, selectBatchModeDescriptor } from '@/src/app/store/batch/batch.selectors';
 import { createVehicleRecord, editingTechRecord, updateTechRecord } from '@/src/app/store/technical-records';
 import { nullADRDetails } from '@/src/app/store/technical-records/technical-record-service.reducer';
-import { Component, inject, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, viewChild } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { TechRecordType } from '@dvsa/cvs-type-definitions/types/v3/tech-record/tech-record-verb';
 import { Store } from '@ngrx/store';
@@ -35,8 +37,16 @@ export class EnterTechRecordDetailsComponent {
 	readonly technicalRecordService = inject(TechnicalRecordService);
 
 	readonly savedBatchDetails = this.store.selectSignal(selectBatchDetails);
+	readonly mode = this.store.selectSignal(selectBatchMode);
+	readonly modeDescriptor = this.store.selectSignal(selectBatchModeDescriptor);
+	readonly pageTitle = computed(() => `Enter technical record details for this ${this.modeDescriptor()}`);
+	readonly title = inject(Title);
 	readonly techRecord = this.store.selectSignal(editingTechRecord);
 	readonly techRecordComponent = viewChild(TechRecordComponent);
+
+	constructor() {
+		effect(() => this.title.setTitle(`${this.pageTitle()} - Vehicle Testing Management`));
+	}
 
 	handleSave(): void {
 		const techRecordComponent = this.techRecordComponent();
@@ -66,8 +76,8 @@ export class EnterTechRecordDetailsComponent {
 				const record = {
 					...techRecord,
 					vin: vehicle.vin,
-					systemNumber: vehicle.systemNumber,
-					createdTimestamp: vehicle.createdTimestamp,
+					systemNumber: this.mode() === BatchMode.CREATE ? undefined : vehicle.systemNumber,
+					createdTimestamp: this.mode() === BatchMode.CREATE ? undefined : vehicle.createdTimestamp,
 				} as BatchUpdateVehicleModel;
 
 				if (record.techRecord_vehicleType === VehicleTypes.TRL && vehicle.trailerIdOrVrm) {

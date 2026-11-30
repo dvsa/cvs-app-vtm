@@ -57,6 +57,7 @@ export enum TechRecordCreateBatchRoutes {
 }
 
 export enum BatchRoutes {
+	SELECT_BATCH_MODE = 'select-mode',
 	CANCEL_BATCH = 'cancel',
 	ENTER_BATCH_DETAILS = 'enter-details',
 	ENTER_BATCH_SIZE = 'enter-size',

@@ -7,10 +7,11 @@ import { CommonValidatorsService } from '@/src/app/forms/validators/common-valid
 import { MultiOptions } from '@/src/app/models/options.model';
 import { BatchRoutes, RootRoutes } from '@/src/app/models/routes.enum';
 import { updateBatch } from '@/src/app/store/batch/batch.actions';
-import { selectBatchDetails } from '@/src/app/store/batch/batch.selectors';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { selectBatchDetails, selectBatchModeDescriptor } from '@/src/app/store/batch/batch.selectors';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { StatusCodes, TrailerFormType, VehicleTypes } from '@models/vehicle-tech-record.model';
 import { Store } from '@ngrx/store';
@@ -40,6 +41,9 @@ export class EnterBatchDetailsComponent implements OnInit {
 	readonly queryParamMap = toSignal(this.activatedRoute.queryParamMap);
 	readonly redirectUrl = computed(() => this.queryParamMap()?.get('redirectUrl'));
 	readonly savedBatchDetails = this.store.selectSignal(selectBatchDetails);
+	readonly modeDescriptor = this.store.selectSignal(selectBatchModeDescriptor);
+	readonly pageTitle = computed(() => `Enter details for this ${this.modeDescriptor()}`);
+	readonly title = inject(Title);
 
 	readonly form = this.fb.group({
 		vehicleStatus: this.fb.control<StatusCodes | null>(null, [this.validators.required('Vehicle status')]),
@@ -66,6 +70,10 @@ export class EnterBatchDetailsComponent implements OnInit {
 	readonly trailerFormTypeHintText = 'Trailer form type must be TES1 if vehicle status is current';
 	readonly trailerFormTypeHint = signal(this.trailerFormTypeHintText);
 	readonly destroy = new ReplaySubject<boolean>(1);
+
+	constructor() {
+		effect(() => this.title.setTitle(`${this.pageTitle()} - Vehicle Testing Management`));
+	}
 
 	ngOnInit(): void {
 		this.handleFormChange();

@@ -6,7 +6,11 @@ import { CommonValidatorsService } from '@/src/app/forms/validators/common-valid
 import { BatchRoutes, RootRoutes } from '@/src/app/models/routes.enum';
 import { FormNodeWidth } from '@/src/app/services/dynamic-forms/dynamic-form.types';
 import { updateBatch } from '@/src/app/store/batch/batch.actions';
-import { selectBatchDetails, selectBatchVehicleTypeDescriptor } from '@/src/app/store/batch/batch.selectors';
+import {
+	selectBatchDetails,
+	selectBatchModeDescriptor,
+	selectBatchVehicleTypeDescriptor,
+} from '@/src/app/store/batch/batch.selectors';
 import { Component, OnInit, computed, effect, inject } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
@@ -28,6 +32,7 @@ export class EnterBatchSizeComponent implements OnInit {
 	readonly validators = inject(CommonValidatorsService);
 
 	readonly savedBatchDetails = this.store.selectSignal(selectBatchDetails);
+	readonly modeDescriptor = this.store.selectSignal(selectBatchModeDescriptor);
 	readonly vehicleTypeDescriptor = this.store.selectSignal(selectBatchVehicleTypeDescriptor);
 	readonly pageTitle = computed(() => this.computePageTitle());
 
@@ -41,7 +46,7 @@ export class EnterBatchSizeComponent implements OnInit {
 	});
 
 	constructor() {
-		effect(() => this.title.setTitle(this.pageTitle()));
+		effect(() => this.title.setTitle(`${this.pageTitle()} - Vehicle Testing Management`));
 	}
 
 	ngOnInit(): void {
@@ -49,7 +54,7 @@ export class EnterBatchSizeComponent implements OnInit {
 	}
 
 	computePageTitle(): string {
-		return `Enter number of ${this.vehicleTypeDescriptor()}s in this batch`;
+		return `Enter number of ${this.vehicleTypeDescriptor()}s in this ${this.modeDescriptor()}`;
 	}
 
 	handlePopulateForm(): void {

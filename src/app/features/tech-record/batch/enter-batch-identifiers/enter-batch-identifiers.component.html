@@ -4,16 +4,34 @@
   </h1>
   <p class="govuk-body">You can:</p>
   <ul class="govuk-list govuk-list--bullet">
-    <li>enter only the VIN to create a new record</li>
-    <li>
-      enter the VIN and
-      {{
-        savedBatchDetails().vehicleType === VehicleTypes.TRL
-          ? 'Trailer ID'
-          : 'VRM'
-      }}
-      to update an existing record
-    </li>
+    @if (mode() === BatchMode.CREATE) {
+      <li>enter a VIN to create a new record</li>
+      <li>
+        optionally enter a
+        {{
+          savedBatchDetails().vehicleType === VehicleTypes.TRL
+            ? 'Trailer ID'
+            : 'VRM'
+        }}
+        to pre-populate the record, provided the VIN and
+        {{
+          savedBatchDetails().vehicleType === VehicleTypes.TRL
+            ? 'Trailer ID'
+            : 'VRM'
+        }}
+        pair does not already exist
+      </li>
+    } @else {
+      <li>
+        enter both the VIN and
+        {{
+          savedBatchDetails().vehicleType === VehicleTypes.TRL
+            ? 'Trailer ID'
+            : 'VRM'
+        }}
+        for each vehicle to update an existing record
+      </li>
+    }
     <li>add up to 41 vehicles</li>
   </ul>
   <p class="govuk-body">
@@ -27,7 +45,10 @@
         @let vin = vehicle.controls.vin.value;
         @let trailerIdOrVrm = vehicle.controls.trailerIdOrVrm.value;
         @let vinIsDuplicate =
-          !trailerIdOrVrm && vin && duplicateVins.includes(vin);
+          mode() === BatchMode.CREATE &&
+          vehicle.valid &&
+          vin &&
+          duplicateVins.includes(vin.toUpperCase());
         <div class="vehicle">
           <h2 class="govuk-heading-m">
             Vehicle {{ $index + 1 }}
@@ -45,6 +66,15 @@
           </h2>
 
           <ng-container [formGroupName]="$index">
+            @if (vehicle.touched && vehicle.errors) {
+              <p class="govuk-error-message">
+                <span class="govuk-visually-hidden">Error: </span>
+                {{
+                  vehicle.errors['vehicle']?.error ||
+                    vehicle.errors['vin']?.error
+                }}
+              </p>
+            }
             <govuk-form-group-input
               [id]="`vin-${$index}`"
               [showErrors]="false"

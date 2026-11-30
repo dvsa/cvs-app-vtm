@@ -7,7 +7,8 @@ import { MultiOptionsService } from '@/src/app/services/multi-options/multi-opti
 import { TechnicalRecordService } from '@/src/app/services/technical-record/technical-record.service';
 import { UserService } from '@/src/app/services/user-service/user-service';
 import { initialAppState } from '@/src/app/store';
-import { selectBatchDetails } from '@/src/app/store/batch/batch.selectors';
+import { BatchMode } from '@/src/app/store/batch/batch.models';
+import { selectBatchDetails, selectBatchMode } from '@/src/app/store/batch/batch.selectors';
 import { createVehicleRecord, editingTechRecord, updateTechRecord } from '@/src/app/store/technical-records';
 import { AxlesServiceMock } from '@/src/mocks/axles-service.mock';
 import { GlobalErrorServiceMock } from '@/src/mocks/global-error-service.mock';
@@ -285,6 +286,31 @@ describe('EnterTechRecordDetailsComponent', () => {
 			);
 			expect(technicalRecordService.clearSectionTemplateStates).toHaveBeenCalled();
 			expect(router.navigate).toHaveBeenCalledWith([RootRoutes.BATCH, BatchRoutes.BATCH_SUMMARY]);
+		});
+
+		it('creates a record with its supplied VRM in creation mode, never reusing an amendment identity', () => {
+			const dispatch = vi.spyOn(store, 'dispatch');
+			vi.spyOn(router, 'navigate');
+			vi.spyOn(errorService, 'extractGlobalErrors').mockReturnValue([]);
+			store.overrideSelector(selectBatchMode, BatchMode.CREATE);
+			store.overrideSelector(selectBatchDetails, mockSavedBatchDetails);
+			store.refreshState();
+
+			component.handleSave();
+
+			expect(dispatch).toHaveBeenCalledWith(
+				expect.objectContaining({
+					type: createVehicleRecord.type,
+					batchRecordId: 0,
+					vehicle: expect.objectContaining({
+						vin: '123456',
+						primaryVrm: '123456',
+						systemNumber: undefined,
+						createdTimestamp: undefined,
+					}),
+				})
+			);
+			expect(dispatch.mock.calls.some(([action]) => action.type === updateTechRecord.type)).toBe(false);
 		});
 	});
 });

@@ -6,14 +6,17 @@ import { HttpService } from '@/src/app/services/http/http.service';
 import { TechnicalRecordService } from '@/src/app/services/technical-record/technical-record.service';
 import { initialAppState } from '@/src/app/store';
 import { upsertBatchVehicles } from '@/src/app/store/batch/batch.actions';
-import { selectBatchDetails } from '@/src/app/store/batch/batch.selectors';
+import { BatchMode } from '@/src/app/store/batch/batch.models';
+import { selectBatchDetails, selectBatchMode } from '@/src/app/store/batch/batch.selectors';
 import { GlobalErrorServiceMock } from '@/src/mocks/global-error-service.mock';
 import { TechnicalRecordServiceMock } from '@/src/mocks/technical-record-service.mock';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ValidationErrors } from '@angular/forms';
 import { Router, provideRouter } from '@angular/router';
+import { TechRecordSearchSchema } from '@dvsa/cvs-type-definitions/types/v3/tech-record/get/search';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { Observable, Subject, of, throwError } from 'rxjs';
+import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { EnterBatchIdentifiers } from '../enter-batch-identifiers.component';
 
 function createForm(initialValues: object) {
@@ -61,6 +64,9 @@ describe('EnterBatchIdentifiers', () => {
 		httpService = TestBed.inject(HttpService);
 		errorService = TestBed.inject(GlobalErrorService);
 		technicalRecordService = TestBed.inject(TechnicalRecordService);
+		store.overrideSelector(selectBatchMode, BatchMode.CREATE);
+		vi.spyOn(technicalRecordService, 'isUnique').mockReturnValue(of(true));
+		vi.spyOn(httpService, 'searchTechRecords').mockReturnValue(of([]));
 
 		fixture = TestBed.createComponent(EnterBatchIdentifiers);
 		component = fixture.componentInstance;
@@ -176,18 +182,14 @@ describe('EnterBatchIdentifiers', () => {
 			});
 		});
 
-		it('should return null when isUnique throws', async () => {
-			await new Promise<void>((resolve) => {
-				const done = resolve;
-				const vin = 'ABC123';
-				const form = createForm({ vin });
-				vi.spyOn(technicalRecordService, 'isUnique').mockReturnValue(throwError(() => new Error('API error')));
-
-				component.validateVehicleForCreate(form).subscribe((result) => {
-					expect(result).toBeNull();
-					expect(component.duplicateVins).toEqual([]);
-					done();
-				});
+		it('should block creation when the uniqueness check fails', async () => {
+			const form = createForm({ vin: 'ABC123' });
+			vi.spyOn(technicalRecordService, 'isUnique').mockReturnValue(throwError(() => new Error('API error')));
+			expect(await firstValueFrom(component.validateVehicleForCreate(form))).toEqual({
+				vehicle: {
+					error: 'Vehicle 1 - Could not check whether this record already exists. Try again',
+					anchorLink: 'vin-0',
+				},
 			});
 		});
 	});
@@ -378,7 +380,12 @@ describe('EnterBatchIdentifiers', () => {
 				);
 
 				component.validateVehicleForUpdate(form, 0, VehicleTypes.TRL).subscribe((result) => {
-					expect(result).toBeNull();
+					expect(result).toEqual({
+						vehicle: {
+							error: 'Vehicle 1 - Could not find an active record with matching VIN and Trailer ID',
+							anchorLink: 'vin-0',
+						},
+					});
 					expect(form.getRawValue().systemNumber).toBeNull();
 					expect(form.getRawValue().createdTimestamp).toBeNull();
 					done();
@@ -471,6 +478,8 @@ describe('EnterBatchIdentifiers', () => {
 		});
 
 		it('should call validateVehicleForUpdate when trailerIdOrVrm and vin are provided', async () => {
+			store.overrideSelector(selectBatchMode, BatchMode.UPDATE);
+			store.refreshState();
 			await new Promise<void>((resolve) => {
 				const done = resolve;
 				const form = createForm({
@@ -493,6 +502,8 @@ describe('EnterBatchIdentifiers', () => {
 		});
 
 		it('should return the result from validateVehicleForUpdate', async () => {
+			store.overrideSelector(selectBatchMode, BatchMode.UPDATE);
+			store.refreshState();
 			await new Promise<void>((resolve) => {
 				const done = resolve;
 				const form = createForm({
@@ -629,6 +640,8 @@ describe('EnterBatchIdentifiers', () => {
 		});
 
 		it('should not confirm when a VIN and VRM do not match an existing record', () => {
+			store.overrideSelector(selectBatchMode, BatchMode.UPDATE);
+			store.refreshState();
 			vi.spyOn(httpService, 'searchTechRecords').mockReturnValue(of([]));
 			vi.spyOn(errorService, 'setErrors');
 			vi.spyOn(store, 'dispatch');
@@ -747,6 +760,161 @@ describe('EnterBatchIdentifiers', () => {
 			component.handleConfirm();
 
 			expect(errorService.setErrors).toHaveBeenCalled();
+		});
+
+		describe('mode-specific identifiers', () => {
+			const existingRecord: TechRecordSearchSchema = {
+				vin: 'ABC123',
+				primaryVrm: 'AB12CDE',
+				systemNumber: 'SYS1',
+				createdTimestamp: '2026-01-01',
+				techRecord_statusCode: 'current',
+				techRecord_vehicleType: 'hgv',
+				techRecord_manufactureYear: 2020,
+			};
+
+			function vehicle(mode: BatchMode, vehicleType = VehicleTypes.HGV) {
+				store.overrideSelector(selectBatchMode, mode);
+				store.refreshState();
+				component.addVehicle(vehicleType, 0);
+				return component.form.controls.vehicles.controls[0];
+			}
+
+			it.each([
+				[VehicleTypes.HGV, 'AB12CDE', 'VRM'],
+				[VehicleTypes.TRL, 'C123456', 'Trailer ID'],
+			])('blocks an existing VIN and identifier pair in creation mode for %s', (vehicleType, identifier, label) => {
+				vi.spyOn(httpService, 'searchTechRecords').mockReturnValue(
+					of([
+						{
+							...existingRecord,
+							primaryVrm: vehicleType === VehicleTypes.TRL ? undefined : identifier,
+							trailerId: vehicleType === VehicleTypes.TRL ? identifier : undefined,
+						},
+					])
+				);
+				const row = vehicle(BatchMode.CREATE, vehicleType);
+				row.patchValue({ vin: 'ABC123', trailerIdOrVrm: identifier });
+				expect(row.errors).toEqual({
+					vehicle: {
+						error: `Vehicle 1 - Cannot create a record with this VIN and ${label} because a record already exists`,
+						anchorLink: 'vin-0',
+					},
+				});
+				expect(row.controls.systemNumber.value).toBeNull();
+				expect(row.controls.createdTimestamp.value).toBeNull();
+			});
+
+			it('accepts a new pair, retains the VRM and warns for an existing VIN', () => {
+				vi.spyOn(httpService, 'searchTechRecords').mockReturnValue(of([existingRecord]));
+				vi.spyOn(technicalRecordService, 'isUnique').mockReturnValue(of(false));
+				const row = vehicle(BatchMode.CREATE);
+				row.patchValue({ vin: 'ABC123', trailerIdOrVrm: 'XY99ZZZ' });
+				expect(row.valid).toBe(true);
+				expect(row.controls.trailerIdOrVrm.value).toBe('XY99ZZZ');
+				expect(component.duplicateVins).toContain('ABC123');
+				row.markAllAsTouched();
+				fixture.detectChanges();
+				expect(fixture.nativeElement.textContent).toContain('Matches existing VIN so duplicate will be created.');
+			});
+
+			it('accepts a VIN/VRM pair when the search returns 404, but blocks unexpected search errors', () => {
+				vi.spyOn(httpService, 'searchTechRecords').mockReturnValue(
+					throwError(() => new HttpErrorResponse({ status: 404 }))
+				);
+				const row = vehicle(BatchMode.CREATE);
+				row.patchValue({ vin: 'ABC123', trailerIdOrVrm: 'AB12CDE' });
+				expect(row.valid).toBe(true);
+				vi.spyOn(httpService, 'searchTechRecords').mockReturnValue(
+					throwError(() => new HttpErrorResponse({ status: 500 }))
+				);
+				row.controls.trailerIdOrVrm.setValue('XY99ZZZ');
+				expect(row.errors?.['vehicle'].error).toContain('Could not check whether this record already exists');
+			});
+
+			it.each([
+				[VehicleTypes.HGV, 'VRM'],
+				[VehicleTypes.TRL, 'Trailer ID'],
+			])('requires both identifiers on populated update rows for %s, but permits blank rows', (vehicleType, label) => {
+				const row = vehicle(BatchMode.UPDATE, vehicleType);
+				expect(row.valid).toBe(true);
+				row.controls.vin.setValue('ABC123');
+				expect(row.errors).toEqual({
+					vehicle: { error: `Vehicle 1 - ${label} is required`, anchorLink: 'trailerIdOrVrm-0' },
+				});
+				expect(httpService.searchTechRecords).not.toHaveBeenCalled();
+				row.patchValue({ vin: null, trailerIdOrVrm: vehicleType === VehicleTypes.TRL ? 'C123456' : 'AB12CDE' });
+				expect(row.errors?.['vin'].error).toBe('Vehicle 1 - VIN is required');
+			});
+
+			it('clears a rejected pair after correction, and when its optional VRM is removed', () => {
+				vi.spyOn(httpService, 'searchTechRecords').mockReturnValue(of([existingRecord]));
+				const row = vehicle(BatchMode.CREATE);
+				row.patchValue({ vin: 'ABC123', trailerIdOrVrm: 'AB12CDE' });
+				expect(row.invalid).toBe(true);
+				row.controls.trailerIdOrVrm.setValue('XY99ZZZ');
+				expect(row.valid).toBe(true);
+				row.controls.trailerIdOrVrm.setValue('AB12CDE');
+				expect(row.invalid).toBe(true);
+				row.controls.trailerIdOrVrm.setValue(null);
+				expect(row.valid).toBe(true);
+			});
+
+			it('renders a rejected creation pair when its asynchronous search completes', () => {
+				const search = new Subject<TechRecordSearchSchema[]>();
+				vi.spyOn(httpService, 'searchTechRecords').mockReturnValue(search);
+				const row = vehicle(BatchMode.CREATE);
+				row.patchValue({ vin: 'ABC123', trailerIdOrVrm: 'AB12CDE' });
+				row.markAllAsTouched();
+				fixture.detectChanges();
+				expect(fixture.nativeElement.querySelector('.spinner')).not.toBeNull();
+
+				search.next([existingRecord]);
+				search.complete();
+				fixture.detectChanges();
+
+				expect(fixture.nativeElement.textContent).toContain(
+					'Cannot create a record with this VIN and VRM because a record already exists'
+				);
+				expect(fixture.nativeElement.querySelector('.spinner')).toBeNull();
+			});
+
+			it('cancels stale identifier searches when the pair changes', () => {
+				const oldSearch = new Subject<TechRecordSearchSchema[]>();
+				vi.spyOn(httpService, 'searchTechRecords')
+					.mockReturnValueOnce(oldSearch)
+					.mockReturnValue(of([existingRecord]));
+				const row = vehicle(BatchMode.UPDATE);
+				row.patchValue({ vin: 'ABC123', trailerIdOrVrm: 'OLD123' });
+				expect(row.pending).toBe(true);
+				row.controls.trailerIdOrVrm.setValue('AB12CDE');
+				expect(row.valid).toBe(true);
+				expect(row.controls.systemNumber.value).toBe('SYS1');
+				oldSearch.next([]);
+				oldSearch.complete();
+				expect(row.valid).toBe(true);
+				expect(row.controls.systemNumber.value).toBe('SYS1');
+				row.controls.trailerIdOrVrm.setValue(null);
+				expect(row.invalid).toBe(true);
+				expect(row.controls.systemNumber.value).toBeNull();
+			});
+
+			it('restores creation identifiers without restoring an amendment identity', () => {
+				vi.spyOn(httpService, 'searchTechRecords').mockReturnValue(of([]));
+				store.overrideSelector(selectBatchDetails, {
+					vehicleType: VehicleTypes.HGV,
+					vehicleStatus: StatusCodes.CURRENT,
+					trlFormType: null,
+					batchSize: 1,
+					vehicles: [{ id: 0, vin: 'ABC123', trailerIdOrVrm: 'XY99ZZZ', systemNumber: 'OLD', createdTimestamp: 'OLD' }],
+				});
+				store.refreshState();
+				component.handlePopulateForm();
+				const row = component.form.controls.vehicles.controls[0];
+				expect(row.valid).toBe(true);
+				expect(row.controls.systemNumber.value).toBeNull();
+				expect(row.controls.createdTimestamp.value).toBeNull();
+			});
 		});
 	});
 });

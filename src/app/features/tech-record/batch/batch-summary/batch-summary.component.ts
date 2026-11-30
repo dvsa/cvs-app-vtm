@@ -5,12 +5,15 @@ import { GlobalErrorService } from '@/src/app/core/components/global-error/globa
 import { BatchUpdateVehicleModel, StatusCodes, VehicleTypes } from '@/src/app/models/vehicle-tech-record.model';
 import { DefaultNullOrEmpty } from '@/src/app/pipes/default-null-or-empty/default-null-or-empty.pipe';
 import { TechnicalRecordService } from '@/src/app/services/technical-record/technical-record.service';
+import { BatchMode } from '@/src/app/store/batch/batch.models';
 import {
 	selectBatchCreatedCount,
 	selectBatchCreatedSuccessCount,
 	selectBatchDetails,
 	selectBatchFailed,
 	selectBatchFailedCount,
+	selectBatchMode,
+	selectBatchModeDescriptor,
 	selectBatchPending,
 	selectBatchPendingCount,
 	selectBatchSuccess,
@@ -23,7 +26,8 @@ import {
 import { createVehicleRecord, editingTechRecord, updateTechRecord } from '@/src/app/store/technical-records';
 import { nullADRDetails } from '@/src/app/store/technical-records/technical-record-service.reducer';
 import { PercentPipe, UpperCasePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, computed, effect, inject } from '@angular/core';
+import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { TechRecordType } from '@dvsa/cvs-type-definitions/types/v3/tech-record/tech-record-verb';
 import { Store } from '@ngrx/store';
@@ -43,6 +47,13 @@ export class BatchSummaryComponent {
 	readonly techRecord = this.store.selectSignal(editingTechRecord);
 	readonly completeBatchVehicles = this.store.selectSignal(selectCompleteBatchVehicles);
 	readonly batchDetails = this.store.selectSignal(selectBatchDetails);
+	readonly mode = this.store.selectSignal(selectBatchMode);
+	readonly modeDescriptor = this.store.selectSignal(selectBatchModeDescriptor);
+	readonly pageTitle = computed(() => {
+		const descriptor = this.modeDescriptor();
+		return `${descriptor.charAt(0).toUpperCase()}${descriptor.slice(1)} summary`;
+	});
+	readonly title = inject(Title);
 	readonly batchPending = this.store.selectSignal(selectBatchPending);
 	readonly batchPendingCount = this.store.selectSignal(selectBatchPendingCount);
 	readonly batchSuccess = this.store.selectSignal(selectBatchSuccess);
@@ -59,6 +70,10 @@ export class BatchSummaryComponent {
 	readonly StatusCodes = StatusCodes;
 	readonly VehicleTypes = VehicleTypes;
 
+	constructor() {
+		effect(() => this.title.setTitle(`${this.pageTitle()} - Vehicle Testing Management`));
+	}
+
 	goBackToHomePage(): void {
 		this.router.navigate(['/']);
 	}
@@ -74,8 +89,8 @@ export class BatchSummaryComponent {
 			const record = {
 				...techRecord,
 				vin: vehicle.vin,
-				systemNumber: vehicle.systemNumber,
-				createdTimestamp: vehicle.createdTimestamp,
+				systemNumber: this.mode() === BatchMode.CREATE ? undefined : vehicle.systemNumber,
+				createdTimestamp: this.mode() === BatchMode.CREATE ? undefined : vehicle.createdTimestamp,
 			} as BatchUpdateVehicleModel;
 
 			// Do not set trailer id to null if trailerIdOrVrm is not populated as it fails backend validation
