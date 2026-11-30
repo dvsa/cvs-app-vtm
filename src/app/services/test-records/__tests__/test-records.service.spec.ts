@@ -170,27 +170,33 @@ describe('TestRecordsService', () => {
 			expect(post).toHaveBeenCalledExactlyOnceWith(body);
 		});
 
-		it('clears the certificate number for a failed TIR test when it is missing', () => {
+		it('clears a missing failed TIR certificate without mutating frozen state', () => {
 			const result = mockTestResult();
 			result.testTypes = [
 				createMockTestType({ testTypeId: '49', testResult: TestResults.FAIL, certificateNumber: '' }),
 			];
 
-			expect(service.prepareTestResultForAmendment([], result)).toBe(result);
-			expect(result.testTypes[0].certificateNumber).toBeNull();
+			Object.freeze(result.testTypes[0]);
+
+			const prepared = service.prepareTestResultForAmendment([], result);
+
+			expect(prepared.testTypes[0].certificateNumber).toBeNull();
+			expect(result.testTypes[0].certificateNumber).toBe('');
 		});
 
-		it('uses the certificate number from the latest matching IVA/MSVA result when absent', () => {
+		it('uses the latest IVA/MSVA certificate when absent without mutating frozen state', () => {
 			const latestPreviousTest = mockTestResult(1);
 			latestPreviousTest.testTypes = [createMockTestType({ testTypeId: '125', certificateNumber: 'IVA-CERT' })];
 			const earlierPreviousTest = mockTestResult(2);
 			earlierPreviousTest.testTypes = [createMockTestType({ testTypeId: '153', certificateNumber: 'OLDER-CERT' })];
 			const amended = mockTestResult();
 			amended.testTypes = [createMockTestType({ testTypeId: '126', certificateNumber: null })];
+			Object.freeze(amended.testTypes[0]);
 
-			service.prepareTestResultForAmendment([latestPreviousTest, earlierPreviousTest], amended);
+			const prepared = service.prepareTestResultForAmendment([latestPreviousTest, earlierPreviousTest], amended);
 
-			expect(amended.testTypes[0].certificateNumber).toBe('IVA-CERT');
+			expect(prepared.testTypes[0].certificateNumber).toBe('IVA-CERT');
+			expect(amended.testTypes[0].certificateNumber).toBeNull();
 		});
 
 		it('preserves an existing certificate number rather than replacing it', () => {
@@ -199,9 +205,9 @@ describe('TestRecordsService', () => {
 			const amended = mockTestResult();
 			amended.testTypes = [createMockTestType({ testTypeId: '126', certificateNumber: 'CURRENT' })];
 
-			service.prepareTestResultForAmendment([previous], amended);
+			const prepared = service.prepareTestResultForAmendment([previous], amended);
 
-			expect(amended.testTypes[0].certificateNumber).toBe('CURRENT');
+			expect(prepared.testTypes[0].certificateNumber).toBe('CURRENT');
 		});
 	});
 

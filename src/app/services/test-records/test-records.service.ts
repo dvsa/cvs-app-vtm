@@ -126,6 +126,7 @@ export class TestRecordsService {
 	}
 
 	prepareTestResultForAmendment(testResults: TestResultSchema[], testResult: TestResultSchema): TestResultSchema {
+		const amendedTestResult = cloneDeep(testResult);
 		const lastIvaOrMsvaTest = testResults.find((test) => {
 			const testType = test?.testTypes[0];
 			const testTypeId = testType?.testTypeId ?? '';
@@ -137,21 +138,21 @@ export class TestRecordsService {
 
 		// For failed TIR tests, set the certifcate number to null to pass BE validation
 		if (
-			TEST_TYPES_GROUP5_13.includes(testResult.testTypes[0].testTypeId) &&
-			testResult.testTypes[0].testResult === 'fail' &&
-			!testResult.testTypes[0].certificateNumber
+			TEST_TYPES_GROUP5_13.includes(amendedTestResult.testTypes[0].testTypeId) &&
+			amendedTestResult.testTypes[0].testResult === 'fail' &&
+			!amendedTestResult.testTypes[0].certificateNumber
 		) {
-			testResult.testTypes[0].certificateNumber = null as unknown as string;
+			amendedTestResult.testTypes[0].certificateNumber = null;
 		}
 
 		if (!lastIvaOrMsvaTest) {
-			return testResult;
+			return amendedTestResult;
 		}
 
 		// If certificateNumber is falsy, then use the last IVA or MSVA test certificate number
-		testResult.testTypes[0].certificateNumber ??= lastIvaOrMsvaTest.testTypes[0].certificateNumber;
+		amendedTestResult.testTypes[0].certificateNumber ??= lastIvaOrMsvaTest.testTypes[0].certificateNumber;
 
-		return testResult;
+		return amendedTestResult;
 	}
 
 	static getTestTypeGroup(testTypeId: string): string | undefined {

@@ -21,7 +21,6 @@ import { PageFactory } from '../../page-objects/page.factory';
 import { openTechnicalRecord } from '../../workflows/technical-record/open-technical-record.workflow';
 import {
 	abandonContingencyTest,
-	fillContingencyTest,
 	startContingencyTest,
 	startTestAmendment,
 	submitContingencyTest,
@@ -32,6 +31,10 @@ import {
 } from '../../workflows/test-result/contingency-test.workflow';
 import { addRequiredStandard } from '../../workflows/test-result/required-standards/add-required-standard.workflow';
 import { removeRequiredStandard } from '../../workflows/test-result/required-standards/remove-required-standard.workflow';
+import {
+	fillRequiredStandardTest,
+	verifyRequiredStandardTest,
+} from '../../workflows/test-result/required-standards/required-standard-test.workflow';
 
 type VehicleKind =
 	| 'psv'
@@ -203,13 +206,11 @@ async function selectSpecialistTest(pages: PageFactory, record: CreatedTechnical
 
 async function fillSpecialistTest(pages: PageFactory, expected: TestResultSchema) {
 	const type = expected.testTypes[0];
-	await pages.createTestResultPage.vehicle.fill({ euVehicleCategory: expected.euVehicleCategory });
-	for (const standard of type.requiredStandards ?? []) await addRequiredStandard(pages, standard);
 	const passing =
 		type.testResult === TestResults.PASS ||
 		type.testResult === TestResults.PRS ||
 		type.testResult === TestResults.ABANDONED;
-	await fillContingencyTest(pages, expected, {
+	await fillRequiredStandardTest(pages, expected, {
 		issueRequired: passing ? type.centralDocs?.issueRequired : undefined,
 		certificateNumber: passing ? type.certificateNumber : undefined,
 		prohibitionIssued: type.prohibitionIssued,
@@ -218,33 +219,9 @@ async function fillSpecialistTest(pages: PageFactory, expected: TestResultSchema
 }
 
 async function verifySpecialistDetails(pages: PageFactory, expected: TestResultSchema, saved: TestResultSchema) {
+	await verifyRequiredStandardTest(pages, expected, saved);
 	const type = expected.testTypes[0];
 	const actual = saved.testTypes[0];
-	expect(saved).toMatchObject({
-		systemNumber: expected.systemNumber,
-		vin: expected.vin,
-		vehicleType: expected.vehicleType,
-		countryOfRegistration: expected.countryOfRegistration,
-		euVehicleCategory: expected.euVehicleCategory,
-	});
-	expect(actual).toMatchObject({
-		testTypeId: type.testTypeId,
-		testResult: type.testResult,
-		prohibitionIssued: type.prohibitionIssued,
-		additionalNotesRecorded: type.additionalNotesRecorded,
-	});
-	expect(actual.testTypeStartTimestamp).toBe(type.testTypeStartTimestamp);
-	expect(actual.testTypeEndTimestamp).toBe(type.testTypeEndTimestamp);
-	expect(actual.requiredStandards ?? []).toEqual(type.requiredStandards ?? []);
-	const links = pages.viewTestResultPage.requiredStandards.requiredStandardLinks;
-	await expect(links).toHaveCount(type.requiredStandards?.length ?? 0);
-	for (const standard of type.requiredStandards ?? []) {
-		const row = pages.viewTestResultPage.requiredStandards.content.getByRole('row').filter({
-			has: pages.page.getByRole('link', { name: standard.refCalculation, exact: true }),
-		});
-		await expect(row).toContainText(standard.requiredStandard ?? '');
-		await expect(row.locator('app-tag')).toHaveText(standard.prs ? 'Yes' : 'No');
-	}
 	if (type.testResult === TestResults.FAIL) {
 		expect(actual.reapplicationDate?.slice(0, 10)).toBe(type.reapplicationDate?.slice(0, 10));
 		const [year, month, day] = (type.reapplicationDate ?? '').slice(0, 10).split('-');
