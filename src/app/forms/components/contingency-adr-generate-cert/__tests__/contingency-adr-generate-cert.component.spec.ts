@@ -90,12 +90,24 @@ describe('AdrGenerateCertTestComponent', () => {
 			const mostRecentCertificate = mockRecord.techRecord_adrPassCertificateDetails?.[1];
 			const expectedDate = new Date(mostRecentCertificate?.generatedTimestamp as string).toLocaleDateString('en-UK');
 
-			expect(component.lastCertificateDate).toBe(`An ADR certificate was last generated on ${expectedDate}`);
+			expect(component.lastCertificateDate()).toBe(`An ADR certificate was last generated on ${expectedDate}`);
 		});
 		it('should return a default string if there are no ADR certificates on a record', () => {
 			const newMock = { ...mockRecord, techRecord_adrPassCertificateDetails: [] };
 			techRecordService.techRecord$ = of(newMock);
-			expect(component.lastCertificateDate).toBe('There are no previous ADR certificates for this vehicle');
+			expect(component.lastCertificateDate()).toBe('There are no previous ADR certificates for this vehicle');
+		});
+		it('finds the latest certificate without mutating frozen store history', () => {
+			const record = structuredClone(mockRecord);
+			const certificates = record.techRecord_adrPassCertificateDetails;
+			if (!certificates) throw new Error('Expected certificate history in the test fixture.');
+			const timestamps = certificates.map((certificate) => certificate.generatedTimestamp);
+			Object.freeze(certificates);
+			techRecordService.techRecord$ = of(record);
+			const expectedDate = new Date('2025-01-14T10:36:33.987Z').toLocaleDateString('en-UK');
+
+			expect(component.lastCertificateDate()).toBe(`An ADR certificate was last generated on ${expectedDate}`);
+			expect(certificates.map((certificate) => certificate.generatedTimestamp)).toEqual(timestamps);
 		});
 	});
 

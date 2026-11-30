@@ -148,8 +148,8 @@ export class DynamicFormService {
 
 		const form: CustomFormGroup | CustomFormArray =
 			formNode.type === FormNodeTypes.ARRAY
-				? new CustomFormArray(formNode, [], this.store, this.technicalRecordService, this.routerService)
-				: new CustomFormGroup(formNode, {});
+				? new CustomFormArray({ ...formNode }, [], this.store, this.technicalRecordService, this.routerService)
+				: new CustomFormGroup({ ...formNode }, {});
 
 		data = data ?? (formNode.type === FormNodeTypes.ARRAY ? [] : {});
 

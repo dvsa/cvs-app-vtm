@@ -35,6 +35,37 @@ describe('DynamicFormService', () => {
 	});
 
 	describe('createForm', () => {
+		it.each([FormNodeTypes.GROUP, FormNodeTypes.ARRAY])(
+			'updates conditional %s visibility without mutating frozen template metadata',
+			(type) => {
+				const conditional: FormNode = Object.freeze({ name: 'conditional', type, hide: false, children: [] });
+				const form = service.createForm(
+					{
+						name: 'root',
+						type: FormNodeTypes.GROUP,
+						children: [
+							{
+								name: 'result',
+								type: FormNodeTypes.CONTROL,
+								validators: [{ name: ValidatorNames.HideIfNotEqual, args: { sibling: 'conditional', value: 'pass' } }],
+							},
+							conditional,
+						],
+					},
+					{ result: 'pass' }
+				);
+				const section = form.get('conditional');
+				if (!(section instanceof CustomFormGroup || section instanceof CustomFormArray)) {
+					throw new Error('Expected a conditional form section.');
+				}
+
+				expect(section.meta.hide).toBe(false);
+				form.get('result')?.setValue('fail');
+				expect(section.meta.hide).toBe(true);
+				expect(conditional.hide).toBe(false);
+			}
+		);
+
 		it.each(Object.entries(masterTpl).filter(([, templates]) => templates.testTypesSpecialistGroup1))(
 			'preserves certificate photos and failure reasons in %s specialist template state',
 			(_vehicleType, templates) => {

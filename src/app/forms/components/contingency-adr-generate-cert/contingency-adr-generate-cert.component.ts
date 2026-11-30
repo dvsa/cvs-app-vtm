@@ -58,15 +58,16 @@ export class ContingencyAdrGenerateCertComponent extends CustomFormControlCompon
 		this.destroy$.complete();
 	}
 
-	get lastCertificateDate() {
+	lastCertificateDate(): string {
 		let sortedTests: ADRCertificateDetails[] | undefined;
 		this.techRecordService.techRecord$.pipe(take(1)).subscribe((record) => {
-			sortedTests = (record as TechRecordGETHGV | TechRecordGETTRL).techRecord_adrPassCertificateDetails?.sort(
-				(a, b) =>
+			sortedTests = (record as TechRecordGETHGV | TechRecordGETTRL).techRecord_adrPassCertificateDetails
+				?.slice()
+				.sort((a, b) =>
 					a.generatedTimestamp && b.generatedTimestamp
 						? new Date(b.generatedTimestamp).getTime() - new Date(a.generatedTimestamp).getTime()
 						: 0
-			);
+				);
 		});
 		return sortedTests && sortedTests?.length > 0
 			? `An ADR certificate was last generated on ${new Date(sortedTests[0].generatedTimestamp).toLocaleDateString('en-UK')}`
