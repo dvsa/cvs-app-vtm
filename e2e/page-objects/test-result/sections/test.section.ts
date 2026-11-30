@@ -19,6 +19,7 @@ export class TestSection extends Section {
 	readonly fields = {
 		contingencyTestNumber: new Input(this.content, 'contingencyTestNumber'),
 		certificateNumber: new Input(this.content, 'certificateNumber'),
+		secondaryCertificateNumber: new Input(this.content, 'secondaryCertificateNumber'),
 		testTypeName: new Input(this.content, 'testTypeName'),
 		testResult: new Radios(this.content, 'testResult'),
 		issueRequired: new Radios(this.content, 'issueRequired'),

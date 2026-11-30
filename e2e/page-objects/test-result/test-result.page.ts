@@ -2,6 +2,7 @@ import { AccordionGroup } from '../../components/accordion-group.component';
 import { Button } from '../../components/button.component';
 import { BasePage } from '../base.page';
 import { AdditionalDefectsSection } from './sections/additional-defects.section';
+import { CustomDefectsSection } from './sections/custom-defects.section';
 import { DefectsSection } from './sections/defects.section';
 import { NotesSection } from './sections/notes.section';
 import { ReasonForCreationSection } from './sections/reason-for-creation.section';
@@ -23,6 +24,7 @@ export abstract class TestResultPage extends BasePage {
 	readonly defects = new DefectsSection(this.page);
 	readonly requiredStandards = new RequiredStandardsSection(this.page);
 	readonly additionalDefects = new AdditionalDefectsSection(this.page);
+	readonly customDefects = new CustomDefectsSection(this.page);
 	readonly reasonForCreation = new ReasonForCreationSection(this.page);
 	readonly reviewButton = new Button(this.page, 'review-test-result');
 	readonly submitButton = this.page.getByRole('button', { name: 'Accept and send', exact: true });

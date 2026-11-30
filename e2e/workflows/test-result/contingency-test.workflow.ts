@@ -162,8 +162,9 @@ export async function verifyContingencyTest(
 	}
 	if (status === TestResults.ABANDONED) {
 		if (!type.reasonForAbandoning) throw new Error('Expected abandoned test requires a reason.');
-		const reason = type.reasonForAbandoning.replace(/\.$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-		await expect(view.value('reasonForAbandoning')).toHaveText(new RegExp(`^\\s*${reason}\\.?\\s*$`));
+		const reason = type.reasonForAbandoning.replace(/\.+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		// Legacy checkbox views append a full stop even when the reference value already has one.
+		await expect(view.value('reasonForAbandoning')).toHaveText(new RegExp(`^\\s*${reason}\\.*\\s*$`));
 		await expect(view.value('additionalCommentsForAbandon')).toHaveText(type.additionalCommentsForAbandon ?? '');
 	} else {
 		await expect(view.value('reasonForAbandoning')).toBeHidden();

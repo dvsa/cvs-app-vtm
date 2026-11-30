@@ -1,5 +1,21 @@
 import { expect, test } from '@playwright/test';
 import { SectionList, SectionRows, fillFields, mapRecordFields } from '../../components/section.component';
+import { SeatbeltsSection } from '../../page-objects/test-result/sections/seatbelts.section';
+
+test('seatbelt filling supports modern and legacy section IDs', async ({ page }) => {
+	for (const id of ['seatbelts', 'seatbeltSection']) {
+		await page.setContent(`
+			<button id="accordion-control-${id}" aria-expanded="true">Seatbelt</button>
+			<div id="accordion-details-${id}">
+				<fieldset id="seatbeltInstallationCheckDate">
+					<label><input type="radio" name="check" value="false">No</label>
+				</fieldset>
+			</div>
+		`);
+		await new SeatbeltsSection(page).fill({ seatbeltInstallationCheckDate: false });
+		await expect(page.getByRole('radio', { name: 'No', exact: true })).toBeChecked();
+	}
+});
 
 test('section filling skips null and undefined but preserves false, zero and empty strings', async () => {
 	const entered: unknown[] = [];

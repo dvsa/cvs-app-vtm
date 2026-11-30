@@ -60,8 +60,11 @@ export function mapRecordFields<Values>(
 export class Section extends Accordion {
 	readonly content: Locator;
 
-	constructor(scope: Page | Locator, id: string) {
-		const legacyId = `${id.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())}Section`;
+	constructor(
+		scope: Page | Locator,
+		id: string,
+		legacyId = `${id.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())}Section`
+	) {
 		super(scope, [`accordion-control-${id}`, `accordion-control-${legacyId}`]);
 		this.content = scope.locator(
 			[`accordion-details-${id}`, `accordion-details-${legacyId}`]

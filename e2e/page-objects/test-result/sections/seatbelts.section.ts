@@ -6,7 +6,7 @@ import { Section, SectionValues, fillFields } from '../../../components/section.
 
 export class SeatbeltsSection extends Section {
 	constructor(scope: Page | Locator) {
-		super(scope, 'seatbelts');
+		super(scope, 'seatbelts', 'seatbeltSection');
 	}
 
 	readonly fields = {
