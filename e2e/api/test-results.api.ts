@@ -13,6 +13,15 @@ export class TestResultsApi {
 		private readonly accessToken: string
 	) {}
 
+	async getRequiredStandards(category: string): Promise<DefectGETRequiredStandards> {
+		const response = await this.request.get(`${this.baseURL}/defects/required-standards`, {
+			headers: this.headers,
+			params: { euVehicleCategory: category },
+		});
+		expect(response.status(), 'Loading required standards').toBe(200);
+		return response.json();
+	}
+
 	async getVisit(): Promise<TestVisit> {
 		const [stationsResponse, usersResponse] = await Promise.all([
 			this.request.get(`${this.baseURL}/test-stations`, { headers: this.headers }),
@@ -86,3 +95,4 @@ export class TestResultsApi {
 		return { Authorization: `Bearer ${this.accessToken}` };
 	}
 }
+import type { DefectGETRequiredStandards } from '@dvsa/cvs-type-definitions/types/required-standards/defects/get';

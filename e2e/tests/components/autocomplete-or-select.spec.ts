@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { AutocompleteOrSelect } from '../../components/autocomplete-or-select.component';
+import { Select } from '../../components/select.component';
 
 test('body make selects a trailer autocomplete option', async ({ page }) => {
 	await page.setContent(`
@@ -31,4 +32,18 @@ test('body make still selects an HGV option with an Angular-prefixed value', asy
 
 	await expect(page.locator('#techRecord_make')).toHaveValue('1: SCANIA');
 	await expect.poll(make.value).toBe('SCANIA');
+});
+
+test('validates a matching read-only EU category without trying to change it', async ({ page }) => {
+	await page.setContent(`
+		<select id="euVehicleCategory" disabled>
+			<option value="0: m1" selected>M1</option>
+		</select>
+	`);
+	const category = new Select(page, 'euVehicleCategory');
+
+	await category.fill('m1');
+
+	await expect.poll(category.value).toBe('m1');
+	await expect(category.locator).toBeDisabled();
 });

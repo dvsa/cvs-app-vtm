@@ -6,11 +6,12 @@ import { TestStatus } from '@dvsa/cvs-type-definitions/types/v1/enums/testStatus
 import { TypeOfTest } from '@dvsa/cvs-type-definitions/types/v1/enums/typeOfTest.enum.js';
 import type { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
 import { EUVehicleCategory } from '@dvsa/cvs-type-definitions/types/v3/tech-record/enums/euVehicleCategory.enum.js';
-import type { TechRecordType } from '@dvsa/cvs-type-definitions/types/v3/tech-record/tech-record-verb-vehicle-type';
+import { VehicleClassDescription } from '@dvsa/cvs-type-definitions/types/v3/tech-record/enums/vehicleClassDescription.enum.js';
 import type { CreatedTechnicalRecord } from '../api/technical-records.api';
 import type { TestVisit } from '../api/test-results.api';
+import type { TechnicalRecord } from '../page-objects/technical-record/technical-record.page';
 
-export type ContingencyVehicle = TechRecordType<'psv' | 'hgv' | 'trl', 'put'>;
+export type ContingencyVehicle = TechnicalRecord;
 
 export class ContingencyTestBuilder {
 	protected record: TestResultSchema;
@@ -26,6 +27,19 @@ export class ContingencyTestBuilder {
 		}
 		if (vehicle.vin !== reference.vin) throw new Error('Test vehicle must match the created technical record.');
 		const trailer = vehicle.techRecord_vehicleType === 'trl';
+		const vehicleType = vehicle.techRecord_vehicleType;
+		const description =
+			'techRecord_vehicleClass_description' in vehicle
+				? vehicle.techRecord_vehicleClass_description
+				: vehicleType === 'lgv'
+					? VehicleClassDescription.MOTClass7
+					: VehicleClassDescription.MOTClass4;
+		const motorcycleClass =
+			description === VehicleClassDescription.MotorbikesUpTo200cc
+				? '1'
+				: description === VehicleClassDescription._3Wheelers
+					? '3'
+					: '2';
 		if (trailer ? !vehicle.trailerId : !vehicle.primaryVrm) {
 			throw new Error('Contingency tests require a VRM or trailer ID.');
 		}
@@ -41,9 +55,11 @@ export class ContingencyTestBuilder {
 			trailerId: trailer ? vehicle.trailerId : undefined,
 			vehicleType: vehicle.techRecord_vehicleType,
 			vehicleClass: {
-				code: vehicle.techRecord_vehicleType === 'psv' ? '2' : trailer ? 't' : 'v',
-				description: vehicle.techRecord_vehicleClass_description,
+				code: { psv: '2', hgv: 'v', trl: 't', lgv: '7', car: '4', motorcycle: motorcycleClass }[vehicleType],
+				description,
 			},
+			vehicleSubclass:
+				'techRecord_vehicleSubclass' in vehicle ? (vehicle.techRecord_vehicleSubclass ?? undefined) : undefined,
 			vehicleConfiguration: vehicle.techRecord_vehicleConfiguration,
 			noOfAxles: vehicle.techRecord_noOfAxles,
 			vehicleSize: vehicle.techRecord_vehicleType === 'psv' ? (vehicle.techRecord_vehicleSize ?? undefined) : undefined,
@@ -51,14 +67,19 @@ export class ContingencyTestBuilder {
 				vehicle.techRecord_vehicleType === 'psv'
 					? (vehicle.techRecord_seatsLowerDeck ?? 0) + (vehicle.techRecord_seatsUpperDeck ?? 0)
 					: undefined,
-			numberOfWheelsDriven: null,
+			numberOfWheelsDriven:
+				'techRecord_numberOfWheelsDriven' in vehicle ? (vehicle.techRecord_numberOfWheelsDriven ?? null) : null,
 			countryOfRegistration: 'gb',
 			euVehicleCategory:
-				vehicle.techRecord_vehicleType === 'psv'
-					? EUVehicleCategory.M3
-					: trailer
-						? EUVehicleCategory.O4
-						: EUVehicleCategory.N3,
+				vehicle.techRecord_euVehicleCategory ??
+				{
+					psv: EUVehicleCategory.M3,
+					hgv: EUVehicleCategory.N3,
+					trl: EUVehicleCategory.O4,
+					lgv: EUVehicleCategory.N1,
+					car: EUVehicleCategory.M1,
+					motorcycle: EUVehicleCategory.L3E,
+				}[vehicleType],
 			odometerReading: trailer ? undefined : 12345,
 			odometerReadingUnits: trailer ? undefined : OdometerReadingUnits.KILOMETRES,
 			preparerId: null,

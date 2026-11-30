@@ -32,6 +32,10 @@ export class Select extends BaseComponent {
 			)
 			.toBe(1);
 		if (selected === undefined) throw new Error(`Missing option value for "${rawValue}".`);
+		if (await this.locator.isDisabled()) {
+			await expect(this.locator).toHaveValue(selected);
+			return;
+		}
 		await this.locator.selectOption(selected);
 	}
 }

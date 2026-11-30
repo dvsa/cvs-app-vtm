@@ -3,6 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
 import { TechRecordType } from '@dvsa/cvs-type-definitions/types/v3/tech-record/tech-record-vehicle-type';
+import type { Axles } from '@models/vehicle-tech-record.model';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { FeatureFlags, FeatureToggleService } from '@services/feature-toggle-service/feature-toggle-service';
 import { selectFeatureFlags } from '@store/feature-flags/feature-flags.selectors';
@@ -70,6 +71,14 @@ describe('AxlesService', () => {
 	});
 
 	describe('sortAxles', () => {
+		it('sorts frozen store axles without mutating their original order', () => {
+			const axles: Axles = [{ axleNumber: 2 }, { axleNumber: 1 }];
+			Object.freeze(axles);
+
+			expect(service.sortAxles(axles).map((axle) => axle.axleNumber)).toEqual([1, 2]);
+			expect(axles.map((axle) => axle.axleNumber)).toEqual([2, 1]);
+		});
+
 		it('should sort axles ascending by axleNumber', () => {
 			const axles = [{ axleNumber: 3 }, { axleNumber: 1 }, { axleNumber: 2 }] as never;
 			const result = service.sortAxles(axles);
