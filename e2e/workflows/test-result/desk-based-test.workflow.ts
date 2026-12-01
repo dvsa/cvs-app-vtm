@@ -28,7 +28,8 @@ export async function fillDeskBasedTest(
 export async function verifyDeskBasedTest(
 	pages: PageFactory,
 	expected: TestResultSchema,
-	saved: TestResultSchema
+	saved: TestResultSchema,
+	timestamps: 'automatic' | 'entered' = 'automatic'
 ): Promise<void> {
 	const type = expected.testTypes[0];
 	const actual = saved.testTypes[0];
@@ -49,14 +50,28 @@ export async function verifyDeskBasedTest(
 		additionalNotesRecorded: type.additionalNotesRecorded,
 	});
 	expect(actual.prohibitionIssued ?? null).toBeNull();
-	expect(actual.defects).toEqual([]);
+	expect(actual.defects ?? []).toEqual([]);
 	expect(actual.customDefects ?? []).toEqual([]);
 	expect(actual.requiredStandards ?? []).toEqual([]);
 	expect(Number.isFinite(Date.parse(saved.testStartTimestamp))).toBe(true);
-	expect(saved.testEndTimestamp).toBe(saved.testStartTimestamp);
+	if (timestamps === 'automatic') {
+		expect(saved.testEndTimestamp).toBe(saved.testStartTimestamp);
+	} else {
+		// Date/time controls expose minutes but retain their initial seconds.
+		expect(saved.testStartTimestamp.slice(0, 16)).toBe(expected.testStartTimestamp.slice(0, 16));
+		expect(saved.testEndTimestamp.slice(0, 16)).toBe(expected.testEndTimestamp.slice(0, 16));
+	}
 	expect(actual.testTypeStartTimestamp).toBe(saved.testStartTimestamp);
 	expect(actual.testTypeEndTimestamp).toBe(saved.testEndTimestamp);
-	for (const field of ['testTypeStartTimestamp', 'testTypeEndTimestamp', 'prohibitionIssued'] as const) {
-		await expect(pages.viewTestResultPage.value(field)).toBeHidden();
+	await expect(pages.viewTestResultPage.value('prohibitionIssued')).toBeHidden();
+	for (const field of ['testTypeStartTimestamp', 'testTypeEndTimestamp'] as const) {
+		if (timestamps === 'automatic') {
+			await expect(pages.viewTestResultPage.value(field)).toBeHidden();
+		} else {
+			const date = type[field];
+			if (!date) throw new Error('Entered desk-based timestamps must be supplied in the expected result.');
+			const formatted = `${date.slice(0, 10).split('-').reverse().join('/')} ${date.slice(11, 16)}`;
+			await expect(pages.viewTestResultPage.value(field)).toHaveText(formatted);
+		}
 	}
 }
