@@ -1,4 +1,5 @@
 import { HazardClassification } from '@dvsa/cvs-type-definitions/types/enums/hazardClassification.enum';
+import { DesignTrainWeightRequired } from '@dvsa/cvs-type-definitions/types/v1/enums/designTrainWeight.enum';
 import { ReasonForNotLoading } from '@dvsa/cvs-type-definitions/types/v1/enums/reasonForNotLoading.enum';
 import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
 import { UnladenBodyType } from '@dvsa/cvs-type-definitions/types/v1/enums/unladenBodyType.enum';
@@ -146,6 +147,12 @@ export interface TestResultFormModel {
 		unNumber: string | null;
 		media: MediaSchema[] | null;
 	};
+	weights: {
+		designGrossVehicleWeight: number | null;
+		designGrossTrainWeight: number | null;
+		designGrossAxleWeight: number | null;
+		designTrainWeightRequired: DesignTrainWeightRequired | null;
+	};
 }
 
 export function createInitialTestTypeFormModel(): TestTypeFormModel {
@@ -253,6 +260,12 @@ export function createInitialTestResultFormModel(): TestResultFormModel {
 			unNumber: null,
 			media: null,
 		},
+		weights: {
+			designGrossVehicleWeight: null,
+			designGrossTrainWeight: null,
+			designGrossAxleWeight: null,
+			designTrainWeightRequired: null,
+		},
 	};
 }
 
@@ -292,7 +305,7 @@ const TEST_TYPE_OMITTED_WHEN_EMPTY = new Set<string>([
 	'createdAt',
 	'testTypeClassification',
 ]);
-const GROUPS = new Set<string>(['vehicleClass', 'bodyType', 'vtg15']);
+const GROUPS = new Set<string>(['vehicleClass', 'bodyType', 'vtg15', 'weights']);
 const TEST_TYPE_GROUPS = new Set<string>(['centralDocs', 'loadStatus']);
 
 type Patchable = Record<string, unknown>;
@@ -354,6 +367,10 @@ export function toTestResult(model: TestResultFormModel): TestResultSchema {
 		value['testStartTimestamp'] = testType.testTypeStartTimestamp || undefined;
 		value['testEndTimestamp'] = testType.testTypeEndTimestamp || undefined;
 	}
+
+	// Only roadworthiness tests record weights, and each vehicle type omits the weights that do not apply to it.
+	const weights = Object.fromEntries(Object.entries(model.weights).filter(([, weight]) => weight != null));
+	value['weights'] = Object.keys(weights).length ? weights : undefined;
 
 	// The API expects seatbelt installation information even on voluntary tests where its not captured
 	if (model.vehicleType === VehicleTypes.PSV) {

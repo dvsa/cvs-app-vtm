@@ -67,6 +67,12 @@ function isHeavyTrailer(
 	);
 }
 
+export function getDesignTotalAxleWeight(techRecord: TechRecordType<'get' | 'put'>): number | null {
+	if (techRecord.techRecord_vehicleType !== VehicleTypes.TRL) return null;
+	if (!Array.isArray(techRecord.techRecord_axles)) return null;
+	return techRecord.techRecord_axles.reduce((acc, axle) => acc + (axle.weights_designWeight || 0), 0);
+}
+
 export function isAdrVehicle(
 	techRecord: TechRecordType<'get' | 'put'>
 ): techRecord is TechRecordTypeVehicle<'hgv' | 'lgv' | 'trl', 'get' | 'put'> {
@@ -490,8 +496,6 @@ export class TechnicalRecordService {
 	}
 
 	getDesignTotalAxleWeight(techRecord: TechRecordType<'get' | 'put'>): number | null {
-		if (techRecord.techRecord_vehicleType !== VehicleTypes.TRL) return null;
-		if (!Array.isArray(techRecord.techRecord_axles)) return null;
-		return techRecord.techRecord_axles.reduce((acc, axle) => acc + (axle.weights_designWeight || 0), 0);
+		return getDesignTotalAxleWeight(techRecord);
 	}
 }

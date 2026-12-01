@@ -51,6 +51,7 @@ import { SeatbeltsComponent } from '@features/test-records/custom-sections/seatb
 import { TestComponent } from '@features/test-records/custom-sections/test/test.component';
 import { VehicleComponent } from '@features/test-records/custom-sections/vehicle/vehicle.component';
 import { VisitComponent } from '@features/test-records/custom-sections/visit/visit.component';
+import { WeightsComponent } from '@features/test-records/custom-sections/weights/weights.component';
 import { Modes } from '@models/modes.enum';
 import { Roles } from '@models/roles.enum';
 import { StatusCodes, VehicleTypes } from '@models/vehicle-tech-record.model';
@@ -85,6 +86,7 @@ import { AbandonComponent } from '../../../../custom-sections/abandon/abandon.co
 		SeatbeltsComponent,
 		RequiredStandardsComponent,
 		CustomDefectsComponent,
+		WeightsComponent,
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
