@@ -513,6 +513,47 @@ describe('TestRecordV2Component', () => {
 	});
 
 	describe('onMarkAsAbandoned', () => {
+		it('blocks missing vehicle details and proceeds when they are supplied', () => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType: 'car',
+				testTypes: [{ testTypeId: '1' }],
+			} as TestResultSchema);
+			store.refreshState();
+			testService.patch({
+				reasonForCreation: 'Contingency',
+				testStationPNumber: '12345',
+				testerStaffId: '12345',
+				contingencyTestNumber: '123456',
+				testTypes: [
+					{
+						testTypeId: '1',
+						testTypeStartTimestamp: '2026-01-01T10:00:00.000Z',
+						testTypeEndTimestamp: '2026-01-01T11:00:00.000Z',
+					},
+				],
+			});
+			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+
+			component.onMarkAsAbandoned();
+
+			expect(testService.mode()).toBe(Modes.EDIT);
+			expect(setErrors).toHaveBeenCalledWith(
+				expect.arrayContaining([
+					expect.objectContaining({
+						error: 'Country Of Registration is required',
+						anchorLink: 'countryOfRegistration',
+					}),
+					expect.objectContaining({ error: 'Odometer Reading is required', anchorLink: 'odometerReading' }),
+					expect.objectContaining({ error: 'Odometer Reading Units is required', anchorLink: 'odometerReadingUnits' }),
+				])
+			);
+
+			testService.patch({ countryOfRegistration: 'gb', odometerReading: 0, odometerReadingUnits: 'miles' });
+			component.onMarkAsAbandoned();
+
+			expect(testService.mode()).toBe(Modes.ABANDON);
+		});
+
 		it('should flag the test as being abandoned before validating the form', () => {
 			testService.initialMode.set(Modes.EDIT);
 			const globalErrorService = TestBed.inject(GlobalErrorService);
