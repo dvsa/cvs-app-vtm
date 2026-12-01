@@ -346,7 +346,7 @@ export class TestRecordV2Component implements OnInit {
 		this.flushFormToStore(); // capture any pending debounced change before leaving edit mode
 
 		// Flag the abandonment before validating, so the sections skip the validation that only applies
-		// to a test that is being completed (e.g. country of registration, odometer, seatbelt check).
+		// to a test that is being completed (e.g. seatbelt check).
 		this.testService.isAbandoning.set(true);
 
 		const errors = this.globalErrorService.extractSignalFormErrors(this.form, (field) =>

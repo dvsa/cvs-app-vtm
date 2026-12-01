@@ -112,12 +112,12 @@ describe('VehicleComponent', () => {
 				expect(control().valid()).toBe(true);
 			});
 
-			it('should be valid when empty and the test is being abandoned', () => {
+			it('should be required when the test is being abandoned', () => {
 				testService.isAbandoning.set(true);
 				const control = component.form.countryOfRegistration;
 				control().value.set(null);
 				control().markAsTouched();
-				expect(control().valid()).toBe(true);
+				expect(hasError(control, 'required')).toBe(true);
 			});
 
 			it('rejects free text even when the test is being abandoned', () => {
@@ -244,6 +244,7 @@ describe('VehicleComponent', () => {
 
 			it('should not have validators when vehicle is a TRL', () => {
 				setVehicle('trl');
+				testService.isAbandoning.set(true);
 				const control = component.form.odometerReading;
 				control().value.set(null);
 				control().markAsTouched();
@@ -261,14 +262,14 @@ describe('VehicleComponent', () => {
 				expect(control().valid()).toBe(true);
 			});
 
-			it('should be valid when empty and the test is being abandoned', () => {
+			it('should be required when the test is being abandoned', () => {
 				setVehicle('psv');
 				testService.isAbandoning.set(true);
 
 				const control = component.form.odometerReading;
 				control().value.set(null);
 				control().markAsTouched();
-				expect(control().valid()).toBe(true);
+				expect(hasError(control, 'required')).toBe(true);
 			});
 
 			it('should still enforce the max value when the test is being abandoned', () => {
@@ -303,6 +304,7 @@ describe('VehicleComponent', () => {
 
 			it('should not have validators when vehicle is a TRL', () => {
 				setVehicle('trl');
+				testService.isAbandoning.set(true);
 				const control = component.form.odometerReadingUnits;
 				control().value.set(null);
 				control().markAsTouched();
@@ -320,14 +322,14 @@ describe('VehicleComponent', () => {
 				expect(control().valid()).toBe(true);
 			});
 
-			it('should be valid when empty and the test is being abandoned', () => {
+			it('should be required when the test is being abandoned', () => {
 				setVehicle('psv');
 				testService.isAbandoning.set(true);
 
 				const control = component.form.odometerReadingUnits;
 				control().value.set(null);
 				control().markAsTouched();
-				expect(control().valid()).toBe(true);
+				expect(hasError(control, 'required')).toBe(true);
 			});
 		});
 	});
@@ -440,6 +442,20 @@ describe('VehicleComponent', () => {
 
 			setTest('hgv', '186', TestResults.ABANDONED);
 			expect(reading().errors()).toEqual([]);
+		});
+
+		it('retains the IVA/MSVA odometer pair validation while abandoning', () => {
+			setTest('hgv', '186', TestResults.PASS);
+			testService.isAbandoning.set(true);
+			const { odometerReading: reading, odometerReadingUnits: units } = testService.form;
+			expect(reading().errors()).toEqual([]);
+			expect(units().errors()).toEqual([]);
+
+			reading().value.set(0);
+			expect(getErrorMessage(units, 'required')).toBe('Odometer Reading Units is required with Odometer Reading');
+			reading().value.set(null);
+			units().value.set('miles');
+			expect(getErrorMessage(reading, 'required')).toBe('Odometer Reading is required with Odometer Reading Units');
 		});
 
 		it('requires only the reading for abandoned group 12/14 amendments, and hides both fields for trailers', () => {

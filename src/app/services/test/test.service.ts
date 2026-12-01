@@ -141,7 +141,7 @@ export class TestService {
 	readonly additionalNotesLabel = computed(() =>
 		this.isGroup7() ? 'Additional Notes' : 'Additional Notes (optional)'
 	);
-	readonly requireOdometerPair = computed(() => !this.isAbandoning() && !this.isAbandon());
+	readonly requireOdometerPair = computed(() => !this.isAbandon());
 	readonly issueDocsCentrally = computed(() => this.testResult()?.testTypes?.[0]?.centralDocs?.issueRequired === true);
 	readonly certificateNumberRules = computed(() => {
 		const result = this.testResult();
@@ -618,7 +618,6 @@ export class TestService {
 
 		// Vehicle
 		required(path.countryOfRegistration, {
-			when: () => !this.isAbandoning(),
 			message: 'Country Of Registration is required',
 		});
 		validate(path.countryOfRegistration, ({ value }) => invalidOptionError(value(), 'Country Of Registration'));
@@ -627,7 +626,7 @@ export class TestService {
 
 		hidden(path.odometerReading, { when: () => !this.hasOdometer() });
 		required(path.odometerReading, {
-			when: () => !this.isAbandoning() && !this.isSpecialistGroup1() && (!this.isAbandon() || this.isGroup12or14()),
+			when: () => !this.isSpecialistGroup1() && (!this.isAbandon() || this.isGroup12or14()),
 			message: 'Odometer Reading is required',
 		});
 		required(path.odometerReading, {
