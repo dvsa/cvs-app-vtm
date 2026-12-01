@@ -1,8 +1,8 @@
 import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
 import type { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
-import type { APIRequestContext } from '@playwright/test';
 import type { CreatedTechnicalRecord } from '../../api/technical-records.api';
 import type { TestResultsApi } from '../../api/test-results.api';
+import { type TestTypeSelection, getTestTypeById } from '../../api/test-types.api';
 import { DeskBasedGroup5TestBuilder } from '../../builders/desk-based-group-5-test.builder';
 import { HgvBuilder } from '../../builders/vehicle/hgv.builder';
 import { LgvBuilder } from '../../builders/vehicle/lgv.builder';
@@ -27,75 +27,12 @@ import {
 const group5TestTypeIds = { hgv: '441', lgv: '439' } as const;
 type VehicleType = keyof typeof group5TestTypeIds;
 
-interface TaxonomyNode {
-	id?: string | number;
-	name?: string;
-	testTypeName?: string;
-	nextTestTypesOrCategories?: TaxonomyNode[] | null;
-}
-
-interface Group5TestType {
-	id: string;
-	name: string;
-	taxonomy: string[];
-}
-
-function isTaxonomyNode(value: unknown): value is TaxonomyNode {
-	if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-	if ('id' in value && typeof value.id !== 'string' && typeof value.id !== 'number') return false;
-	if ('name' in value && typeof value.name !== 'string') return false;
-	if ('testTypeName' in value && typeof value.testTypeName !== 'string') return false;
-	if (
-		'nextTestTypesOrCategories' in value &&
-		value.nextTestTypesOrCategories !== null &&
-		(!Array.isArray(value.nextTestTypesOrCategories) || !value.nextTestTypesOrCategories.every(isTaxonomyNode))
-	) {
-		return false;
-	}
-	return true;
-}
-
-function findTestType(nodes: TaxonomyNode[], id: string, path: string[] = []): Group5TestType | undefined {
-	for (const node of nodes) {
-		const label = node.name ?? node.testTypeName;
-		const nextPath = label ? [...path, label] : path;
-		if (String(node.id) === id) {
-			if (!nextPath.length) throw new Error(`Desk-based test type ${id} is missing its taxonomy labels.`);
-			const name = node.testTypeName ?? label ?? nextPath[nextPath.length - 1];
-			if (!name) throw new Error(`Desk-based test type ${id} is missing its name.`);
-			return { id, name, taxonomy: nextPath };
-		}
-		const child = findTestType(node.nextTestTypesOrCategories ?? [], id, nextPath);
-		if (child) return child;
-	}
-	return undefined;
-}
-
-async function getGroup5TestType(
-	request: APIRequestContext,
-	apiConfig: { baseURL: string; accessToken: string },
-	id: string
-): Promise<Group5TestType> {
-	const response = await request.get(`${apiConfig.baseURL}/test-types`, {
-		headers: { Authorization: `Bearer ${apiConfig.accessToken}` },
-		params: { typeOfTest: 'desk-based' },
-	});
-	expect(response.status(), 'Loading desk-based test-type taxonomy').toBe(200);
-	const data: unknown = await response.json();
-	if (!Array.isArray(data) || !data.every(isTaxonomyNode)) {
-		throw new Error('Desk-based test-type taxonomy must be an array of taxonomy nodes.');
-	}
-	const testType = findTestType(data, id);
-	if (!testType) throw new Error(`Desk-based test type ${id} was not present in the live taxonomy.`);
-	return testType;
-}
-
 const test = apiTest.extend<{
 	vehicleType: VehicleType;
 	group5: {
 		record: CreatedTechnicalRecord;
 		builder: DeskBasedGroup5TestBuilder;
-		testType: Group5TestType;
+		testType: TestTypeSelection;
 	};
 }>({
 	vehicleType: ['hgv', { option: true }],
@@ -107,7 +44,7 @@ const test = apiTest.extend<{
 		const [record, visit, testType] = await Promise.all([
 			technicalRecordsApi.create(vehicle),
 			testResultsApi.getVisit(),
-			getGroup5TestType(request, apiConfig, group5TestTypeIds[vehicleType]),
+			getTestTypeById(request, apiConfig, 'desk-based', group5TestTypeIds[vehicleType]),
 		]);
 		await use({
 			record,
@@ -117,7 +54,7 @@ const test = apiTest.extend<{
 	},
 });
 
-async function selectGroup5Test(pages: PageFactory, record: CreatedTechnicalRecord, testType: Group5TestType) {
+async function selectGroup5Test(pages: PageFactory, record: CreatedTechnicalRecord, testType: TestTypeSelection) {
 	await startContingencyTest(pages, record, testType.taxonomy);
 	await expect(pages.page).toHaveURL((url) => url.searchParams.get('testType') === testType.id);
 	const form = pages.createTestResultPage;
@@ -158,7 +95,7 @@ async function selectGroup5Test(pages: PageFactory, record: CreatedTechnicalReco
 async function verifySavedGroup5Test(
 	pages: PageFactory,
 	expected: TestResultSchema,
-	testType: Group5TestType,
+	testType: TestTypeSelection,
 	testResultsApi: TestResultsApi,
 	id?: string
 ): Promise<TestResultSchema> {
@@ -354,7 +291,7 @@ async function submitAndVerifyGroup5Amendment(
 	pages: PageFactory,
 	expected: TestResultSchema,
 	original: TestResultSchema,
-	testType: Group5TestType,
+	testType: TestTypeSelection,
 	testResultsApi: TestResultsApi
 ): Promise<void> {
 	await submitContingencyTest(pages, 'PUT');
