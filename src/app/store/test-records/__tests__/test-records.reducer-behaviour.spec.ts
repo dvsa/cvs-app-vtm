@@ -260,9 +260,11 @@ describe('Test record reducer behaviour', () => {
 		it.each([groups.TEST_TYPES_GROUP2_DESK_BASED_TEST[0], groups.TEST_TYPES_GROUP15_16[0]])(
 			'serialises smoke limits for test %s',
 			(testTypeId) => {
-				expect(clean(record({ testTypeId, smokeTestKLimitApplied: 1.5 })).testTypes[0].smokeTestKLimitApplied).toBe(
-					'1.5'
-				);
+				for (const limit of [0, 1.5]) {
+					expect(clean(record({ testTypeId, smokeTestKLimitApplied: limit })).testTypes[0].smokeTestKLimitApplied).toBe(
+						String(limit)
+					);
+				}
 			}
 		);
 

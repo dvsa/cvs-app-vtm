@@ -1,6 +1,20 @@
 import { expect, test } from '@playwright/test';
 import { SectionList, SectionRows, fillFields, mapRecordFields } from '../../components/section.component';
+import { EmissionsSection } from '../../page-objects/test-result/sections/emissions.section';
 import { SeatbeltsSection } from '../../page-objects/test-result/sections/seatbelts.section';
+
+test('emissions filling supports modern, legacy and desk-based sections without dropping zero', async ({ page }) => {
+	for (const id of ['emissions', 'emissionsSection', 'deskBasedEmissionsSection']) {
+		await page.setContent(`
+			<button id="accordion-control-${id}" aria-expanded="true">Emissions</button>
+			<div id="accordion-details-${id}">
+				<input id="smokeTestKLimitApplied" type="number">
+			</div>
+		`);
+		await new EmissionsSection(page).fill({ smokeTestKLimitApplied: 0 });
+		await expect(page.locator('#smokeTestKLimitApplied')).toHaveValue('0');
+	}
+});
 
 test('seatbelt filling supports modern and legacy section IDs', async ({ page }) => {
 	for (const id of ['seatbelts', 'seatbeltSection']) {

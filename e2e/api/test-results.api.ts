@@ -70,6 +70,10 @@ export class TestResultsApi {
 		) {
 			throw new Error('Test creation response must contain a generated number for each test type.');
 		}
+		// New results can take a moment to become readable through the system-number index.
+		await expect(async () => {
+			await this.get(record.systemNumber, record.testResultId);
+		}).toPass({ timeout: 10_000, intervals: [250, 500, 1000] });
 		const result = await this.get(record.systemNumber, record.testResultId);
 		expect(result.vin).toBe(record.vin);
 		expect(result.testTypes[0].testResult).toBe(record.testTypes[0].testResult);

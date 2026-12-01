@@ -1,5 +1,4 @@
 import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
-import { TypeOfTest } from '@dvsa/cvs-type-definitions/types/v1/enums/typeOfTest.enum.js';
 import type { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
 import dayjs from 'dayjs';
 import type { CreatedTechnicalRecord } from '../../api/technical-records.api';
@@ -20,6 +19,7 @@ import {
 	viewContingencyTest,
 } from '../../workflows/test-result/contingency-test.workflow';
 import { fillDeskBasedAppealTest } from '../../workflows/test-result/desk-based-appeal-test.workflow';
+import { verifyDeskBasedTest } from '../../workflows/test-result/desk-based-test.workflow';
 
 const appeals = {
 	psv: { id: '418', name: 'VTP17 Appeal annual test' },
@@ -72,36 +72,10 @@ async function selectAppeal(pages: PageFactory, record: CreatedTechnicalRecord, 
 }
 
 async function verifyAppeal(pages: PageFactory, expected: TestResultSchema, saved: TestResultSchema): Promise<void> {
+	await verifyDeskBasedTest(pages, expected, saved);
 	const type = expected.testTypes[0];
 	const actual = saved.testTypes[0];
-	expect(saved).toMatchObject({
-		systemNumber: expected.systemNumber,
-		vin: expected.vin,
-		vehicleType: expected.vehicleType,
-		typeOfTest: TypeOfTest.DESK_BASED,
-		source: expected.source,
-		countryOfRegistration: expected.countryOfRegistration,
-		euVehicleCategory: expected.euVehicleCategory,
-		reasonForCreation: expected.reasonForCreation,
-	});
-	expect(saved.contingencyTestNumber ?? null).toBeNull();
-	expect(actual).toMatchObject({
-		testTypeId: type.testTypeId,
-		testResult: type.testResult,
-		additionalNotesRecorded: type.additionalNotesRecorded,
-	});
-	expect(actual.prohibitionIssued ?? null).toBeNull();
-	expect(actual.defects).toEqual([]);
-	expect(actual.customDefects ?? []).toEqual([]);
-	expect(actual.requiredStandards ?? []).toEqual([]);
-	expect(Number.isFinite(Date.parse(saved.testStartTimestamp))).toBe(true);
-	expect(saved.testEndTimestamp).toBe(saved.testStartTimestamp);
-	expect(actual.testTypeStartTimestamp).toBe(saved.testStartTimestamp);
-	expect(actual.testTypeEndTimestamp).toBe(saved.testEndTimestamp);
 	const view = pages.viewTestResultPage;
-	for (const field of ['testTypeStartTimestamp', 'testTypeEndTimestamp', 'prohibitionIssued'] as const) {
-		await expect(view.value(field)).toBeHidden();
-	}
 	if (expected.vehicleType === 'psv') {
 		expect(saved.odometerReading ?? null).toBe(expected.odometerReading ?? null);
 		expect(saved.odometerReadingUnits ?? null).toBe(expected.odometerReadingUnits ?? null);

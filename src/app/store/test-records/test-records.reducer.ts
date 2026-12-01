@@ -323,7 +323,7 @@ export function cleanTestResultPayload(testResultState: TestResultSchema | undef
 		if (
 			(TEST_TYPES_GROUP2_DESK_BASED_TEST.includes(testType.testTypeId) ||
 				TEST_TYPES_GROUP15_16.includes(testType.testTypeId)) &&
-			testType.smokeTestKLimitApplied
+			testType.smokeTestKLimitApplied != null
 		) {
 			testType.smokeTestKLimitApplied = testType.smokeTestKLimitApplied.toString();
 		}

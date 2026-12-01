@@ -4,6 +4,7 @@ import { BasePage } from '../base.page';
 import { AdditionalDefectsSection } from './sections/additional-defects.section';
 import { CustomDefectsSection } from './sections/custom-defects.section';
 import { DefectsSection } from './sections/defects.section';
+import { EmissionsSection } from './sections/emissions.section';
 import { NotesSection } from './sections/notes.section';
 import { ReasonForCreationSection } from './sections/reason-for-creation.section';
 import { RequiredStandardsSection } from './sections/required-standards.section';
@@ -22,6 +23,7 @@ export abstract class TestResultPage extends BasePage {
 	readonly weights = new WeightsSection(this.page);
 	readonly notes = new NotesSection(this.page);
 	readonly defects = new DefectsSection(this.page);
+	readonly emissions = new EmissionsSection(this.page);
 	readonly requiredStandards = new RequiredStandardsSection(this.page);
 	readonly additionalDefects = new AdditionalDefectsSection(this.page);
 	readonly customDefects = new CustomDefectsSection(this.page);

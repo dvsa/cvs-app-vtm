@@ -63,14 +63,16 @@ export class Section extends Accordion {
 	constructor(
 		scope: Page | Locator,
 		id: string,
-		legacyId = `${id.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())}Section`
+		legacyId:
+			| string
+			| readonly string[] = `${id.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())}Section`
 	) {
-		super(scope, [`accordion-control-${id}`, `accordion-control-${legacyId}`]);
-		this.content = scope.locator(
-			[`accordion-details-${id}`, `accordion-details-${legacyId}`]
-				.map((value) => `[id=${JSON.stringify(value)}]`)
-				.join(', ')
+		const ids = [id, ...(typeof legacyId === 'string' ? [legacyId] : legacyId)];
+		super(
+			scope,
+			ids.map((value) => `accordion-control-${value}`)
 		);
+		this.content = scope.locator(ids.map((value) => `[id=${JSON.stringify(`accordion-details-${value}`)}]`).join(', '));
 	}
 }
 

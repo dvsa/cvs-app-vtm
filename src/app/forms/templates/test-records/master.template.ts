@@ -12,6 +12,7 @@ import { NotesSection } from './section-templates/notes/notes-section.template';
 import { reasonForCreationSection } from './section-templates/reasonForCreation/reasonForCreation.template';
 import { CustomDefectsHiddenSection } from './section-templates/required/custom-defects-hidden-section.template';
 import { defectsHiddenSection } from './section-templates/required/defect-hidden-section.template';
+import { DeskBasedEmissionsHiddenSection } from './section-templates/required/desk-based-emissions-hidden-section.template';
 import { AmendDeskBasedRequiredHiddenSectionGroup4Motorcyle } from './section-templates/required/desk-based-required-hidden-group4-motorcycle-amend.template';
 import { DeskBasedRequiredHiddenSectionGroup5Lgv } from './section-templates/required/desk-based-required-hidden-group5-lgv.template';
 import { DeskBasedRequiredSectionHgvTrl } from './section-templates/required/desk-based-required-hidden-section-hgv-trl.template';
@@ -385,6 +386,7 @@ export const masterTpl: Record<
 			required: DeskBasedRequiredSectionHgvTrl,
 			vehicle: DeskBasedVehicleSectionHgvGroup1And2And4And5,
 			test: AmendDeskBasedTestSectionGroup2And5,
+			emissions: DeskBasedEmissionsHiddenSection,
 			visit: VisitSection,
 			notes: NotesSection,
 			defects: defectsHiddenSection,
