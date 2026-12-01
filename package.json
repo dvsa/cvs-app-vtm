@@ -98,8 +98,8 @@
     "ngrx-store-localstorage": {
       "@ngrx/store": "$@ngrx/store"
     },
-    "minimatch": "^11.0.1",
-    "glob": "14.0.2"
+    "minimatch": "^11.0.8",
+    "glob": "14.0.6"
   },
   "lint-staged": {
     "*.{js,ts,mjs,md,ts,json}": "npm run lint:fix -- --no-errors-on-unmatched",
