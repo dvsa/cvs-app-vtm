@@ -245,6 +245,7 @@ export class TestRecordV2Component implements OnInit {
 	}
 
 	onReview(): void {
+		this.testService.isAbandoning.set(false);
 		this.form().markAsTouched();
 		this.flushFormToStore(); // ensure the store has the latest form value before the summary view reads it
 
@@ -362,8 +363,7 @@ export class TestRecordV2Component implements OnInit {
 			return;
 		}
 
-		// The user stays in edit mode to fix the errors, so they are no longer abandoning the test.
-		this.testService.isAbandoning.set(false);
+		// Keep inline validation consistent with the abandonment errors until the user chooses Review.
 		this.setGlobalErrors(errors);
 	}
 

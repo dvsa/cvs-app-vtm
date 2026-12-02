@@ -569,7 +569,7 @@ describe('TestRecordV2Component', () => {
 			expect(testService.mode()).toBe(Modes.ABANDON);
 		});
 
-		it('should stop abandoning the test when the form is invalid', () => {
+		it('should retain abandonment validation when the form is invalid', () => {
 			testService.initialMode.set(Modes.EDIT);
 			const globalErrorService = TestBed.inject(GlobalErrorService);
 			vi.spyOn(globalErrorService, 'extractSignalFormErrors').mockReturnValue([
@@ -578,8 +578,49 @@ describe('TestRecordV2Component', () => {
 
 			component.onMarkAsAbandoned();
 
-			expect(testService.isAbandoning()).toBe(false);
+			expect(testService.isAbandoning()).toBe(true);
 			expect(testService.mode()).toBe(Modes.EDIT);
+		});
+
+		it('keeps vehicle required errors absent after a blocked abandonment and restores them on Review', () => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType: 'hgv',
+				testTypes: [{ testTypeId: '86' }],
+			} as TestResultSchema);
+			store.refreshState();
+			const fields = [
+				testService.form.countryOfRegistration,
+				testService.form.odometerReading,
+				testService.form.odometerReadingUnits,
+			];
+			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			const vehicleErrors = [
+				expect.objectContaining({ anchorLink: 'countryOfRegistration', error: 'Country Of Registration is required' }),
+				expect.objectContaining({ anchorLink: 'odometerReading', error: 'Odometer Reading is required' }),
+				expect.objectContaining({
+					anchorLink: 'odometerReadingUnits',
+					error: 'Odometer Reading Units is required',
+				}),
+			];
+
+			component.onMarkAsAbandoned();
+
+			expect(testService.mode()).toBe(Modes.EDIT);
+			expect(setErrors).toHaveBeenCalled();
+			for (const field of fields) {
+				expect(field().touched()).toBe(true);
+				expect(field().errors()).toEqual([]);
+			}
+			expect(setErrors.mock.lastCall?.[0]).not.toEqual(expect.arrayContaining(vehicleErrors));
+
+			component.onReview();
+
+			expect(testService.mode()).toBe(Modes.EDIT);
+			for (const field of fields) {
+				expect(field().touched()).toBe(true);
+				expect(field().errors()).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'required' })]));
+			}
+			expect(setErrors.mock.lastCall?.[0]).toEqual(expect.arrayContaining(vehicleErrors));
 		});
 	});
 

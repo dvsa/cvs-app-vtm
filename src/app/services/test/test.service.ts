@@ -117,6 +117,7 @@ export class TestService {
 	readonly testTypeId = computed(() => this.testResult()?.testTypes?.[0]?.testTypeId ?? '');
 
 	readonly isGroup3And4And8 = computed(() => TEST_TYPES_GROUP3_4_8.includes(this.testTypeId()));
+	readonly vehicleRequirementsOptionalWhenAbandoning = computed(() => this.isAbandoning() && this.isGroup3And4And8());
 	readonly isGroup5or13 = computed(() => TEST_TYPES_GROUP5_13.includes(this.testTypeId()));
 	readonly isGroup6And11 = computed(() => TEST_TYPES_GROUP6_11.includes(this.testTypeId()));
 	readonly isGroup7 = computed(() => TEST_TYPES_GROUP7.includes(this.testTypeId()));
@@ -649,6 +650,7 @@ export class TestService {
 
 		// Vehicle
 		required(path.countryOfRegistration, {
+			when: () => !this.vehicleRequirementsOptionalWhenAbandoning(),
 			message: 'Country Of Registration is required',
 		});
 		validate(path.countryOfRegistration, ({ value }) => invalidOptionError(value(), 'Country Of Registration'));
@@ -657,12 +659,20 @@ export class TestService {
 
 		hidden(path.odometerReading, { when: () => !this.hasOdometer() });
 		required(path.odometerReading, {
-			when: () => !this.isSpecialistGroup1() && (!this.isAbandon() || this.isGroup12or14()),
+			when: () =>
+				!this.vehicleRequirementsOptionalWhenAbandoning() &&
+				!this.isSpecialistGroup1() &&
+				(!this.isAbandon() || this.isGroup12or14()),
 			message: 'Odometer Reading is required',
 		});
 		required(path.odometerReading, {
 			when: ({ valueOf }) => {
-				if (!this.requireOdometerPair() || !this.isSpecialistGroup1()) return false;
+				if (
+					this.vehicleRequirementsOptionalWhenAbandoning() ||
+					!this.requireOdometerPair() ||
+					!this.isSpecialistGroup1()
+				)
+					return false;
 				const units = valueOf(path.odometerReadingUnits);
 				return units === 'miles' || units === 'kilometres';
 			},
@@ -676,12 +686,16 @@ export class TestService {
 		});
 		hidden(path.odometerReadingUnits, { when: () => !this.hasOdometer() });
 		required(path.odometerReadingUnits, {
-			when: () => this.requireOdometerPair() && !this.isSpecialistGroup1(),
+			when: () =>
+				!this.vehicleRequirementsOptionalWhenAbandoning() && this.requireOdometerPair() && !this.isSpecialistGroup1(),
 			message: 'Odometer Reading Units is required',
 		});
 		required(path.odometerReadingUnits, {
 			when: ({ valueOf }) =>
-				this.requireOdometerPair() && this.isSpecialistGroup1() && valueOf(path.odometerReading) != null,
+				!this.vehicleRequirementsOptionalWhenAbandoning() &&
+				this.requireOdometerPair() &&
+				this.isSpecialistGroup1() &&
+				valueOf(path.odometerReading) != null,
 			message: 'Odometer Reading Units is required with Odometer Reading',
 		});
 

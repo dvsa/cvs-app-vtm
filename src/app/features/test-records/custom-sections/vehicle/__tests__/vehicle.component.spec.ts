@@ -426,6 +426,20 @@ describe('VehicleComponent', () => {
 			);
 		});
 
+		it('does not require vehicle details when abandoning a group 3, 4 or 8 test', () => {
+			testService.isAbandoning.set(true);
+			setTest('hgv', '86', TestResults.PASS);
+			const { countryOfRegistration, odometerReading, odometerReadingUnits } = testService.form;
+
+			countryOfRegistration().value.set(null);
+			odometerReading().value.set(null);
+			odometerReadingUnits().value.set(null);
+
+			expect(hasError(countryOfRegistration, 'required')).toBe(false);
+			expect(hasError(odometerReading, 'required')).toBe(false);
+			expect(hasError(odometerReadingUnits, 'required')).toBe(false);
+		});
+
 		it('revalidates each IVA/MSVA field immediately when its partner changes, including a zero reading', () => {
 			testService.mode.set(Modes.AMEND);
 			setTest('hgv', '186', TestResults.PASS);
