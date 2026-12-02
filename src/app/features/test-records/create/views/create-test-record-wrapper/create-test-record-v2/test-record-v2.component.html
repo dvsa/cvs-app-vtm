@@ -123,6 +123,17 @@
               [ngTemplateOutlet]="specialistSections"
             ></ng-container>
           }
+          @if (!form.weights().hidden()) {
+            <app-accordion
+              [id]="'weights'"
+              [title]="'Weights'"
+              [description]="''"
+            >
+              <form ngNoForm>
+                <app-test-weights />
+              </form>
+            </app-accordion>
+          }
           @if (
             testService.mode() === Modes.VIEW &&
             testService.initialMode() !== Modes.EDIT

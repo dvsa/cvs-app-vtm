@@ -1275,6 +1275,72 @@ describe('TestComponent', () => {
 		});
 	});
 
+	describe('groups 6 and 11', () => {
+		const setTestResult = (testType: Partial<TestResultSchema['testTypes'][0]>, vehicleType = 'hgv') => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType,
+				testTypes: [{ testTypeId: '62', ...testType }],
+			} as TestResultSchema);
+			store.refreshState();
+		};
+
+		it.each(['hgv', 'trl'])('shows only the create fields from the %s template', (vehicleType) => {
+			setTestResult({}, vehicleType);
+			const testType = component.testService.testType;
+
+			expect(testType.testResult().hidden()).toBe(true);
+			expect(testType.testTypeName().hidden()).toBe(false);
+			expect(testType.testTypeName().disabled()).toBe(true);
+			expect(testType.prohibitionIssued().hidden()).toBe(true);
+			expect(testType.certificateNumber().hidden()).toBe(true);
+			expect(testType.centralDocs.issueRequired().hidden()).toBe(true);
+			expect(testType.testExpiryDate().hidden()).toBe(true);
+			expect(testType.testAnniversaryDate().hidden()).toBe(true);
+			expect(testType.loadStatus.vehicleLoadStatus().hidden()).toBe(true);
+			expect(testType.defects().hidden()).toBe(false);
+		});
+
+		it('shows the description in the summary', () => {
+			component.testService.mode.set(Modes.SUMMARY);
+			setTestResult({ testTypeName: 'Paid roadworthiness retest' });
+			fixture.detectChanges();
+
+			expect(fixture.nativeElement.querySelector('#test-testTypeName').textContent.trim()).toBe(
+				'Paid roadworthiness retest'
+			);
+		});
+
+		describe('when amending', () => {
+			beforeEach(() => {
+				component.testService.mode.set(Modes.AMEND);
+				component.testService.initialMode.set(Modes.AMEND);
+			});
+
+			it.each(['hgv', 'trl'])('does not record test dates for a %s', (vehicleType) => {
+				setTestResult({ testResult: TestResults.PASS }, vehicleType);
+				const testType = component.testService.testType;
+				testType.testExpiryDate().value.set(null);
+				testType.testAnniversaryDate().value.set(null);
+
+				expect(testType.testExpiryDate().hidden()).toBe(true);
+				expect(testType.testAnniversaryDate().hidden()).toBe(true);
+				expect(testType.testExpiryDate().valid()).toBe(true);
+				expect(testType.testAnniversaryDate().valid()).toBe(true);
+			});
+
+			it('requires the abandonment details when the result is abandoned', () => {
+				setTestResult({ testResult: TestResults.ABANDONED }, 'trl');
+				const testType = component.testService.testType;
+				testType.reasonForAbandoning().value.set([]);
+				testType.additionalCommentsForAbandon().value.set(null);
+
+				expect(testType.reasonForAbandoning().errors()).toContainEqual(
+					expect.objectContaining({ kind: 'required', message: 'Reason for abandoning is required with Result' })
+				);
+			});
+		});
+	});
+
 	describe('amending an abandoned test', () => {
 		beforeEach(() => {
 			component.testService.mode.set(Modes.AMEND);

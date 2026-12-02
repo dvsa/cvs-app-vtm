@@ -13,6 +13,7 @@ import {
 	maxLength,
 	maxLengthError,
 	metadata,
+	minError,
 	minLengthError,
 	patternError,
 	required,
@@ -21,6 +22,7 @@ import {
 	form as signalForm,
 	validate,
 } from '@angular/forms/signals';
+import { DesignTrainWeightRequired } from '@dvsa/cvs-type-definitions/types/v1/enums/designTrainWeight.enum.js';
 import { ReasonForNotLoading } from '@dvsa/cvs-type-definitions/types/v1/enums/reasonForNotLoading.enum';
 import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
 import { UnladenBodyType } from '@dvsa/cvs-type-definitions/types/v1/enums/unladenBodyType.enum';
@@ -43,6 +45,7 @@ import {
 	TEST_TYPES_GROUP5_13,
 	TEST_TYPES_GROUP5_DESK_BASED_TEST,
 	TEST_TYPES_GROUP5_SPEC_TEST,
+	TEST_TYPES_GROUP6_11,
 	TEST_TYPES_GROUP7,
 	TEST_TYPES_GROUP9_10,
 	TEST_TYPES_GROUP9_10_CENTRAL_DOCS,
@@ -52,7 +55,7 @@ import {
 import { VehicleTypes } from '@models/vehicle-tech-record.model';
 import { Store } from '@ngrx/store';
 import { LoadStatusService } from '@services/load-status/load-status.service';
-import { isAdrVehicle } from '@services/technical-record/technical-record.service';
+import { getDesignTotalAxleWeight, isAdrVehicle } from '@services/technical-record/technical-record.service';
 import { techRecord } from '@store/technical-records';
 import { isTestTypeOldIvaOrMsva, toEditOrNotToEdit } from '@store/test-records';
 import dayjs from 'dayjs';
@@ -115,6 +118,7 @@ export class TestService {
 
 	readonly isGroup3And4And8 = computed(() => TEST_TYPES_GROUP3_4_8.includes(this.testTypeId()));
 	readonly isGroup5or13 = computed(() => TEST_TYPES_GROUP5_13.includes(this.testTypeId()));
+	readonly isGroup6And11 = computed(() => TEST_TYPES_GROUP6_11.includes(this.testTypeId()));
 	readonly isGroup7 = computed(() => TEST_TYPES_GROUP7.includes(this.testTypeId()));
 	readonly isGroup9And10 = computed(() => TEST_TYPES_GROUP9_10.includes(this.testTypeId()));
 	readonly isGroup9And10CentralDocs = computed(() => TEST_TYPES_GROUP9_10_CENTRAL_DOCS.includes(this.testTypeId()));
@@ -136,7 +140,7 @@ export class TestService {
 	);
 	// These templates record no expiry or anniversary date in any mode.
 	readonly withoutTestDates = computed(
-		() => this.isSpecialistGroup1() || this.isGroup5or13() || this.isGroup3And4And8()
+		() => this.isSpecialistGroup1() || this.isGroup5or13() || this.isGroup3And4And8() || this.isGroup6And11()
 	);
 	readonly additionalNotesLabel = computed(() =>
 		this.isGroup7() ? 'Additional Notes' : 'Additional Notes (optional)'
@@ -253,7 +257,7 @@ export class TestService {
 	});
 
 	readonly testTypeNameDisabled = computed(() => {
-		return this.isAmendFlow() || this.showResult();
+		return this.isAmendFlow() || this.showResult() || this.isGroup6And11();
 	});
 
 	readonly amendmentMetadataVisible = computed(
@@ -303,6 +307,7 @@ export class TestService {
 			case VehicleTypes.TRL:
 				return [
 					...TEST_TYPES_GROUP3_4_8,
+					...TEST_TYPES_GROUP6_11,
 					...TEST_TYPES_GROUP7,
 					...TEST_TYPES_GROUP9_10,
 					...TEST_TYPES_GROUP9_10_CENTRAL_DOCS,
@@ -328,6 +333,31 @@ export class TestService {
 		return (this.isGroup7() || this.isGroup9And10CentralDocs()) && !this.isFail();
 	});
 
+	// Only roadworthiness tests record weights, and only for the vehicle types they apply to.
+	readonly showWeights = computed(() => this.isGroup6And11() && (this.isHgv() || this.isTrl()));
+
+	// Contingency tests take the design weights recorded on the tech record, where there are any.
+	readonly techRecordWeights = computed(() => {
+		const record = this.techRecord();
+		const weights = { designGrossVehicleWeight: null, designGrossTrainWeight: null, designGrossAxleWeight: null };
+		if (!this.isCreateFlow() || !record) return weights;
+		if (record.techRecord_vehicleType === VehicleTypes.HGV) {
+			return {
+				...weights,
+				designGrossVehicleWeight: record.techRecord_grossDesignWeight || null,
+				designGrossTrainWeight: record.techRecord_trainDesignWeight || null,
+			};
+		}
+		if (record.techRecord_vehicleType === VehicleTypes.TRL) {
+			return {
+				...weights,
+				designGrossVehicleWeight: record.techRecord_grossDesignWeight || null,
+				designGrossAxleWeight: getDesignTotalAxleWeight(record) || null,
+			};
+		}
+		return weights;
+	});
+
 	readonly customDefectSchema = schema<CustomDefectFormModel>((defect) => {
 		required(defect.defectName, { message: 'Defect Name is required' });
 		textLimit(defect.defectName, 'Defect Name', 200);
@@ -341,6 +371,7 @@ export class TestService {
 		hidden(testType.testTypeName, {
 			when: () =>
 				!this.showResult() &&
+				!this.isGroup6And11() &&
 				this.mode() !== Modes.AMEND &&
 				this.mode() !== Modes.VIEW &&
 				!(this.mode() === Modes.SUMMARY && this.isAmendFlow()),
@@ -677,8 +708,35 @@ export class TestService {
 			return number && number.length !== 4 ? { kind: 'minLength', message: 'UN number must be 4 digits' } : undefined;
 		});
 
+		// Weights
+		const weights = path.weights;
+		const trainWeightNotApplicable = ({ valueOf }: { valueOf: ValueOf }) =>
+			valueOf(weights.designTrainWeightRequired) === DesignTrainWeightRequired.NOT_APPLICABLE;
+		hidden(weights, { when: () => !this.showWeights() });
+		hidden(weights.designGrossTrainWeight, { when: (context) => !this.isHgv() || trainWeightNotApplicable(context) });
+		hidden(weights.designGrossAxleWeight, { when: () => !this.isTrl() });
+		const weightFields = [
+			[weights.designGrossVehicleWeight, 'designGrossVehicleWeight', 'Design gross vehicle weight'],
+			[weights.designGrossTrainWeight, 'designGrossTrainWeight', 'Design gross train weight'],
+			[weights.designGrossAxleWeight, 'designGrossAxleWeight', 'Design total axle weight'],
+		] as const;
+		for (const [field, key, label] of weightFields) {
+			disabled(field, { when: () => this.techRecordWeights()[key] != null });
+			required(field, { when: () => this.isCreateFlow(), message: `${label} is required` });
+			validate(field, ({ value }) => weightError(value(), label));
+		}
+
 		applyEach(path.testTypes, this.testTypeSchema);
 	});
+
+	/** Copies the design weights recorded on the tech record into a contingency test, where they cannot be changed. */
+	prepopulateWeights(): void {
+		const techRecordWeights = this.techRecordWeights();
+		for (const key of ['designGrossVehicleWeight', 'designGrossTrainWeight', 'designGrossAxleWeight'] as const) {
+			const weight = techRecordWeights[key];
+			if (weight != null) this.form.weights[key]().value.set(weight);
+		}
+	}
 
 	/** The first (and only) test type of the test result. */
 	get testType() {
@@ -733,6 +791,12 @@ function textLimit<TPathKind extends PathKind>(
 				})
 			: undefined
 	);
+}
+
+function weightError(value: number | null, label: string) {
+	if (value != null && value < 1) return minError(1, { message: `${label} must be greater than or equal to 1kg` });
+	if (value && value > 99999) return maxError(99999, { message: `${label} must be less than or equal to 99999kg` });
+	return undefined;
 }
 
 function invalidOptionError(value: string | null, label: string) {
