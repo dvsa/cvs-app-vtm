@@ -89,6 +89,7 @@ export const DeskBasedTestSectionGroup1Psv: FormNode = {
 							type: FormNodeTypes.CONTROL,
 							width: FormNodeWidth.L,
 							validators: [
+								{ name: ValidatorNames.MaxLength, args: 20 },
 								{ name: ValidatorNames.Alphanumeric },
 								{
 									name: ValidatorNames.RequiredIfEquals,

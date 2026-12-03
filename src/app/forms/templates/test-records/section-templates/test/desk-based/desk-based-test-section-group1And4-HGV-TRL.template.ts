@@ -1,3 +1,4 @@
+import { ValidatorNames } from '@models/validators.enum';
 import {
 	FormNode,
 	FormNodeEditTypes,
@@ -85,6 +86,7 @@ export const DeskBasedTestSectionGroup1And4HgvTrl: FormNode = {
 						},
 						{
 							name: 'certificateNumber',
+							validators: [{ name: ValidatorNames.MaxLength, args: 20 }],
 							label: 'Certificate number',
 							type: FormNodeTypes.CONTROL,
 							viewType: FormNodeViewTypes.HIDDEN,

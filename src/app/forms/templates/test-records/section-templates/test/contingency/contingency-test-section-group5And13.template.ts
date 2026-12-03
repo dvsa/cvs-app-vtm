@@ -143,6 +143,7 @@ export const ContingencyTestSectionGroup5And13: FormNode = {
 							label: 'Certificate number',
 							type: FormNodeTypes.CONTROL,
 							validators: [
+								{ name: ValidatorNames.MaxLength, args: 20 },
 								{ name: ValidatorNames.Alphanumeric },
 								// Make required if test result is pass/prs, but issue documents centrally is false
 								{ name: ValidatorNames.IssueRequired },

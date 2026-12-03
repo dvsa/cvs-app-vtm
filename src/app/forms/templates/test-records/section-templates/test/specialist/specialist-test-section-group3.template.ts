@@ -105,7 +105,7 @@ export const SpecialistTestSectionGroup3: FormNode = {
 							label: 'Certificate number',
 							type: FormNodeTypes.CONTROL,
 							editType: FormNodeEditTypes.TEXT,
-							validators: [{ name: ValidatorNames.Alphanumeric }],
+							validators: [{ name: ValidatorNames.MaxLength, args: 20 }, { name: ValidatorNames.Alphanumeric }],
 							viewType: FormNodeViewTypes.HIDDEN,
 							width: FormNodeWidth.L,
 							required: true,
