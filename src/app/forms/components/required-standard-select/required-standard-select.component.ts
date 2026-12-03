@@ -35,6 +35,8 @@ export class RequiredStandardSelectComponent implements OnInit, OnDestroy {
 	selectedFilters = new Set<InspectionType>(INSPECTION_TYPES);
 	/** Filters applied via the Apply button */
 	appliedFilters = new Set<InspectionType>(INSPECTION_TYPES);
+	/** Shown when Apply is selected with no filters ticked */
+	filterError = false;
 
 	searchFilter = '';
 	searchTerm = '';
@@ -98,9 +100,16 @@ export class RequiredStandardSelectComponent implements OnInit, OnDestroy {
 	}
 
 	applyFilters(): void {
+		const applied = this.availableInspectionTypes.filter((type) => this.selectedFilters.has(type));
+
+		// at least one filter is required, keep the current results and show an inline error
+		this.filterError = applied.length === 0;
+		if (this.filterError) {
+			return;
+		}
+
 		this.appliedFilters = new Set(this.selectedFilters);
 
-		const applied = this.availableInspectionTypes.filter((type) => this.appliedFilters.has(type));
 		if (applied.length === 1) {
 			this.openInspectionTypes.add(applied[0]);
 		}

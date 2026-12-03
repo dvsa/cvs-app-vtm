@@ -181,14 +181,34 @@ describe('RequiredStandardSelectComponent', () => {
 			expect(component.isFilterSelected('basic')).toBe(true);
 		});
 
-		it('should show a message when no filters are applied', () => {
+		it('should show an inline validation error and keep the current results when no filters are ticked', () => {
 			component.toggleFilter('basic');
 			component.toggleFilter('normal');
 			component.applyFilters();
 			fixture.detectChanges();
 
-			expect(component.visibleInspectionTypes).toStrictEqual([]);
-			expect(query('#no-rs-filter-results')).toBeTruthy();
+			expect(component.filterError).toBe(true);
+			expect(component.visibleInspectionTypes).toStrictEqual(['basic', 'normal']);
+			expect(query('.govuk-form-group--error')).toBeTruthy();
+			expect(query('#rs-filter-error').nativeElement.textContent).toContain(
+				'Select basic or normal required standards'
+			);
+			expect(query('fieldset').attributes['aria-describedby']).toBe('rs-filter-error');
+			expect((query('button#rs-filter-apply').nativeElement as HTMLButtonElement).disabled).toBe(false);
+		});
+
+		it('should clear the validation error once a filter is ticked and applied', () => {
+			component.toggleFilter('basic');
+			component.toggleFilter('normal');
+			component.applyFilters();
+
+			component.toggleFilter('normal');
+			component.applyFilters();
+			fixture.detectChanges();
+
+			expect(component.filterError).toBe(false);
+			expect(query('#rs-filter-error')).toBeNull();
+			expect(component.visibleInspectionTypes).toStrictEqual(['normal']);
 		});
 	});
 

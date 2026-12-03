@@ -29,11 +29,23 @@
   </div>
 
   <div class="rs-filter">
-    <div class="govuk-form-group govuk-!-margin-bottom-4">
-      <fieldset class="govuk-fieldset">
+    <div
+      class="govuk-form-group govuk-!-margin-bottom-4"
+      [class.govuk-form-group--error]="filterError"
+    >
+      <fieldset
+        class="govuk-fieldset"
+        [attr.aria-describedby]="filterError ? 'rs-filter-error' : null"
+      >
         <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">
           Filter results
         </legend>
+        @if (filterError) {
+          <p id="rs-filter-error" class="govuk-error-message">
+            <span class="govuk-visually-hidden">Error:</span> Select basic or
+            normal required standards
+          </p>
+        }
         <div
           class="govuk-checkboxes govuk-checkboxes--small"
           data-module="govuk-checkboxes"
@@ -157,10 +169,6 @@
   } @else if (isSearching) {
     <p class="govuk-body" id="no-rs-search-results">
       No required standards match “{{ searchTerm }}”.
-    </p>
-  } @else {
-    <p class="govuk-body" id="no-rs-filter-results">
-      Select at least one filter to view required standards.
     </p>
   }
 } @else {
