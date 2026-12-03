@@ -1,10 +1,9 @@
 import { TitleCasePipe, ViewportScroller } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonComponent } from '@components/button/button.component';
 import {
-	DefectGETRequiredStandards,
 	RequiredStandard,
 	RequiredStandardTaxonomySection,
 } from '@dvsa/cvs-type-definitions/types/required-standards/defects/get';
@@ -13,7 +12,6 @@ import { Store } from '@ngrx/store';
 import { HighlightPipe } from '@pipes/highlight/highlight.pipe';
 import { RequiredStandardState } from '@store/required-standards/required-standards.reducer';
 import { getRequiredStandardsState } from '@store/required-standards/required-standards.selector';
-import { Subject, takeUntil } from 'rxjs';
 
 const INSPECTION_TYPES: InspectionType[] = ['basic', 'normal'];
 
@@ -23,13 +21,18 @@ const INSPECTION_TYPES: InspectionType[] = ['basic', 'normal'];
 	styleUrls: ['./required-standard-select.component.scss'],
 	imports: [FormsModule, HighlightPipe, ButtonComponent, TitleCasePipe],
 })
-export class RequiredStandardSelectComponent implements OnInit, OnDestroy {
+export class RequiredStandardSelectComponent implements OnInit {
 	requiredStandardsStore = inject(Store<RequiredStandardState>);
 	router = inject(Router);
 	route = inject(ActivatedRoute);
 	viewportScroller = inject(ViewportScroller);
 
-	readonly requiredStandards = signal<Pick<DefectGETRequiredStandards, InspectionType>>({ basic: [], normal: [] });
+	private readonly requiredStandardsState = this.requiredStandardsStore.selectSignal(getRequiredStandardsState);
+
+	readonly requiredStandards = computed(() => {
+		const { basic, normal } = this.requiredStandardsState();
+		return { basic: basic ?? [], normal: normal ?? [] };
+	});
 
 	/** Filter checkboxes as currently ticked (not yet applied) */
 	selectedFilters = new Set<InspectionType>(INSPECTION_TYPES);
@@ -44,22 +47,8 @@ export class RequiredStandardSelectComponent implements OnInit, OnDestroy {
 	private openInspectionTypes = new Set<InspectionType>();
 	private openSections = new Set<string>();
 
-	onDestroy$ = new Subject();
-
 	ngOnInit(): void {
 		this.viewportScroller.scrollToPosition([0, 0]);
-
-		this.requiredStandardsStore
-			.select(getRequiredStandardsState)
-			.pipe(takeUntil(this.onDestroy$))
-			.subscribe(({ basic, normal }) => {
-				this.requiredStandards.set({ basic: basic ?? [], normal: normal ?? [] });
-			});
-	}
-
-	ngOnDestroy(): void {
-		this.onDestroy$.next(true);
-		this.onDestroy$.complete();
 	}
 
 	/** Inspection types which have required standards for this vehicle */
