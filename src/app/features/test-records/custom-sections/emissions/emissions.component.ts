@@ -5,6 +5,7 @@ import { ModTypeDescription } from '@dvsa/cvs-type-definitions/types/enums/modTy
 import { EmissionStandards } from '@dvsa/cvs-type-definitions/types/v1/enums/emissionStandard.enum.js';
 import { FuelType } from '@dvsa/cvs-type-definitions/types/v1/enums/fuelType.enum.js';
 import { ModTypeSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
+import { GovukFormGroupInputComponent } from '@forms/components/govuk-form-group-input/govuk-form-group-input.component';
 import { GovukFormGroupRadioComponent } from '@forms/components/govuk-form-group-radio/govuk-form-group-radio.component';
 import { getOptionsFromEnum } from '@forms/utils/enum-map';
 import { Store } from '@ngrx/store';
@@ -17,7 +18,7 @@ import { testResultInEdit } from '@store/test-records';
 	selector: 'app-emissions',
 	templateUrl: './emissions.component.html',
 	styleUrls: ['./emissions.component.scss'],
-	imports: [FormField, GovukFormGroupRadioComponent],
+	imports: [FormField, GovukFormGroupRadioComponent, GovukFormGroupInputComponent],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EmissionsComponent implements OnInit {
