@@ -98,7 +98,7 @@ describe('RequiredStandardSelectComponent', () => {
 	it('should show the no required standards message when none are available', () => {
 		setRequiredStandards([], []);
 
-		expect(component.hasRequiredStandards).toBe(false);
+		expect(component.hasRequiredStandards()).toBe(false);
 		expect(query('h1').nativeElement.textContent).toContain('No Required Standards Found');
 	});
 
@@ -139,7 +139,7 @@ describe('RequiredStandardSelectComponent', () => {
 		it('should only include inspection types with required standards', () => {
 			setRequiredStandards([], [noise]);
 
-			expect(component.availableInspectionTypes).toStrictEqual(['normal']);
+			expect(component.availableInspectionTypes()).toStrictEqual(['normal']);
 			expect(query('#rs-filter-basic')).toBeNull();
 			expect(query('#rs-filter-normal')).toBeTruthy();
 		});
@@ -151,7 +151,7 @@ describe('RequiredStandardSelectComponent', () => {
 		it('should not change the results until apply is selected', () => {
 			component.toggleFilter('normal');
 
-			expect(component.visibleInspectionTypes).toStrictEqual(['basic', 'normal']);
+			expect(component.visibleInspectionTypes()).toStrictEqual(['basic', 'normal']);
 		});
 
 		it('should only show the applied inspection type and expand it', () => {
@@ -159,7 +159,7 @@ describe('RequiredStandardSelectComponent', () => {
 			component.applyFilters();
 			fixture.detectChanges();
 
-			expect(component.visibleInspectionTypes).toStrictEqual(['basic']);
+			expect(component.visibleInspectionTypes()).toStrictEqual(['basic']);
 			expect(component.isInspectionTypeOpen('basic')).toBe(true);
 			expect(
 				queryAll('.rs-tree__node--section > .rs-tree__toggle').map((s) => s.attributes['data-testid'])
@@ -187,8 +187,8 @@ describe('RequiredStandardSelectComponent', () => {
 			component.applyFilters();
 			fixture.detectChanges();
 
-			expect(component.filterError).toBe(true);
-			expect(component.visibleInspectionTypes).toStrictEqual(['basic', 'normal']);
+			expect(component.filterError()).toBe(true);
+			expect(component.visibleInspectionTypes()).toStrictEqual(['basic', 'normal']);
 			expect(query('.govuk-form-group--error')).toBeTruthy();
 			expect(query('#rs-filter-error').nativeElement.textContent).toContain(
 				'Select basic or normal required standards'
@@ -206,9 +206,9 @@ describe('RequiredStandardSelectComponent', () => {
 			component.applyFilters();
 			fixture.detectChanges();
 
-			expect(component.filterError).toBe(false);
+			expect(component.filterError()).toBe(false);
 			expect(query('#rs-filter-error')).toBeNull();
-			expect(component.visibleInspectionTypes).toStrictEqual(['normal']);
+			expect(component.visibleInspectionTypes()).toStrictEqual(['normal']);
 		});
 	});
 
@@ -266,38 +266,37 @@ describe('RequiredStandardSelectComponent', () => {
 		beforeEach(() => setRequiredStandards([noise, visualEmissions], [noise, steering]));
 
 		const searchFor = (term: string) => {
-			component.searchFilter = term;
+			component.onSearchInput(term);
 			component.search();
 			fixture.detectChanges();
 		};
 
 		it('should return all sections when not searching', () => {
-			expect(component.filteredSections('basic')).toStrictEqual([noise, visualEmissions]);
+			expect(component.filteredSections().basic).toStrictEqual([noise, visualEmissions]);
 		});
 
 		it('should only search once the search button is selected', () => {
-			component.searchFilter = 'noise';
-			component.onSearchInput();
+			component.onSearchInput('noise');
 
-			expect(component.isSearching).toBe(false);
+			expect(component.isSearching()).toBe(false);
 		});
 
 		it('should match a section description case-insensitively and keep all of its required standards', () => {
 			searchFor('NOI');
 
-			expect(component.filteredSections('basic')).toStrictEqual([noise]);
+			expect(component.filteredSections().basic).toStrictEqual([noise]);
 		});
 
 		it('should match a section number', () => {
 			searchFor('02a');
 
-			expect(component.filteredSections('basic')).toStrictEqual([visualEmissions]);
+			expect(component.filteredSections().basic).toStrictEqual([visualEmissions]);
 		});
 
 		it('should match a required standard reference and only keep matching required standards', () => {
 			searchFor('01.2');
 
-			expect(component.filteredSections('basic')).toStrictEqual([
+			expect(component.filteredSections().basic).toStrictEqual([
 				{ ...noise, requiredStandards: [noise.requiredStandards[1]] },
 			]);
 		});
@@ -305,14 +304,14 @@ describe('RequiredStandardSelectComponent', () => {
 		it('should match a required standard description', () => {
 			searchFor('visible smoke');
 
-			expect(component.filteredSections('basic')).toStrictEqual([visualEmissions]);
-			expect(component.filteredSections('normal')).toStrictEqual([]);
+			expect(component.filteredSections().basic).toStrictEqual([visualEmissions]);
+			expect(component.filteredSections().normal).toStrictEqual([]);
 		});
 
 		it('should hide inspection types without matches and expand those with matches', () => {
 			searchFor('steering');
 
-			expect(component.visibleInspectionTypes).toStrictEqual(['normal']);
+			expect(component.visibleInspectionTypes()).toStrictEqual(['normal']);
 			expect(component.isInspectionTypeOpen('normal')).toBe(true);
 			expect(component.isSectionOpen('normal', steering)).toBe(true);
 		});
@@ -322,7 +321,7 @@ describe('RequiredStandardSelectComponent', () => {
 			component.applyFilters();
 			searchFor('noise');
 
-			expect(component.visibleInspectionTypes).toStrictEqual(['normal']);
+			expect(component.visibleInspectionTypes()).toStrictEqual(['normal']);
 		});
 
 		it('should highlight the search term', () => {
@@ -336,17 +335,31 @@ describe('RequiredStandardSelectComponent', () => {
 		it('should show a message when nothing matches', () => {
 			searchFor('zzz');
 
-			expect(component.visibleInspectionTypes).toStrictEqual([]);
+			expect(component.visibleInspectionTypes()).toStrictEqual([]);
 			expect(query('#no-rs-search-results').nativeElement.textContent).toContain('zzz');
 		});
 
 		it('should restore the full list when the search term is cleared', () => {
 			searchFor('noise');
-			component.searchFilter = '';
-			component.onSearchInput();
+			component.onSearchInput('');
 
-			expect(component.isSearching).toBe(false);
-			expect(component.filteredSections('basic')).toStrictEqual([noise, visualEmissions]);
+			expect(component.isSearching()).toBe(false);
+			expect(component.filteredSections().basic).toStrictEqual([noise, visualEmissions]);
+		});
+
+		it('should search from the input when enter is pressed', async () => {
+			const input = query('#rs-search-input').nativeElement as HTMLInputElement;
+			input.value = 'steering';
+			input.dispatchEvent(new Event('input'));
+			input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+			fixture.detectChanges();
+			await fixture.whenStable();
+
+			expect(component.searchFilter()).toBe('steering');
+			expect(component.searchTerm()).toBe('steering');
+			expect(
+				queryAll('.rs-tree__node--type > .rs-tree__toggle').map((t) => t.nativeElement.textContent.trim())
+			).toStrictEqual(['Normal']);
 		});
 	});
 

@@ -1,4 +1,4 @@
-@if (hasRequiredStandards) {
+@if (hasRequiredStandards()) {
   <h1 class="govuk-heading-l">Select a required standard</h1>
   <div class="govuk-form-group rs-search">
     <label class="govuk-label govuk-!-font-weight-bold" for="rs-search-input">
@@ -11,9 +11,9 @@
         data-testid="rs-search-input"
         type="text"
         class="govuk-input"
-        [(ngModel)]="searchFilter"
+        [ngModel]="searchFilter()"
         [ngModelOptions]="{ standalone: true }"
-        (ngModelChange)="onSearchInput()"
+        (ngModelChange)="onSearchInput($event)"
         (keyup.enter)="search()"
       />
       <app-button
@@ -31,16 +31,16 @@
   <div class="rs-filter">
     <div
       class="govuk-form-group govuk-!-margin-bottom-4"
-      [class.govuk-form-group--error]="filterError"
+      [class.govuk-form-group--error]="filterError()"
     >
       <fieldset
         class="govuk-fieldset"
-        [attr.aria-describedby]="filterError ? 'rs-filter-error' : null"
+        [attr.aria-describedby]="filterError() ? 'rs-filter-error' : null"
       >
         <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">
           Filter results
         </legend>
-        @if (filterError) {
+        @if (filterError()) {
           <p id="rs-filter-error" class="govuk-error-message">
             <span class="govuk-visually-hidden">Error:</span> Select basic or
             normal required standards
@@ -50,7 +50,7 @@
           class="govuk-checkboxes govuk-checkboxes--small"
           data-module="govuk-checkboxes"
         >
-          @for (type of availableInspectionTypes; track type) {
+          @for (type of availableInspectionTypes(); track type) {
             <div class="govuk-checkboxes__item">
               <input
                 class="govuk-checkboxes__input"
@@ -80,9 +80,9 @@
     </app-button>
   </div>
 
-  @if (visibleInspectionTypes.length) {
+  @if (visibleInspectionTypes().length) {
     <ul class="rs-tree">
-      @for (type of visibleInspectionTypes; track type) {
+      @for (type of visibleInspectionTypes(); track type) {
         @let typeOpen = isInspectionTypeOpen(type);
         <li class="rs-tree__node rs-tree__node--type">
           <button
@@ -103,7 +103,7 @@
           @if (typeOpen) {
             <ul class="rs-tree__children">
               @for (
-                section of filteredSections(type);
+                section of filteredSections()[type];
                 track section.sectionNumber;
                 let i = $index
               ) {
@@ -125,7 +125,7 @@
                     <span
                       class="rs-tree__label"
                       [innerHTML]="
-                        sectionLabel(section) | highlight: searchTerm
+                        sectionLabel(section) | highlight: searchTerm()
                       "
                     ></span>
                   </button>
@@ -146,13 +146,13 @@
                             "
                             (click)="selectRequiredStandard(type, rs)"
                             [innerHTML]="
-                              rs.refCalculation | highlight: searchTerm
+                              rs.refCalculation | highlight: searchTerm()
                             "
                           ></a>
                           <span
                             class="govuk-body govuk-!-font-size-16 rs-tree__description"
                             [innerHTML]="
-                              rs.requiredStandard | highlight: searchTerm
+                              rs.requiredStandard | highlight: searchTerm()
                             "
                           ></span>
                         </li>
@@ -166,9 +166,9 @@
         </li>
       }
     </ul>
-  } @else if (isSearching) {
+  } @else if (isSearching()) {
     <p class="govuk-body" id="no-rs-search-results">
-      No required standards match “{{ searchTerm }}”.
+      No required standards match “{{ searchTerm() }}”.
     </p>
   }
 } @else {
