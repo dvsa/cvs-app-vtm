@@ -12,6 +12,7 @@ import {
 	TEST_TYPES_GROUP9_10,
 	TEST_TYPES_GROUP9_10_CENTRAL_DOCS,
 	TEST_TYPES_GROUP12_14,
+	TEST_TYPES_GROUP15_16,
 } from '../../models/testTypeId.enum';
 import { selectFeatureFlags } from '../../store/feature-flags/feature-flags.selectors';
 
@@ -41,6 +42,7 @@ export class FeatureToggleService {
 			...TEST_TYPES_GROUP5_13,
 			...TEST_TYPES_GROUP3_4_8,
 			...TEST_TYPES_GROUP6_11,
+			...TEST_TYPES_GROUP15_16,
 		];
 
 		return this.isFeatureEnabled(FeatureFlags.TEST_RESULT_CREATE) && allowList.includes(testTypeId || '');

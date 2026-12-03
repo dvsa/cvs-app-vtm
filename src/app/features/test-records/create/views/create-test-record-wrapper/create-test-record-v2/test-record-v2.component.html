@@ -81,6 +81,17 @@
               <app-test />
             </form>
           </app-accordion>
+          @if (!testService.testType.emissionStandard().hidden()) {
+            <app-accordion
+              [id]="'emission-standard'"
+              [title]="'Emission Standard'"
+              [description]="''"
+            >
+              <form ngNoForm>
+                <app-emissions />
+              </form>
+            </app-accordion>
+          }
           @if (shouldShowSpecialistSectionsAfterTest()) {
             <ng-container
               [ngTemplateOutlet]="specialistSections"

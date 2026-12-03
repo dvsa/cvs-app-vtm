@@ -174,7 +174,7 @@ export function createInitialTestTypeFormModel(): TestTypeFormModel {
 		seatbeltInstallationCheckDate: null,
 		testExpiryDate: null,
 		testAnniversaryDate: '',
-		modType: null,
+		modType: { code: '', description: '' },
 		emissionStandard: null,
 		fuelType: null,
 		modificationTypeUsed: null,
@@ -291,7 +291,6 @@ const TEST_TYPE_OMITTED_WHEN_EMPTY = new Set<string>([
 	'lastSeatbeltInstallationCheckDate',
 	'seatbeltInstallationCheckDate',
 	'testExpiryDate',
-	'modType',
 	'emissionStandard',
 	'fuelType',
 	'modificationTypeUsed',
@@ -306,7 +305,7 @@ const TEST_TYPE_OMITTED_WHEN_EMPTY = new Set<string>([
 	'testTypeClassification',
 ]);
 const GROUPS = new Set<string>(['vehicleClass', 'bodyType', 'vtg15', 'weights']);
-const TEST_TYPE_GROUPS = new Set<string>(['centralDocs', 'loadStatus']);
+const TEST_TYPE_GROUPS = new Set<string>(['centralDocs', 'loadStatus', 'modType']);
 
 type Patchable = Record<string, unknown>;
 
@@ -360,6 +359,10 @@ export function toTestResult(model: TestResultFormModel): TestResultSchema {
 	omitEmpty(value, OMITTED_WHEN_EMPTY);
 	for (const testType of value['testTypes'] as Patchable[]) {
 		omitEmpty(testType, TEST_TYPE_OMITTED_WHEN_EMPTY);
+		// modType is a non-nullable object so Signal Forms can expose its code/description sub-fields; the API
+		// still expects it omitted entirely when the user has not made a selection.
+		const modType = testType['modType'] as { code?: string } | undefined;
+		if (!modType?.code) testType['modType'] = undefined;
 	}
 	// The API expects the timestamps at both levels of the test result, so the root mirrors the test type (even when cleared).
 	const [testType] = model.testTypes;
