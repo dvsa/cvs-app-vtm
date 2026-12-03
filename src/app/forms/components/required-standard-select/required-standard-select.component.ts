@@ -106,12 +106,8 @@ export class RequiredStandardSelectComponent implements OnInit {
 		const selectedFilters = this.selectedFilters();
 		const applied = this.availableInspectionTypes().filter((type) => selectedFilters.has(type));
 
-		// at least one filter is required, keep the current results and show an inline error
+		// at least one filter is required, with none selected the results are cleared and an inline error is shown
 		this.filterError.set(applied.length === 0);
-		if (this.filterError()) {
-			return;
-		}
-
 		this.appliedFilters.set(new Set(selectedFilters));
 
 		if (applied.length === 1) {

@@ -166,7 +166,7 @@
         </li>
       }
     </ul>
-  } @else if (isSearching()) {
+  } @else if (isSearching() && !filterError()) {
     <p class="govuk-body" id="no-rs-search-results">
       No required standards match “{{ searchTerm() }}”.
     </p>
