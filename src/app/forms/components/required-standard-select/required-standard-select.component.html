@@ -1,81 +1,168 @@
-@if (requiredStandards()?.length || normalAndBasic()) {
+@if (hasRequiredStandards) {
   <h1 class="govuk-heading-l">Select a required standard</h1>
-  <div class="list_container--wrapper">
-    @if (normalAndBasic()) {
-      <div class="list_container list_container--small list_container--shrink">
-        <ol class="list">
-          @for (type of inspectionTypes; track type; let i = $index) {
-            @let selected = type === selectedInspectionType();
-            <li>
-              <a
-                href="javascript:void(0)"
-                [id]="'normal-or-basic-list-item-' + i"
-                [attr.data-testid]="type"
-                class="list__item list__item--more"
-                [attr.aria-expanded]="selected"
-                [ngClass]="{ 'list__item--active': selected }"
-                (click)="handleSelect(type, types.InspectionType)"
-              >
-                {{ type | defaultNullOrEmpty }}
-              </a>
-            </li>
-          }
-        </ol>
-      </div>
-    }
-    <div
-      class="list_container"
-      [ngClass]="{
-        'list_container--shrink': normalAndBasic()
-          ? selectedInspectionType()
-          : selectedSection,
-      }"
-    >
-      <ol class="list">
-        @for (section of requiredStandards(); track section; let i = $index) {
-          @let selected = section === selectedSection;
-          <li>
-            <a
-              href="javascript:void(0)"
-              [id]="'section-list-item-' + i"
-              [attr.data-testid]="
-                section.sectionNumber + '. ' + section.sectionDescription
-              "
-              class="list__item list__item--more"
-              [attr.aria-expanded]="selected"
-              [ngClass]="{ 'list__item--active': selected }"
-              (click)="handleSelect(section, types.Section)"
-            >
-              {{ section.sectionNumber }}. {{ section.sectionDescription }}
-            </a>
-          </li>
-        }
-      </ol>
-    </div>
-    <div class="list_container">
-      <ol class="list">
-        @for (
-          rs of selectedSection?.requiredStandards;
-          track rs;
-          let i = $index
-        ) {
-          @let selected = rs === selectedRequiredStandard;
-          <li>
-            <a
-              href="javascript:void(0)"
-              [id]="'rs-list-item-' + i"
-              [attr.data-testid]="rs.refCalculation + ' ' + rs.requiredStandard"
-              class="list__item"
-              [ngClass]="{ 'browse__normal-link--active': selected }"
-              (click)="handleSelect(rs, types.RequiredStandard)"
-            >
-              {{ rs.refCalculation }} {{ rs.requiredStandard }}
-            </a>
-          </li>
-        }
-      </ol>
+  <div class="govuk-form-group rs-search">
+    <label class="govuk-label govuk-!-font-weight-bold" for="rs-search-input">
+      Search for a required standard
+    </label>
+    <div class="rs-search__row">
+      <input
+        id="rs-search-input"
+        name="rs-search-input"
+        data-testid="rs-search-input"
+        type="text"
+        class="govuk-input"
+        [(ngModel)]="searchFilter"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="onSearchInput()"
+        (keyup.enter)="search()"
+      />
+      <app-button
+        class="search-button"
+        [id]="'rs-search-button'"
+        [type]="'submit'"
+        [design]="'tertiary'"
+        (clicked)="search()"
+      >
+        Search
+      </app-button>
     </div>
   </div>
+
+  <div class="rs-filter">
+    <div class="govuk-form-group govuk-!-margin-bottom-4">
+      <fieldset class="govuk-fieldset">
+        <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">
+          Filter results
+        </legend>
+        <div
+          class="govuk-checkboxes govuk-checkboxes--small"
+          data-module="govuk-checkboxes"
+        >
+          @for (type of availableInspectionTypes; track type) {
+            <div class="govuk-checkboxes__item">
+              <input
+                class="govuk-checkboxes__input"
+                type="checkbox"
+                [id]="'rs-filter-' + type"
+                [attr.data-testid]="'rs-filter-' + type"
+                [checked]="isFilterSelected(type)"
+                (change)="toggleFilter(type)"
+              />
+              <label
+                class="govuk-label govuk-checkboxes__label"
+                [for]="'rs-filter-' + type"
+              >
+                {{ type | titlecase }} required standards
+              </label>
+            </div>
+          }
+        </div>
+      </fieldset>
+    </div>
+    <app-button
+      class="rs-filter__apply"
+      [id]="'rs-filter-apply'"
+      (clicked)="applyFilters()"
+    >
+      Apply
+    </app-button>
+  </div>
+
+  @if (visibleInspectionTypes.length) {
+    <ul class="rs-tree">
+      @for (type of visibleInspectionTypes; track type) {
+        @let typeOpen = isInspectionTypeOpen(type);
+        <li class="rs-tree__node rs-tree__node--type">
+          <button
+            type="button"
+            class="rs-tree__toggle"
+            [id]="'normal-or-basic-list-item-' + inspectionTypeIndex(type)"
+            [attr.data-testid]="type"
+            [attr.aria-expanded]="typeOpen"
+            (click)="toggleInspectionType(type)"
+          >
+            <span
+              class="rs-tree__chevron"
+              [class.rs-tree__chevron--open]="typeOpen"
+              aria-hidden="true"
+            ></span>
+            <span class="rs-tree__label">{{ type | titlecase }}</span>
+          </button>
+          @if (typeOpen) {
+            <ul class="rs-tree__children">
+              @for (
+                section of filteredSections(type);
+                track section.sectionNumber;
+                let i = $index
+              ) {
+                @let sectionOpen = isSectionOpen(type, section);
+                <li class="rs-tree__node rs-tree__node--section">
+                  <button
+                    type="button"
+                    class="rs-tree__toggle"
+                    [id]="'section-list-item-' + i"
+                    [attr.data-testid]="sectionLabel(section)"
+                    [attr.aria-expanded]="sectionOpen"
+                    (click)="toggleSection(type, section)"
+                  >
+                    <span
+                      class="rs-tree__chevron"
+                      [class.rs-tree__chevron--open]="sectionOpen"
+                      aria-hidden="true"
+                    ></span>
+                    <span
+                      class="rs-tree__label"
+                      [innerHTML]="
+                        sectionLabel(section) | highlight: searchTerm
+                      "
+                    ></span>
+                  </button>
+                  @if (sectionOpen) {
+                    <ul class="rs-tree__children rs-tree__children--leaves">
+                      @for (
+                        rs of section.requiredStandards;
+                        track rs.refCalculation;
+                        let j = $index
+                      ) {
+                        <li class="rs-tree__leaf">
+                          <a
+                            href="javascript:void(0)"
+                            class="govuk-link govuk-link--no-visited-state rs-tree__ref"
+                            [id]="'rs-list-item-' + j"
+                            [attr.data-testid]="
+                              rs.refCalculation + ' ' + rs.requiredStandard
+                            "
+                            (click)="selectRequiredStandard(type, rs)"
+                            [innerHTML]="
+                              rs.refCalculation | highlight: searchTerm
+                            "
+                          ></a>
+                          <span
+                            class="govuk-body govuk-!-font-size-16 rs-tree__description"
+                            [innerHTML]="
+                              rs.requiredStandard | highlight: searchTerm
+                            "
+                          ></span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </li>
+      }
+    </ul>
+  } @else if (isSearching) {
+    <p class="govuk-body" id="no-rs-search-results">
+      No required standards match “{{ searchTerm }}”.
+    </p>
+  } @else {
+    <p class="govuk-body" id="no-rs-filter-results">
+      Select at least one filter to view required standards.
+    </p>
+  }
 } @else {
   <h1 class="govuk-heading-l">No Required Standards Found</h1>
   <p class="govuk-body">
