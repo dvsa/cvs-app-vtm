@@ -91,7 +91,11 @@ export const DeskBasedTestSectionGroup2And5: FormNode = {
 							type: FormNodeTypes.CONTROL,
 							label: 'Certificate number',
 							value: '',
-							validators: [{ name: ValidatorNames.Alphanumeric }, { name: ValidatorNames.Required }],
+							validators: [
+								{ name: ValidatorNames.MaxLength, args: 20 },
+								{ name: ValidatorNames.Alphanumeric },
+								{ name: ValidatorNames.Required },
+							],
 							width: FormNodeWidth.L,
 							required: true,
 						},

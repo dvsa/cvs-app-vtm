@@ -802,6 +802,44 @@ describe('TestComponent', () => {
 				expect(control().errors()).toEqual([]);
 			});
 
+			it('reports certificate numbers over 20 characters when creating a test', () => {
+				setContext('59', TestResults.PASS);
+				const control = component.testService.testType.certificateNumber;
+				control().value.set('A'.repeat(20));
+				expect(control().errors()).toEqual([]);
+
+				fixture.detectChanges();
+				const input = fixture.nativeElement.querySelector('#certificateNumber') as HTMLInputElement;
+				input.value = 'A'.repeat(21);
+				input.dispatchEvent(new Event('input'));
+				control().markAsTouched();
+				fixture.detectChanges();
+				const message = 'Certificate number must be less than or equal to 20 characters';
+				expect(control().value()).toBe('A'.repeat(21));
+				expect(control().invalid()).toBe(true);
+				expect(fixture.nativeElement.querySelector('#certificateNumber-error')?.textContent).toContain(message);
+				expect(
+					TestBed.inject(GlobalErrorService).extractSignalFormErrors(
+						component.form,
+						component.testService.errorAnchor.bind(component.testService)
+					)
+				).toContainEqual(expect.objectContaining({ error: message, anchorLink: 'certificateNumber' }));
+
+				component.testService.mode.set(Modes.SUMMARY);
+				expect(control().invalid()).toBe(true);
+			});
+
+			it('does not apply the new length limit when amending a test', () => {
+				component.testService.initialMode.set(Modes.AMEND);
+				component.testService.mode.set(Modes.AMEND);
+				setContext('59', TestResults.PASS);
+				const control = component.testService.testType.certificateNumber;
+				control().value.set('A'.repeat(21));
+				expect(control().errors()).toEqual([]);
+				component.testService.mode.set(Modes.SUMMARY);
+				expect(control().errors()).toEqual([]);
+			});
+
 			it('keeps old IVA certificates optional on amendment', () => {
 				component.testService.mode.set(Modes.AMEND);
 				setContext('126', TestResults.PASS, true, 'psv', [

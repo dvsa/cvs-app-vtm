@@ -390,6 +390,11 @@ export class TestService {
 			when: () => this.mode() !== Modes.ABANDON && this.certificateNumberRules().requiredWithResult,
 			message: 'Certificate number is required with Result',
 		});
+		validate(testType.certificateNumber, ({ value }) =>
+			this.isCreateFlow() && (value()?.length ?? 0) > 20
+				? maxLengthError(20, { message: 'Certificate number must be less than or equal to 20 characters' })
+				: undefined
+		);
 		validate(testType.certificateNumber, ({ value }) => {
 			const number = value();
 			return number && !ALPHANUMERIC.test(number)
