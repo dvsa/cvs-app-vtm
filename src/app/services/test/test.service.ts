@@ -382,20 +382,24 @@ export class TestService {
 
 	readonly testTypeSchema = schema<TestTypeFormModel>((testType) => {
 		const modType = testType.modType as SchemaPathTree<NonNullable<TestTypeFormModel['modType']>, PathKind.Child>;
+		const emissionsRequired = ({ valueOf }: { valueOf: ValueOf }) => {
+			const result = valueOf(testType.testResult);
+			return this.isGroup15And16() && result !== TestResults.FAIL && result !== TestResults.ABANDONED;
+		};
 		required(testType.emissionStandard, {
-			when: () => this.isGroup15And16(),
+			when: emissionsRequired,
 			message: 'Emissions standard is required',
 		});
 		required(testType.smokeTestKLimitApplied, {
-			when: () => this.isGroup15And16(),
+			when: emissionsRequired,
 			message: 'Smoke test K limit applied is required',
 		});
 		required(testType.fuelType, {
-			when: () => this.isGroup15And16(),
+			when: emissionsRequired,
 			message: 'Fuel type is required',
 		});
 		required(modType.code, {
-			when: () => this.isGroup15And16(),
+			when: emissionsRequired,
 			message: 'Modification code is required',
 		});
 
