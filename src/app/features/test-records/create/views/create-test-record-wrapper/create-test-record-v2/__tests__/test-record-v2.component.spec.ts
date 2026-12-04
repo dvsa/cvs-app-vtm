@@ -711,4 +711,14 @@ describe('TestRecordV2Component', () => {
 			}
 		);
 	});
+
+	describe('Emissions accordion', () => {
+		// `emissionStandard` has no `hidden()` rule in `testTypeSchema`, so this currently renders for every
+		// test type; this test locks in that behaviour so a future change to the gating logic is noticed.
+		it('renders for the default test type', () => {
+			fixture.detectChanges();
+
+			expect(fixture.nativeElement.querySelector('app-emissions')).toBeTruthy();
+		});
+	});
 });
