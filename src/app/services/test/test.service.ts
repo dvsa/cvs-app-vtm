@@ -6,6 +6,7 @@ import {
 	PathKind,
 	SchemaPath,
 	SchemaPathRules,
+	SchemaPathTree,
 	applyEach,
 	disabled,
 	hidden,
@@ -137,7 +138,18 @@ export class TestService {
 	readonly isDeskBasedGroup5 = computed(() => TEST_TYPES_GROUP5_DESK_BASED_TEST.includes(this.testTypeId()));
 
 	readonly showResult = computed(
-		() => this.isGroup7() || this.isSpecialistGroup1() || this.isGroup5or13() || this.isGroup3And4And8()
+		() =>
+			this.isGroup7() ||
+			this.isSpecialistGroup1() ||
+			this.isGroup5or13() ||
+			this.isGroup3And4And8() ||
+			this.isGroup15And16()
+	);
+
+	readonly showProhibitionIssued = computed(
+		() =>
+			(this.isGroup7() || this.isSpecialistGroup1() || this.isGroup5or13() || this.isGroup3And4And8()) ||
+			this.isGroup15And16()
 	);
 	// These templates record no expiry or anniversary date in any mode.
 	readonly withoutTestDates = computed(
@@ -277,7 +289,9 @@ export class TestService {
 	});
 
 	readonly showExpiryDate = computed(() => {
-		return this.isGroup7() && this.mode() !== Modes.ABANDON && !this.isAbandon() && !this.isFail();
+		return (
+			(this.isGroup7() || this.isGroup15And16()) && this.mode() !== Modes.ABANDON && !this.isAbandon() && !this.isFail()
+		);
 	});
 
 	readonly showAnniversaryDate = computed(() => {
@@ -367,6 +381,28 @@ export class TestService {
 	});
 
 	readonly testTypeSchema = schema<TestTypeFormModel>((testType) => {
+		const modType = testType.modType as SchemaPathTree<NonNullable<TestTypeFormModel['modType']>, PathKind.Child>;
+		const emissionsRequired = ({ valueOf }: { valueOf: ValueOf }) => {
+			const result = valueOf(testType.testResult);
+			return this.isGroup15And16() && result !== TestResults.FAIL && result !== TestResults.ABANDONED;
+		};
+		required(testType.emissionStandard, {
+			when: emissionsRequired,
+			message: 'Emissions standard is required',
+		});
+		required(testType.smokeTestKLimitApplied, {
+			when: emissionsRequired,
+			message: 'Smoke test K limit applied is required',
+		});
+		required(testType.fuelType, {
+			when: emissionsRequired,
+			message: 'Fuel type is required',
+		});
+		required(modType.code, {
+			when: emissionsRequired,
+			message: 'Modification code is required',
+		});
+
 		// Test details
 		disabled(testType.testTypeName, { when: () => this.testTypeNameDisabled() });
 		hidden(testType.testTypeName, {
@@ -441,7 +477,7 @@ export class TestService {
 			}
 			return message ? { kind: 'invalidTestResult', message } : undefined;
 		});
-		hidden(testType.prohibitionIssued, { when: () => !this.showResult() });
+		hidden(testType.prohibitionIssued, { when: () => !this.showProhibitionIssued() });
 		validate(testType.prohibitionIssued, ({ value }) =>
 			value() == null ? requiredError({ message: 'Prohibition issued is required' }) : undefined
 		);

@@ -1,0 +1,41 @@
+@let testType = form.testTypes[0];
+
+<!-- Emissions standard -->
+<govuk-form-group-radio
+  label="Emissions standard"
+  [formField]="testType.emissionStandard"
+  [options]="emissionsStandard"
+></govuk-form-group-radio>
+
+<!-- Smoke test K limit applied -->
+<govuk-form-group-input
+  label="Smoke test K limit applied"
+  [formField]="testType.smokeTestKLimitApplied"
+></govuk-form-group-input>
+
+<!-- Fuel type -->
+<govuk-form-group-radio
+  label="Fuel type"
+  [formField]="testType.fuelType"
+  [options]="fuelType"
+></govuk-form-group-radio>
+
+<!-- Modification code -->
+<govuk-form-group-radio
+  label="Modification code"
+  [formField]="modTypeCodeField"
+  [options]="modTypeCode"
+></govuk-form-group-radio>
+
+<!-- Modification description -->
+<govuk-form-group-radio
+  label="Modification description"
+  [formField]="modTypeDescriptionField"
+  [options]="modTypeDescription"
+></govuk-form-group-radio>
+
+<!-- Modification type used -->
+<govuk-form-group-input
+  label="Modification type used"
+  [formField]="testType.modificationTypeUsed"
+></govuk-form-group-input>

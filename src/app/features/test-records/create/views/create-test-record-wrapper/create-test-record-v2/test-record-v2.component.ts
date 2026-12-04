@@ -44,6 +44,7 @@ import { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-resul
 import { TestAmendmentHistoryComponent } from '@features/test-records/amend/components/test-amendment-history/test-amendment-history.component';
 import { CustomDefectsComponent } from '@features/test-records/custom-sections/custom-defects/custom-defects.component';
 import { DefectsComponent } from '@features/test-records/custom-sections/defects/defects.component';
+import { EmissionsComponent } from '@features/test-records/custom-sections/emissions/emissions.component';
 import { NotesComponent } from '@features/test-records/custom-sections/notes/notes.component';
 import { ReasonForCreationComponent } from '@features/test-records/custom-sections/reason-for-creation/reason-for-creation.component';
 import { RequiredStandardsComponent } from '@features/test-records/custom-sections/required-standards/required-standards.component';
@@ -87,6 +88,7 @@ import { AbandonComponent } from '../../../../custom-sections/abandon/abandon.co
 		RequiredStandardsComponent,
 		CustomDefectsComponent,
 		WeightsComponent,
+		EmissionsComponent,
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
