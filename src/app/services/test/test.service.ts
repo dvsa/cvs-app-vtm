@@ -148,7 +148,7 @@ export class TestService {
 
 	readonly showProhibitionIssued = computed(
 		() =>
-			(this.isGroup7() && this.isSpecialistGroup1() && this.isGroup5or13() && this.isGroup3And4And8()) ||
+			(this.isGroup7() || this.isSpecialistGroup1() || this.isGroup5or13() || this.isGroup3And4And8()) ||
 			this.isGroup15And16()
 	);
 	// These templates record no expiry or anniversary date in any mode.
