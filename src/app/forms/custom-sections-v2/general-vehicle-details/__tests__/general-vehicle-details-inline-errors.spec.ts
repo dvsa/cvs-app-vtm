@@ -28,6 +28,7 @@ import { of } from 'rxjs';
 const mockRefDataService = {
 	getAll$: vi.fn(() => of([])),
 	getReferencePsvMakeDataLoading$: vi.fn(() => of(false)),
+	getReferenceDataLoading$: vi.fn(() => of(false)),
 };
 
 /**

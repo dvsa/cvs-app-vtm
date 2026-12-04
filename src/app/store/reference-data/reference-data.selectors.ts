@@ -33,6 +33,9 @@ export const referenceDataLoadingState = createSelector(referenceDataFeatureStat
 	Object.values(state).some((feature) => feature.loading)
 );
 
+export const selectReferenceDataLoadingByResourceType = (resourceType: ReferenceDataResourceType) =>
+	createSelector(resourceTypeSelector(resourceType), (state) => !!state?.loading);
+
 export const referencePsvMakeLoadingState = createSelector(
 	referenceDataFeatureState,
 	(state) => state.PSV_MAKE.loading
