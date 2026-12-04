@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FieldTree, FormField } from '@angular/forms/signals';
 import { ModTypeCode } from '@dvsa/cvs-type-definitions/types/enums/modTypeCode.enum.js';
 import { ModTypeDescription } from '@dvsa/cvs-type-definitions/types/enums/modTypeDescription.enum.js';
@@ -8,11 +8,7 @@ import { ModTypeSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
 import { GovukFormGroupInputComponent } from '@forms/components/govuk-form-group-input/govuk-form-group-input.component';
 import { GovukFormGroupRadioComponent } from '@forms/components/govuk-form-group-radio/govuk-form-group-radio.component';
 import { getOptionsFromEnum } from '@forms/utils/enum-map';
-import { Store } from '@ngrx/store';
-import { MultiOptionsService } from '@services/multi-options/multi-options.service';
-import { TestTypeService } from '@services/test-type/test-type.service';
 import { TestService } from '@services/test/test.service';
-import { testResultInEdit } from '@store/test-records';
 
 @Component({
 	selector: 'app-emissions',
@@ -21,14 +17,10 @@ import { testResultInEdit } from '@store/test-records';
 	imports: [FormField, GovukFormGroupRadioComponent, GovukFormGroupInputComponent],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EmissionsComponent implements OnInit {
-	store = inject(Store);
+export class EmissionsComponent {
 	testService = inject(TestService);
-	testTypeService = inject(TestTypeService);
-	optionsService = inject(MultiOptionsService);
 
 	form = this.testService.form;
-	testResult = this.store.selectSignal(testResultInEdit);
 	emissionsStandard = getOptionsFromEnum(EmissionStandards);
 	fuelType = getOptionsFromEnum(FuelType);
 	modTypeDescription = getOptionsFromEnum(ModTypeDescription);
@@ -49,9 +41,5 @@ export class EmissionsComponent implements OnInit {
 	 */
 	get modTypeDescriptionField(): FieldTree<string | null> {
 		return (this.form.testTypes[0].modType as unknown as FieldTree<ModTypeSchema>).description;
-	}
-
-	ngOnInit(): void {
-		throw new Error('Method not implemented.');
 	}
 }
