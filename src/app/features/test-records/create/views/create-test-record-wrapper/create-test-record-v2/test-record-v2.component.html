@@ -81,7 +81,7 @@
               <app-test />
             </form>
           </app-accordion>
-          @if (!testService.testType.emissionStandard().hidden()) {
+          @if (testService.isGroup15And16()) {
             <app-accordion
               [id]="'emissions'"
               [title]="'Emissions'"
