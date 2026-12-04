@@ -713,12 +713,21 @@ describe('TestRecordV2Component', () => {
 	});
 
 	describe('Emissions accordion', () => {
-		// `emissionStandard` has no `hidden()` rule in `testTypeSchema`, so this currently renders for every
-		// test type; this test locks in that behaviour so a future change to the gating logic is noticed.
-		it('renders for the default test type', () => {
+		it.each([
+			{ vehicleType: 'psv', testTypeId: '39', visible: true },
+			{ vehicleType: 'psv', testTypeId: '201', visible: true },
+			{ vehicleType: 'hgv', testTypeId: '45', visible: true },
+			{ vehicleType: 'hgv', testTypeId: '44', visible: true },
+			{ vehicleType: 'psv', testTypeId: '1', visible: false },
+		])('renders emissions=$visible for test type $testTypeId', ({ vehicleType, testTypeId, visible }) => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType,
+				testTypes: [{ testTypeId }],
+			} as TestResultSchema);
+			store.refreshState();
 			fixture.detectChanges();
 
-			expect(fixture.nativeElement.querySelector('app-emissions')).toBeTruthy();
+			expect(!!fixture.nativeElement.querySelector('app-emissions')).toBe(visible);
 		});
 	});
 });
