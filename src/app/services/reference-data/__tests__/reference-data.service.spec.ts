@@ -318,6 +318,52 @@ describe('ReferenceDataService', () => {
 			});
 		});
 
+		it('should get the reference data loading state for a given resource type', async () => {
+			await new Promise<void>((resolve) => {
+				const done = resolve;
+				store.setState({
+					...initialAppState,
+					[STORE_FEATURE_REFERENCE_DATA_KEY]: {
+						...initialReferenceDataState,
+						[ReferenceDataResourceType.HgvMake]: {
+							...initialReferenceDataState[ReferenceDataResourceType.HgvMake],
+							loading: true,
+						},
+					},
+				});
+				service
+					.getReferenceDataLoading$(ReferenceDataResourceType.HgvMake)
+					.pipe(take(1))
+					.subscribe((loadingFlag) => {
+						expect(loadingFlag).toBe(true);
+						done();
+					});
+			});
+		});
+
+		it('should not be affected by the loading state of other resource types', async () => {
+			await new Promise<void>((resolve) => {
+				const done = resolve;
+				store.setState({
+					...initialAppState,
+					[STORE_FEATURE_REFERENCE_DATA_KEY]: {
+						...initialReferenceDataState,
+						[ReferenceDataResourceType.HgvMake]: {
+							...initialReferenceDataState[ReferenceDataResourceType.HgvMake],
+							loading: true,
+						},
+					},
+				});
+				service
+					.getReferenceDataLoading$(ReferenceDataResourceType.PsvMake)
+					.pipe(take(1))
+					.subscribe((loadingFlag) => {
+						expect(loadingFlag).toBe(false);
+						done();
+					});
+			});
+		});
+
 		it('should get the data from state and format the response', async () => {
 			await new Promise<void>((resolve) => {
 				const done = resolve;

@@ -124,6 +124,46 @@ describe('Reference Data Selectors', () => {
 		expect(referenceDataSelectors.referenceDataLoadingState.projector(initialReferenceDataState)).toBe(false);
 	});
 
+	describe('selectReferenceDataLoadingByResourceType', () => {
+		it('should return true when the given resource type is loading', () => {
+			const state: ReferenceDataState = {
+				...initialReferenceDataState,
+				HGV_MAKE: { ...initialReferenceDataState.HGV_MAKE, loading: true },
+			};
+
+			const selectedState = referenceDataSelectors
+				.selectReferenceDataLoadingByResourceType(ReferenceDataResourceType.HgvMake)
+				.projector(state.HGV_MAKE);
+			expect(selectedState).toBe(true);
+		});
+
+		it('should return false when the given resource type is not loading', () => {
+			const selectedState = referenceDataSelectors
+				.selectReferenceDataLoadingByResourceType(ReferenceDataResourceType.HgvMake)
+				.projector(initialReferenceDataState.HGV_MAKE);
+			expect(selectedState).toBe(false);
+		});
+
+		it('should return false when state for the resource type is undefined', () => {
+			const selectedState = referenceDataSelectors
+				.selectReferenceDataLoadingByResourceType(ReferenceDataResourceType.HgvMake)
+				.projector(undefined);
+			expect(selectedState).toBe(false);
+		});
+
+		it('should not be affected by the loading state of other resource types', () => {
+			const state: ReferenceDataState = {
+				...initialReferenceDataState,
+				HGV_MAKE: { ...initialReferenceDataState.HGV_MAKE, loading: true },
+			};
+
+			const selectedState = referenceDataSelectors
+				.selectReferenceDataLoadingByResourceType(ReferenceDataResourceType.PsvMake)
+				.projector(state.PSV_MAKE);
+			expect(selectedState).toBe(false);
+		});
+	});
+
 	it('should return the reasons for abandoning for the right vehicle type', () => {
 		const cases = [
 			[VehicleTypes.PSV, ReferenceDataResourceType.ReasonsForAbandoningPsv],

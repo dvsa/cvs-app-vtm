@@ -224,6 +224,30 @@ describe('GeneralVehicleDetailsComponent', () => {
 				],
 			]);
 		});
+
+		it('checks the loading state of the resource type matching the vehicle type (PSV)', () => {
+			componentRef.setInput('techRecord', mockVehicleTechnicalRecord('psv'));
+			component.loadBodyMakes();
+			expect(mockRefDataService.getReferenceDataLoading$).toHaveBeenCalledWith(ReferenceDataResourceType.PsvMake);
+		});
+
+		it('checks the loading state of the resource type matching the vehicle type (HGV)', () => {
+			componentRef.setInput('techRecord', mockVehicleTechnicalRecord('hgv'));
+			component.loadBodyMakes();
+			expect(mockRefDataService.getReferenceDataLoading$).toHaveBeenCalledWith(ReferenceDataResourceType.HgvMake);
+		});
+
+		it('passes through a falsy options value without attempting to sort it', () => {
+			vi.spyOn(optionsService, 'getOptions').mockReturnValue(of(undefined as never));
+			mockRefDataService.getReferenceDataLoading$.mockReturnValue(of(false));
+			componentRef.setInput('techRecord', mockVehicleTechnicalRecord('trl'));
+			component.loadBodyMakes();
+
+			const emissions: unknown[] = [];
+			component.bodyMakes$.subscribe((value) => emissions.push(value));
+
+			expect(emissions).toEqual([undefined]);
+		});
 	});
 
 	describe('handleUpdateVehicleConfiguration', () => {
