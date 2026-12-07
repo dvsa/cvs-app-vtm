@@ -8,13 +8,15 @@ import { ModTypeSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
 import { GovukFormGroupInputComponent } from '@forms/components/govuk-form-group-input/govuk-form-group-input.component';
 import { GovukFormGroupRadioComponent } from '@forms/components/govuk-form-group-radio/govuk-form-group-radio.component';
 import { getOptionsFromEnum } from '@forms/utils/enum-map';
+import { Modes } from '@models/modes.enum';
+import { DefaultNullOrEmpty } from '@pipes/default-null-or-empty/default-null-or-empty.pipe';
 import { TestService } from '@services/test/test.service';
 
 @Component({
 	selector: 'app-emissions',
 	templateUrl: './emissions.component.html',
 	styleUrls: ['./emissions.component.scss'],
-	imports: [FormField, GovukFormGroupRadioComponent, GovukFormGroupInputComponent],
+	imports: [FormField, GovukFormGroupRadioComponent, GovukFormGroupInputComponent, DefaultNullOrEmpty],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EmissionsComponent {
@@ -42,4 +44,6 @@ export class EmissionsComponent {
 	get modTypeDescriptionField(): FieldTree<string | null> {
 		return (this.form.testTypes[0].modType as unknown as FieldTree<ModTypeSchema>).description;
 	}
+
+	protected readonly Modes = Modes;
 }

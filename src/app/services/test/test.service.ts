@@ -269,7 +269,7 @@ export class TestService {
 	});
 
 	readonly seatbeltApplicable = computed(() => {
-		return this.isPsv() && !this.isSpecialistGroup1() && !this.isGroup3And4And8();
+		return this.isPsv() && !this.isSpecialistGroup1() && !this.isGroup3And4And8() && !this.isGroup15And16();
 	});
 
 	readonly testTypeNameDisabled = computed(() => {
@@ -298,7 +298,7 @@ export class TestService {
 	});
 
 	readonly showAnniversaryDate = computed(() => {
-		return !this.isGroup7() && !this.withoutTestDates() && !this.isGroup12or14();
+		return !this.isGroup7() && !this.withoutTestDates() && !this.isGroup12or14() && !this.isGroup15And16();
 	});
 
 	readonly showReapplicationDate = computed(() => {
@@ -510,7 +510,7 @@ export class TestService {
 				if (mode === Modes.VIEW || (mode === Modes.SUMMARY && this.isAmendFlow())) {
 					return this.withoutTestDates();
 				}
-				if (mode === Modes.SUMMARY && this.isCreateFlow()) return !this.isGroup7();
+				if (mode === Modes.SUMMARY && this.isCreateFlow()) return !this.isGroup7() && !this.isGroup15And16();
 				return !(this.showExpiryDate() || (mode === Modes.AMEND && !this.withoutTestDates() && !this.isGroup12or14()));
 			},
 		});

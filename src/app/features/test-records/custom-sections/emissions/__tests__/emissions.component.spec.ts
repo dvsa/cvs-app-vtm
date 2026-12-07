@@ -1,14 +1,17 @@
 import { Modes } from '@/src/app/models/modes.enum';
 import { TestService } from '@/src/app/services/test/test.service';
 import { initialAppState } from '@/src/app/store';
+import { toEditOrNotToEdit } from '@/src/app/store/test-records';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideMockStore } from '@ngrx/store/testing';
+import { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { EmissionsComponent } from '../emissions.component';
 
 describe('EmissionsComponent', () => {
 	let fixture: ComponentFixture<EmissionsComponent>;
 	let component: EmissionsComponent;
 	let testService: TestService;
+	let store: MockStore;
 
 	beforeEach(async () => {
 		await TestBed.configureTestingModule({
@@ -17,12 +20,17 @@ describe('EmissionsComponent', () => {
 		}).compileComponents();
 
 		testService = TestBed.inject(TestService);
+		store = TestBed.inject(MockStore);
 		testService.resetForm();
 		testService.mode.set(Modes.EDIT);
 
 		fixture = TestBed.createComponent(EmissionsComponent);
 		component = fixture.componentInstance;
 		fixture.detectChanges();
+	});
+
+	afterEach(() => {
+		store.resetSelectors();
 	});
 
 	it('should create', () => {
@@ -88,6 +96,57 @@ describe('EmissionsComponent', () => {
 		const unselected: HTMLInputElement = fixture.nativeElement.querySelector('#code-p-radio');
 		expect(selected.checked).toBe(true);
 		expect(unselected.checked).toBe(false);
+	});
+
+	it.each([Modes.VIEW, Modes.SUMMARY])('renders all emissions fields read-only in %s mode', (mode) => {
+		store.overrideSelector(toEditOrNotToEdit, {
+			testTypes: [
+				{
+					emissionStandard: 'euro 3',
+					smokeTestKLimitApplied: '0',
+					fuelType: 'diesel',
+					modType: { code: 'm', description: 'modification or change of engine' },
+					modificationTypeUsed: 'replacement engine',
+				},
+			],
+		} as TestResultSchema);
+		store.refreshState();
+		testService.mode.set(mode);
+		fixture.detectChanges();
+
+		const expected: Record<string, string> = {
+			'emissions-emissionStandard': 'Euro 3',
+			'emissions-smokeTestKLimitApplied': '0',
+			'emissions-fuelType': 'Diesel',
+			'emissions-modTypeCode': 'M',
+			'emissions-modTypeDescription': 'Modification or change of engine',
+			'emissions-modificationTypeUsed': 'Replacement engine',
+		};
+		for (const [id, value] of Object.entries(expected)) {
+			expect(fixture.nativeElement.querySelector(`#${id}`)?.textContent.trim()).toBe(value);
+		}
+		expect(fixture.nativeElement.querySelectorAll('input')).toHaveLength(0);
+	});
+
+	it('shows placeholders for missing values in the read-only view', () => {
+		store.overrideSelector(toEditOrNotToEdit, { testTypes: [{}] } as TestResultSchema);
+		store.refreshState();
+		testService.mode.set(Modes.VIEW);
+		fixture.detectChanges();
+
+		const cells: NodeListOf<HTMLElement> = fixture.nativeElement.querySelectorAll('.govuk-table__cell');
+		expect(cells).toHaveLength(6);
+		for (const cell of cells) expect(cell.textContent?.trim()).toBe('-');
+	});
+
+	it('shows a legacy string modification type in the read-only view', () => {
+		store.overrideSelector(toEditOrNotToEdit, { testTypes: [{ modType: 'p' }] } as TestResultSchema);
+		store.refreshState();
+		testService.mode.set(Modes.VIEW);
+		fixture.detectChanges();
+
+		expect(fixture.nativeElement.querySelector('#emissions-modTypeCode').textContent.trim()).toBe('P');
+		expect(fixture.nativeElement.querySelector('#emissions-modTypeDescription').textContent.trim()).toBe('-');
 	});
 
 	describe('the test result value', () => {
