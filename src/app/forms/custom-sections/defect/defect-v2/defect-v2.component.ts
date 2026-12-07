@@ -282,6 +282,8 @@ export class DefectV2Component {
 		return !Number.isNaN(index);
 	}
 
+	// These reflect the live form value, so are only valid in create/amend mode.
+	// In view mode the form is never populated - read from defect() instead.
 	isDangerous = computed(() => this.formValue().deficiencyCategory === 'dangerous');
 
 	isDangerousAsterisk = computed(() => this.formValue().stdForProhibition === true);
