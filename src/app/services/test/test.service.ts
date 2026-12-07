@@ -148,7 +148,10 @@ export class TestService {
 
 	readonly showProhibitionIssued = computed(
 		() =>
-			(this.isGroup7() || this.isSpecialistGroup1() || this.isGroup5or13() || this.isGroup3And4And8()) ||
+			this.isGroup7() ||
+			this.isSpecialistGroup1() ||
+			this.isGroup5or13() ||
+			this.isGroup3And4And8() ||
 			this.isGroup15And16()
 	);
 	// These templates record no expiry or anniversary date in any mode.
@@ -317,8 +320,20 @@ export class TestService {
 					...TEST_TYPES_GROUP2,
 					...TEST_TYPES_GROUP3_4_8,
 					...TEST_TYPES_GROUP1_SPEC_TEST,
+					...TEST_TYPES_GROUP15_16,
 				].includes(testTypeId);
 			case VehicleTypes.HGV:
+				return [
+					...TEST_TYPES_GROUP3_4_8,
+					...TEST_TYPES_GROUP6_11,
+					...TEST_TYPES_GROUP7,
+					...TEST_TYPES_GROUP9_10,
+					...TEST_TYPES_GROUP9_10_CENTRAL_DOCS,
+					...TEST_TYPES_GROUP12_14,
+					...TEST_TYPES_GROUP5_13,
+					...TEST_TYPES_GROUP1_SPEC_TEST,
+					...TEST_TYPES_GROUP15_16,
+				].includes(testTypeId);
 			case VehicleTypes.TRL:
 				return [
 					...TEST_TYPES_GROUP3_4_8,
@@ -501,7 +516,9 @@ export class TestService {
 			dateAfterStartError(value(), 'Expiry Date', stateOf(testType.testTypeStartTimestamp))
 		);
 		validate(testType.testExpiryDate, ({ value }) =>
-			this.isGroup7() && this.mode() === Modes.EDIT ? futureDateError(value(), 'Expiry Date') : undefined
+			(this.isGroup7() || this.isGroup15And16()) && this.mode() === Modes.EDIT
+				? futureDateError(value(), 'Expiry Date')
+				: undefined
 		);
 
 		hidden(testType.testAnniversaryDate, {
