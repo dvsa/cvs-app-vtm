@@ -5,13 +5,13 @@ import { GlobalErrorService } from '@core/components/global-error/global-error.s
 import { CacheKeys } from '@models/cache-keys.enum';
 import { ReferenceDataResourceType } from '@models/reference-data.model';
 import { SEARCH_TYPES } from '@models/search-types-enum';
-import { HttpCacheManager } from '@ngneat/cashew';
 import { provideMockActions } from '@ngrx/effects/testing';
 import { Action } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { HttpService } from '@services/http/http.service';
 import { ReferenceDataService } from '@services/reference-data/reference-data.service';
 import { UserService } from '@services/user-service/user-service';
+import { HttpCacheManager } from 'ng-http-caching/cashew';
 import { Observable, firstValueFrom, of, throwError, toArray } from 'rxjs';
 import { fetchDefects, fetchDefectsComplete } from '../defects/defects.actions';
 import { DefectsEffects } from '../defects/defects.effects';

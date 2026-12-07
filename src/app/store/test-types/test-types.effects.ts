@@ -2,11 +2,11 @@ import { Injectable, inject } from '@angular/core';
 import { CacheKeys } from '@models/cache-keys.enum';
 import { Roles } from '@models/roles.enum';
 import { TypeOfTest } from '@models/test-results/typeOfTest.enum';
-import { HttpCacheManager } from '@ngneat/cashew';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { HttpService } from '@services/http/http.service';
 import { UserService } from '@services/user-service/user-service';
+import { HttpCacheManager } from 'ng-http-caching/cashew';
 import { catchError, exhaustMap, filter, map, of, switchMap, take, tap } from 'rxjs';
 import {
 	fetchTestTypes,

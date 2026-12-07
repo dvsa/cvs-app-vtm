@@ -14,11 +14,11 @@ import { ReferenceDataResourceType } from '@models/reference-data.model';
 import { SEARCH_TYPES } from '@models/search-types-enum';
 import { EuVehicleCategory } from '@models/test-types/eu-vehicle-category.enum';
 import { StatusCodes } from '@models/vehicle-tech-record.model';
-import { withCache } from '@ngneat/cashew';
+import { withCache } from 'ng-http-caching/cashew';
 import { first, of } from 'rxjs';
 import { HttpService } from './http.service';
 
-// cashew does not export CACHE_CONTEXT, so recover the token from a context it builds
+// ng-http-caching/cashew does not export CACHE_CONTEXT, so recover the token from a context it builds
 const [CACHE_CONTEXT] = [...withCache({}).keys()];
 
 describe('HttpService', () => {

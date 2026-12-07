@@ -7,13 +7,13 @@ import {
 	ReferenceDataApiResponseWithPagination,
 } from '@models/reference-data/reference-data.model';
 import { VehicleTypes } from '@models/vehicle-tech-record.model';
-import { HttpCacheManager } from '@ngneat/cashew';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store, select } from '@ngrx/store';
 import { HttpService } from '@services/http/http.service';
 import { ReferenceDataService } from '@services/reference-data/reference-data.service';
 import { State } from '@store/index';
 import { testResultInEdit } from '@store/test-records';
+import { HttpCacheManager } from 'ng-http-caching/cashew';
 import { catchError, filter, map, mergeMap, of, switchMap, take, tap } from 'rxjs';
 import { GlobalErrorService } from '../../core/components/global-error/global-error.service';
 import { RootRoutes } from '../../models/routes.enum';
