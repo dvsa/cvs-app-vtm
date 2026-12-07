@@ -399,7 +399,12 @@ export class TestService {
 		const modType = testType.modType as SchemaPathTree<NonNullable<TestTypeFormModel['modType']>, PathKind.Child>;
 		const emissionsRequired = ({ valueOf }: { valueOf: ValueOf }) => {
 			const result = valueOf(testType.testResult);
-			return this.isGroup15And16() && result !== TestResults.FAIL && result !== TestResults.ABANDONED;
+			return (
+				this.isGroup15And16() &&
+				!this.isAbandoning() &&
+				result !== TestResults.FAIL &&
+				result !== TestResults.ABANDONED
+			);
 		};
 		required(testType.emissionStandard, {
 			when: emissionsRequired,
