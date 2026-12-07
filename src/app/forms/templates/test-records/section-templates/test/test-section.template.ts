@@ -100,6 +100,7 @@ export const TestSection: FormNode = {
 						},
 						{
 							name: 'certificateNumber',
+							validators: [{ name: ValidatorNames.MaxLength, args: 20 }],
 							label: 'Certificate number',
 							value: '',
 							disabled: true,

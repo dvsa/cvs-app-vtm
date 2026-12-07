@@ -27,11 +27,12 @@ import { MultiOptionsService } from '@services/multi-options/multi-options.servi
 import { ReferenceDataService } from '@services/reference-data/reference-data.service';
 import { TechnicalRecordService } from '@services/technical-record/technical-record.service';
 import { initialAppState } from '@store/index';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 
 const mockRefDataService = {
 	getAll$: vi.fn(),
 	getReferencePsvMakeDataLoading$: vi.fn(),
+	getReferenceDataLoading$: vi.fn(() => of(false)),
 };
 
 describe('GeneralVehicleDetailsComponent', () => {
@@ -66,7 +67,7 @@ describe('GeneralVehicleDetailsComponent', () => {
 				TechnicalRecordService,
 				{
 					provide: MultiOptionsService,
-					useValue: { getOptions: vi.fn(), loadOptions: vi.fn() },
+					useValue: { getOptions: vi.fn(() => of([])), loadOptions: vi.fn() },
 				},
 				{ provide: ReferenceDataService, useValue: mockRefDataService },
 				AxlesService,
@@ -195,6 +196,33 @@ describe('GeneralVehicleDetailsComponent', () => {
 			componentRef.setInput('techRecord', mockTechRecord);
 			component.loadBodyMakes();
 			expect(optionServSpy).toHaveBeenCalledWith(ReferenceDataResourceType.TrlMake);
+		});
+
+		it('should only emit alphabetically sorted body makes once every page of reference data has loaded', () => {
+			const options$ = new BehaviorSubject([{ label: 'AAA', value: 'AAA' }]);
+			const loading$ = new BehaviorSubject(true);
+			vi.spyOn(optionsService, 'getOptions').mockReturnValue(options$);
+			mockRefDataService.getReferenceDataLoading$.mockReturnValue(loading$);
+			componentRef.setInput('techRecord', mockVehicleTechnicalRecord('trl'));
+			component.loadBodyMakes();
+
+			const emissions: unknown[] = [];
+			component.bodyMakes$.subscribe((value) => emissions.push(value));
+			expect(emissions).toEqual([]);
+
+			options$.next([
+				{ label: 'ZWALVE', value: 'ZWALVE' },
+				{ label: 'AAA', value: 'AAA' },
+			]);
+			loading$.next(false);
+
+			expect(mockRefDataService.getReferenceDataLoading$).toHaveBeenCalledWith(ReferenceDataResourceType.TrlMake);
+			expect(emissions).toEqual([
+				[
+					{ label: 'AAA', value: 'AAA' },
+					{ label: 'ZWALVE', value: 'ZWALVE' },
+				],
+			]);
 		});
 	});
 

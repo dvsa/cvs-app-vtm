@@ -104,7 +104,11 @@ export const ContingencyTestSectionGroup15and16: FormNode = {
 							label: 'Certificate number',
 							type: FormNodeTypes.CONTROL,
 							editType: FormNodeEditTypes.TEXT,
-							validators: [{ name: ValidatorNames.Required }, { name: ValidatorNames.Alphanumeric }],
+							validators: [
+								{ name: ValidatorNames.MaxLength, args: 20 },
+								{ name: ValidatorNames.Required },
+								{ name: ValidatorNames.Alphanumeric },
+							],
 							viewType: FormNodeViewTypes.HIDDEN,
 							required: true,
 							value: null,
