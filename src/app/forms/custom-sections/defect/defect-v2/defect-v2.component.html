@@ -119,7 +119,8 @@
         {{ defect.imNumber }}.{{ defect.itemNumber }}
         {{ defect.deficiencyId ? `(${defect.deficiencyId})` : '' }}
         {{ defect.deficiencySubId ? `(${defect.deficiencySubId})` : ''
-        }}{{ isDangerousAsterisk() ? '*' : '' }} - {{ defect.itemDescription }}
+        }}{{ defect.stdForProhibition ? '*' : '' }} -
+        {{ defect.itemDescription }}
         {{ defect.deficiencyText }}
       </h2>
       <app-tag [type]="getCategoryColor(defect.deficiencyCategory)">{{
@@ -236,7 +237,7 @@
             {{ defect.prs | defaultNullOrEmpty }}
           </dd>
         </div>
-        @if (isDangerous()) {
+        @if (defect.deficiencyCategory === 'dangerous') {
           <div class="govuk-summary-list__row">
             <dt class="govuk-summary-list__key">Prohibition Issued?</dt>
             <dd
