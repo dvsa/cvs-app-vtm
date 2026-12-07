@@ -458,9 +458,36 @@ describe('AxlesService', () => {
 			const control = fb.group({ axleNumber: 1, weights_kerbWeight: 100000 }).get('weights_kerbWeight');
 			const result = control ? validator(control) : null;
 			expect(result?.max).toEqual({
-				error: 'Axle 1 Kerb, Laden, GB Max, EEC, Design Weight must be less than or equal to 99999kg',
+				error: 'Axle 1 Kerb, Laden, GB max, EEC, Design Weight must be less than or equal to 99999kg',
 				anchorLink: 'weights_kerbWeight-1',
 				accordion: 'weights',
+			});
+		});
+
+		it('should validate the PSV GB weight in the redesign flow', () => {
+			enableRedesignFlag();
+			const form = service.generatePSVAxleForm({ axleNumber: 2 });
+			const control = form.controls.weights_gbWeight;
+
+			control.setValue(99999);
+			expect(control.errors).toBeNull();
+
+			control.setValue(100000);
+			expect(control.errors?.max).toEqual({
+				error: 'Axle 2 Kerb, Laden, GB max, EEC, Design Weight must be less than or equal to 99999kg',
+				anchorLink: 'weights_gbWeight-2',
+				accordion: 'weights',
+			});
+		});
+
+		it('should preserve the legacy PSV GB weight error', () => {
+			const form = service.generatePSVAxleForm({ axleNumber: 2 });
+			const control = form.controls.weights_gbWeight;
+			control.setValue(100000);
+
+			expect(control.errors?.max).toEqual({
+				error: 'Axle 2 GB Weight must be less than or equal to 99999',
+				anchorLink: 'weights_gbWeight-2',
 			});
 		});
 	});
