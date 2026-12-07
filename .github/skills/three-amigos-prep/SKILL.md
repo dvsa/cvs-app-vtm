@@ -108,6 +108,30 @@ Assess every category; apply individual questions only where relevant.
 
 ## Conditional domain checklists
 
+### Any ticket: changes to specific test types
+
+For any ticket that changes the behaviour of specific test types, including
+summary-only VTX or backend items, check whether the ticket contains the standard
+scope table identifying the test type IDs and corresponding test type groups
+whose behaviour is intended to change.
+
+- Check the description, explicit AC fields and linked requirements for the
+  table; cite its location. If it exists only in comments or linked material,
+  flag that it needs incorporating into the ticket.
+- Check that the table covers every intended affected type/group, including
+  retests where applicable, and agrees with the stated scope. Names alone or
+  scattered mentions of IDs/groups are not a substitute for the table.
+- Report **Present**, **Missing**, **Incomplete/conflicting** or **Unknown**
+  explicitly. Use Unknown when required ticket evidence is inaccessible, not
+  Missing. Cite evidence for the status and identify missing or conflicting rows.
+- If missing or incomplete, request the standard table with explicit test type
+  IDs and their test type groups. Do not invent IDs, infer agreed scope from
+  code, or silently supply a table as though the ticket already contains it.
+
+Example: a ticket names initial tests and retests but provides IDs/groups only
+for initial tests. Report **Incomplete/conflicting** and ask for the retest rows,
+not merely whether retests are in scope.
+
 ### New or changed controls: VTA and VTM
 
 - Specify affected variants, visibility, requiredness, defaults and boundaries.
@@ -127,6 +151,28 @@ Assess every category; apply individual questions only where relevant.
   flushed before leaving a screen.
 - Offline capture, retry and synchronisation where the journey supports them.
 - Linked annual/ADR outcomes and multiple failure reasons where applicable.
+
+### VTA: abandoning tests and create-screen state
+
+For tickets that add or change test validation or fields, explicitly check:
+
+- **Abandon with validation errors:** decide whether errors such as a test-type
+  notes maximum-length violation block abandoning the test, or whether abandon
+  remains available without satisfying those validations. Check the user action,
+  confirmation flow and any validation shown when abandoning.
+- **Test-type status on the create screen:** when new validation is added or
+  becomes applicable, confirm whether the displayed test-type status (for
+  example, "in progress" or "edit") must update, and identify the event that
+  should trigger that update.
+- **Fields on the review screen after abandon:** when fields have been added or
+  changed before abandoning, decide whether any of those values or fields should
+  appear on the review screen, and whether the result differs for saved,
+  unsaved or invalid values.
+
+Treat these as questions to resolve, not default product requirements. Where
+relevant, propose separate Given/When/Then examples for abandoning with an
+over-limit value, status changes after validation, and review content after
+abandon; mark each example as proposed, not agreed.
 
 ### VTM: contingency tests
 
@@ -189,6 +235,13 @@ the table. After the table give each row a matching numbered section with
 context and up to three priority questions; if there are no substantive
 questions, say so. Summarise VTX and backend-only items without pretending
 frontend analysis was performed.
+
+For every ticket changing specific test types, include an explicit
+**Test-type scope table: Present / Missing / Incomplete/conflicting / Unknown**
+line in its expanded section, with evidence and any required follow-up. Include
+this even when the table is present or the ticket is summary-only; do not bury
+the result in the general checklist summary or omit it to fit the three-question
+limit.
 
 For substantive VTA/VTM findings include:
 - Specific unresolved question and why it matters.
