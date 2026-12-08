@@ -454,12 +454,15 @@ export class TestService {
 		// Test details
 		disabled(testType.testTypeName, { when: () => this.testTypeNameDisabled() });
 		hidden(testType.testTypeName, {
-			when: () =>
-				!this.showResult() &&
-				!this.isGroup6And11() &&
-				this.mode() !== Modes.AMEND &&
-				this.mode() !== Modes.VIEW &&
-				!(this.mode() === Modes.SUMMARY && this.isAmendFlow()),
+			when: () => {
+				const hiddenForTestType = (!this.showResult() && !this.isGroup6And11()) || this.isGroup15And16();
+				const isHiddenMode =
+					this.mode() !== Modes.AMEND &&
+					this.mode() !== Modes.VIEW &&
+					!(this.mode() === Modes.SUMMARY && this.isAmendFlow());
+
+				return hiddenForTestType && isHiddenMode;
+			},
 		});
 		for (const path of [testType.createdAt, testType.testCode, testType.testNumber]) {
 			disabled(path, { when: () => this.isAmendFlow() });
@@ -548,7 +551,7 @@ export class TestService {
 					valueOf(testType.testResult) === TestResults.PASS &&
 					this.showAnniversaryDate()) ||
 				this.showExpiryDate(),
-			message: 'Expiry Date is required',
+			message: 'Expiry Date is required with Result',
 		});
 		validate(testType.testExpiryDate, ({ value, stateOf }) =>
 			dateAfterStartError(value(), 'Expiry Date', stateOf(testType.testTypeStartTimestamp))
