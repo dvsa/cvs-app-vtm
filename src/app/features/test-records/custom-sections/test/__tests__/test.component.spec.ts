@@ -172,8 +172,13 @@ describe('TestComponent', () => {
 
 			component.testService.initialMode.set(Modes.AMEND);
 			component.testService.mode.set(Modes.AMEND);
+			fixture.detectChanges();
 			expect(component.resultOptions().map((option) => option.value)).toEqual(['pass', 'fail', 'abandoned']);
 			expect(component.testService.amendAbandonDetailsEnforced()).toBe(true);
+			expect(component.testService.testType.testTypeName().hidden()).toBe(false);
+			expect(component.testService.testType.certificateNumber().hidden()).toBe(false);
+			expect(component.testService.testType.testNumber().hidden()).toBe(false);
+			expect(component.testService.testType.testExpiryDate().hidden()).toBe(false);
 		});
 
 		it.each([TestResults.FAIL, TestResults.ABANDONED])('hides expiry date in creation for %s', (result) => {

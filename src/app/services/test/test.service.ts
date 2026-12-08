@@ -361,6 +361,9 @@ export class TestService {
 		if (this.isSpecialistGroup1() || this.isGroup5or13()) {
 			return this.isPassOrPrs();
 		}
+		if (this.isGroup15And16() && this.mode() === Modes.AMEND) {
+			return this.isPassOrPrs();
+		}
 		return (this.isGroup7() || this.isGroup9And10CentralDocs()) && !this.isFail();
 	});
 
@@ -461,7 +464,7 @@ export class TestService {
 					this.mode() !== Modes.VIEW &&
 					!(this.mode() === Modes.SUMMARY && this.isAmendFlow());
 
-				return (hiddenForTestType && isHiddenMode) || this.isGroup15And16();
+				return (hiddenForTestType && isHiddenMode) || (this.isGroup15And16() && !this.isAmendFlow());
 			},
 		});
 		for (const path of [testType.createdAt, testType.testCode, testType.testNumber]) {

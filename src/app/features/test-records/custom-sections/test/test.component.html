@@ -140,31 +140,54 @@
           [formField]="testType.testTypeName"
         ></govuk-form-group-input>
 
-        @if (!testType.testExpiryDate().hidden()) {
-          <!-- Expiry Date -->
-          <govuk-form-group-date
-            mode="iso-date"
-            label="Expiry Date"
-            [formField]="testType.testExpiryDate"
-          ></govuk-form-group-date>
+        @if (testService.isGroup15And16()) {
+          @if (!testType.certificateNumber().hidden()) {
+            <ng-container [ngTemplateOutlet]="certificateNumberField" />
+          }
+
+          <!-- Test number -->
+          <govuk-form-group-input
+            label="Test Number"
+            [formField]="testType.testNumber"
+          ></govuk-form-group-input>
+
+          @if (!testType.testExpiryDate().hidden()) {
+            <!-- Expiry Date -->
+            <govuk-form-group-date
+              mode="iso-date"
+              label="Expiry Date"
+              [formField]="testType.testExpiryDate"
+            ></govuk-form-group-date>
+          }
+
+          <ng-container [ngTemplateOutlet]="abandonFields" />
+        } @else {
+          @if (!testType.testExpiryDate().hidden()) {
+            <!-- Expiry Date -->
+            <govuk-form-group-date
+              mode="iso-date"
+              label="Expiry Date"
+              [formField]="testType.testExpiryDate"
+            ></govuk-form-group-date>
+          }
+
+          <!-- Test number -->
+          <govuk-form-group-input
+            label="Test Number"
+            [formField]="testType.testNumber"
+          ></govuk-form-group-input>
+
+          @if (!testType.testAnniversaryDate().hidden()) {
+            <!-- Anniversary date -->
+            <govuk-form-group-date
+              mode="iso-date"
+              label="Anniversary date"
+              [formField]="testType.testAnniversaryDate"
+            ></govuk-form-group-date>
+          }
+
+          <ng-container [ngTemplateOutlet]="abandonFields" />
         }
-
-        <!-- Test number -->
-        <govuk-form-group-input
-          label="Test Number"
-          [formField]="testType.testNumber"
-        ></govuk-form-group-input>
-
-        @if (!testType.testAnniversaryDate().hidden()) {
-          <!-- Anniversary date -->
-          <govuk-form-group-date
-            mode="iso-date"
-            label="Anniversary date"
-            [formField]="testType.testAnniversaryDate"
-          ></govuk-form-group-date>
-        }
-
-        <ng-container [ngTemplateOutlet]="abandonFields" />
       }
 
       @if (testService.isSpecialistGroup1()) {
