@@ -77,6 +77,9 @@
         [options]="resultOptions()"
       ></govuk-form-group-radio>
     }
+    @if (testService.isGroup15And16()) {
+      <ng-container [ngTemplateOutlet]="abandonFields" />
+    }
 
     @if (!testType.centralDocs.issueRequired().hidden()) {
       <!-- Issue Documents Centrally -->
@@ -159,8 +162,6 @@
               [formField]="testType.testExpiryDate"
             ></govuk-form-group-date>
           }
-
-          <ng-container [ngTemplateOutlet]="abandonFields" />
         } @else {
           @if (!testType.testExpiryDate().hidden()) {
             <!-- Expiry Date -->
