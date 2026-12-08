@@ -294,7 +294,10 @@ export class TestService {
 
 	readonly showExpiryDate = computed(() => {
 		return (
-			(this.isGroup7() || this.isGroup15And16()) && this.mode() !== Modes.ABANDON && !this.isAbandon() && !this.isFail()
+			(this.isGroup7() || (this.isGroup15And16() && !this.isFail())) &&
+			this.mode() !== Modes.ABANDON &&
+			!this.isAbandon() &&
+			!this.isFail()
 		);
 	});
 
