@@ -1,6 +1,6 @@
 import type { DefectDetailsSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
 
-export function registrationPlateDefect(prs = false): DefectDetailsSchema {
+export function registrationPlateDefect({ prs = false }: { prs?: boolean } = {}): DefectDetailsSchema {
 	return {
 		imNumber: 1,
 		imDescription: 'Registration Plate',

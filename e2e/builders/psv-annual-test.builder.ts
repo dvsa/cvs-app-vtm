@@ -107,7 +107,7 @@ export class PsvAnnualTestBuilder {
 
 	prs(): this {
 		this.record.testTypes[0].testResult = TestResults.PRS;
-		this.record.testTypes[0].defects = [registrationPlateDefect(true)];
+		this.record.testTypes[0].defects = [registrationPlateDefect({ prs: true })];
 		return this;
 	}
 

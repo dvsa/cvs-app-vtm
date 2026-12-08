@@ -23,7 +23,7 @@ export class DefectBasedTestBuilder extends ContingencyTestBuilder {
 	prs(): this {
 		this.record.testTypes[0].testResult = TestResults.PRS;
 		this.record.testTypes[0].defects = [
-			this.record.vehicleType === 'trl' ? trailerCouplingDefect(true) : registrationPlateDefect(true),
+			this.record.vehicleType === 'trl' ? trailerCouplingDefect(true) : registrationPlateDefect({ prs: true }),
 		];
 		return this;
 	}
