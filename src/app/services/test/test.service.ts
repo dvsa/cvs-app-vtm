@@ -455,13 +455,13 @@ export class TestService {
 		disabled(testType.testTypeName, { when: () => this.testTypeNameDisabled() });
 		hidden(testType.testTypeName, {
 			when: () => {
-				const hiddenForTestType = (!this.showResult() && !this.isGroup6And11()) || this.isGroup15And16();
+				const hiddenForTestType = !this.showResult() && !this.isGroup6And11();
 				const isHiddenMode =
 					this.mode() !== Modes.AMEND &&
 					this.mode() !== Modes.VIEW &&
 					!(this.mode() === Modes.SUMMARY && this.isAmendFlow());
 
-				return hiddenForTestType && isHiddenMode;
+				return (hiddenForTestType && isHiddenMode) || this.isGroup15And16();
 			},
 		});
 		for (const path of [testType.createdAt, testType.testCode, testType.testNumber]) {
