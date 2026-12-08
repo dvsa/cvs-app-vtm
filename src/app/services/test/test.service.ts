@@ -566,7 +566,7 @@ export class TestService {
 			when: () => {
 				const mode = this.mode();
 				if (mode === Modes.VIEW || (mode === Modes.SUMMARY && this.isAmendFlow())) {
-					return this.withoutTestDates();
+					return this.withoutTestDates() && !this.isGroup15And16();
 				}
 				return mode !== Modes.AMEND || !this.showAnniversaryDate();
 			},
