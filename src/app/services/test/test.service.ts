@@ -23,6 +23,7 @@ import {
 	form as signalForm,
 	validate,
 } from '@angular/forms/signals';
+import { ModTypeCode } from '@dvsa/cvs-type-definitions/types/enums/modTypeCode.enum.js';
 import { DesignTrainWeightRequired } from '@dvsa/cvs-type-definitions/types/v1/enums/designTrainWeight.enum.js';
 import { ReasonForNotLoading } from '@dvsa/cvs-type-definitions/types/v1/enums/reasonForNotLoading.enum';
 import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
@@ -428,6 +429,27 @@ export class TestService {
 			when: emissionsRequired,
 			message: 'Modification code is required',
 		});
+		const isTrap = ({ valueOf }: { valueOf: ValueOf }) => valueOf(modType.code) === ModTypeCode.P;
+		const isModification = ({ valueOf }: { valueOf: ValueOf }) =>
+			valueOf(modType.code) === ModTypeCode.M || valueOf(modType.code) === ModTypeCode.G;
+		hidden(testType.modificationTypeUsed, { when: (context) => !isModification(context) });
+		required(testType.modificationTypeUsed, {
+			when: (context) => emissionsRequired(context) && isModification(context),
+			message: 'Modification type used is required',
+		});
+		textLimit(testType.modificationTypeUsed, 'Modification type used', 100);
+		hidden(testType.particulateTrapFitted, { when: (context) => !isTrap(context) });
+		required(testType.particulateTrapFitted, {
+			when: (context) => emissionsRequired(context) && isTrap(context),
+			message: 'Particulate trap fitted is required',
+		});
+		textLimit(testType.particulateTrapFitted, 'Particulate trap fitted', 100);
+		hidden(testType.particulateTrapSerialNumber, { when: (context) => !isTrap(context) });
+		required(testType.particulateTrapSerialNumber, {
+			when: (context) => emissionsRequired(context) && isTrap(context),
+			message: 'Particulate trap serial number is required',
+		});
+		textLimit(testType.particulateTrapSerialNumber, 'Particulate trap serial number', 100);
 
 		// Test details
 		disabled(testType.testTypeName, { when: () => this.testTypeNameDisabled() });

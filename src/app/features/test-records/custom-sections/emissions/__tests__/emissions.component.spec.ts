@@ -45,7 +45,6 @@ describe('EmissionsComponent', () => {
 		expect(text).toContain('Fuel type');
 		expect(text).toContain('Modification code');
 		expect(text).toContain('Modification description');
-		expect(text).toContain('Modification type used');
 	});
 
 	it('derives the modification code and description options from the related enums', () => {
@@ -97,6 +96,131 @@ describe('EmissionsComponent', () => {
 		const unselected: HTMLInputElement = fixture.nativeElement.querySelector('#code-p-radio');
 		expect(selected.checked).toBe(true);
 		expect(unselected.checked).toBe(false);
+	});
+
+	describe('modification details', () => {
+		beforeEach(() => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType: 'psv',
+				testTypes: [{ testTypeId: '39', testResult: TestResults.PASS }],
+			} as TestResultSchema);
+			store.refreshState();
+			testService.testType.testResult().value.set(TestResults.PASS);
+		});
+
+		it.each([Modes.EDIT, Modes.AMEND])('switches visible and required fields in %s mode', (mode) => {
+			testService.mode.set(mode);
+			const typeUsed = testService.testType.modificationTypeUsed;
+			const fitted = testService.testType.particulateTrapFitted;
+			const serial = testService.testType.particulateTrapSerialNumber;
+
+			for (const [code, showTrap, showModification] of [
+				['', false, false],
+				['p', true, false],
+				['m', false, true],
+				['g', false, true],
+				['p', true, false],
+			] as const) {
+				component.modTypeCodeField().value.set(code);
+				fixture.detectChanges();
+				expect(!!fixture.nativeElement.querySelector('#particulateTrapFitted')).toBe(showTrap);
+				expect(!!fixture.nativeElement.querySelector('#particulateTrapSerialNumber')).toBe(showTrap);
+				expect(!!fixture.nativeElement.querySelector('#modificationTypeUsed')).toBe(showModification);
+				expect(
+					fitted()
+						.errors()
+						.some((error) => error.kind === 'required')
+				).toBe(showTrap);
+				expect(
+					serial()
+						.errors()
+						.some((error) => error.kind === 'required')
+				).toBe(showTrap);
+				expect(
+					typeUsed()
+						.errors()
+						.some((error) => error.kind === 'required')
+				).toBe(showModification);
+			}
+		});
+
+		it.each([TestResults.FAIL, TestResults.ABANDONED])('makes visible details optional for %s', (result) => {
+			testService.testType.testResult().value.set(result);
+			for (const code of ['p', 'm', 'g']) {
+				component.modTypeCodeField().value.set(code);
+				const fields =
+					code === 'p'
+						? [testService.testType.particulateTrapFitted, testService.testType.particulateTrapSerialNumber]
+						: [testService.testType.modificationTypeUsed];
+				for (const field of fields) {
+					expect(field().hidden()).toBe(false);
+					expect(field().required()).toBe(false);
+					expect(field().errors()).toEqual([]);
+				}
+			}
+		});
+
+		it('makes visible details optional while abandoning', () => {
+			component.modTypeCodeField().value.set('p');
+			testService.isAbandoning.set(true);
+			expect(testService.testType.particulateTrapFitted().required()).toBe(false);
+			expect(testService.testType.particulateTrapSerialNumber().required()).toBe(false);
+			testService.isAbandoning.set(false);
+			expect(testService.testType.particulateTrapFitted().required()).toBe(true);
+		});
+
+		it.each([
+			['p', 'particulateTrapFitted'],
+			['p', 'particulateTrapSerialNumber'],
+			['m', 'modificationTypeUsed'],
+			['g', 'modificationTypeUsed'],
+		] as const)('limits %s details to 100 characters', (code, name) => {
+			component.modTypeCodeField().value.set(code);
+			const field = testService.testType[name];
+			field().value.set('a'.repeat(100));
+			expect(field().valid()).toBe(true);
+			field().value.set('a'.repeat(101));
+			expect(field().errors()).toContainEqual(expect.objectContaining({ kind: 'maxLength' }));
+		});
+
+		it('retains entered trap details when switching codes and serializes them', () => {
+			component.modTypeCodeField().value.set('p');
+			testService.testType.particulateTrapFitted().value.set('Filter');
+			testService.testType.particulateTrapSerialNumber().value.set('Serial 123');
+			component.modTypeCodeField().value.set('m');
+			component.modTypeCodeField().value.set('p');
+			expect(testService.value().testTypes[0]).toMatchObject({
+				particulateTrapFitted: 'Filter',
+				particulateTrapSerialNumber: 'Serial 123',
+			});
+		});
+
+		it('allows users to amend existing trap details', async () => {
+			testService.mode.set(Modes.AMEND);
+			testService.patch({
+				testTypes: [
+					{ modType: { code: 'p' }, particulateTrapFitted: 'old filter', particulateTrapSerialNumber: 'old' },
+				],
+			});
+			fixture.detectChanges();
+			await fixture.whenStable();
+			fixture.detectChanges();
+			const input: HTMLInputElement = fixture.nativeElement.querySelector('#particulateTrapSerialNumber');
+			expect(input.value).toBe('old');
+			input.value = 'new serial';
+			input.dispatchEvent(new Event('input'));
+			fixture.detectChanges();
+			expect(testService.value().testTypes[0].particulateTrapSerialNumber).toBe('new serial');
+			expect(testService.value().testTypes[0].particulateTrapFitted).toBe('old filter');
+		});
+
+		it('reveals trap inputs when the P radio is selected', () => {
+			const radio: HTMLInputElement = fixture.nativeElement.querySelector('#code-p-radio');
+			radio.click();
+			fixture.detectChanges();
+			expect(fixture.nativeElement.querySelector('#particulateTrapFitted')).toBeTruthy();
+			expect(fixture.nativeElement.querySelector('#particulateTrapSerialNumber')).toBeTruthy();
+		});
 	});
 
 	describe('smoke test K limit validation', () => {
@@ -213,7 +337,7 @@ describe('EmissionsComponent', () => {
 		fixture.detectChanges();
 
 		const cells: NodeListOf<HTMLElement> = fixture.nativeElement.querySelectorAll('.govuk-table__cell');
-		expect(cells).toHaveLength(6);
+		expect(cells).toHaveLength(5);
 		for (const cell of cells) expect(cell.textContent?.trim()).toBe('-');
 	});
 
@@ -225,6 +349,27 @@ describe('EmissionsComponent', () => {
 
 		expect(fixture.nativeElement.querySelector('#emissions-modTypeCode').textContent.trim()).toBe('P');
 		expect(fixture.nativeElement.querySelector('#emissions-modTypeDescription').textContent.trim()).toBe('-');
+	});
+
+	it.each([Modes.VIEW, Modes.SUMMARY])('shows trap details read-only in %s mode', (mode) => {
+		store.overrideSelector(toEditOrNotToEdit, {
+			testTypes: [
+				{
+					modType: { code: 'p', description: 'particulate trap' },
+					particulateTrapFitted: 'filter',
+					particulateTrapSerialNumber: 'serial 123',
+				},
+			],
+		} as TestResultSchema);
+		store.refreshState();
+		testService.mode.set(mode);
+		fixture.detectChanges();
+
+		expect(fixture.nativeElement.querySelector('#emissions-particulateTrapFitted').textContent.trim()).toBe('Filter');
+		expect(fixture.nativeElement.querySelector('#emissions-particulateTrapSerialNumber').textContent.trim()).toBe(
+			'Serial 123'
+		);
+		expect(fixture.nativeElement.querySelector('#emissions-modificationTypeUsed')).toBeNull();
 	});
 
 	describe('the test result value', () => {
