@@ -373,6 +373,30 @@ describe('EmissionsComponent', () => {
 	});
 
 	describe('the test result value', () => {
+		it.each([
+			['p', TestResults.FAIL],
+			['m', TestResults.ABANDONED],
+			['g', TestResults.FAIL],
+		])('preserves legacy code %s when amending an unrelated field', (code, result) => {
+			testService.mode.set(Modes.AMEND);
+			testService.patch({
+				testTypes: [{ testTypeId: '39', testResult: result, modType: code }],
+			});
+			expect(component.modTypeCodeField().value()).toBe(code);
+			testService.testType.additionalNotesRecorded().value.set('Updated notes');
+			expect(testService.value().testTypes[0]).toMatchObject({
+				testResult: result,
+				additionalNotesRecorded: 'Updated notes',
+				modType: { code, description: '' },
+			});
+		});
+
+		it('replaces a previous description when hydrating a legacy string', () => {
+			testService.patch({ testTypes: [{ modType: { code: 'm', description: 'old description' } }] });
+			testService.patch({ testTypes: [{ modType: 'p' }] });
+			expect(testService.value().testTypes[0].modType).toEqual({ code: 'p', description: '' });
+		});
+
 		it('omits modType when no modification code has been selected', () => {
 			expect(testService.value().testTypes[0].modType).toBeUndefined();
 		});

@@ -338,7 +338,12 @@ export function patchTestResultFormModel(current: TestResultFormModel, value: un
 	const testTypes = (value as Partial<TestResultSchema> | null)?.testTypes;
 	if (Array.isArray(testTypes)) {
 		next.testTypes = current.testTypes.map((testType, index) => {
-			const patched = patchLeaves(testType, testTypes[index], TEST_TYPE_GROUPS);
+			const incoming = testTypes[index];
+			const normalized =
+				typeof incoming?.modType === 'string'
+					? { ...incoming, modType: { code: incoming.modType, description: '' } }
+					: incoming;
+			const patched = patchLeaves(testType, normalized, TEST_TYPE_GROUPS);
 			return { ...patched, customDefects: patched.customDefects ?? [], defects: patched.defects ?? [] };
 		});
 	} else {
