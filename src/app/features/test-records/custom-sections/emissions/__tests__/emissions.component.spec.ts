@@ -3,6 +3,7 @@ import { TestService } from '@/src/app/services/test/test.service';
 import { initialAppState } from '@/src/app/store';
 import { toEditOrNotToEdit } from '@/src/app/store/test-records';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
 import { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { EmissionsComponent } from '../emissions.component';
@@ -96,6 +97,78 @@ describe('EmissionsComponent', () => {
 		const unselected: HTMLInputElement = fixture.nativeElement.querySelector('#code-p-radio');
 		expect(selected.checked).toBe(true);
 		expect(unselected.checked).toBe(false);
+	});
+
+	describe('smoke test K limit validation', () => {
+		beforeEach(() => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType: 'psv',
+				testTypes: [{ testTypeId: '39', testResult: TestResults.PASS }],
+			} as TestResultSchema);
+			store.refreshState();
+			testService.testType.testResult().value.set(TestResults.PASS);
+		});
+
+		it.each(['0', '0.001', '1.234', '9.999', '1.'])('accepts %s', (value) => {
+			const field = testService.testType.smokeTestKLimitApplied;
+			field().value.set(value);
+			expect(field().errors()).toEqual([]);
+		});
+
+		it('still requires a value for a passing test', () => {
+			const field = testService.testType.smokeTestKLimitApplied;
+			field().value.set(null);
+			expect(field().errors()).toContainEqual(expect.objectContaining({ kind: 'required' }));
+		});
+
+		it.each([
+			['10', 'max'],
+			['9.9991', 'pattern'],
+			['1.2345', 'pattern'],
+			['-1', 'pattern'],
+			['abc', 'pattern'],
+		])('rejects %s with a %s error', (value, kind) => {
+			const field = testService.testType.smokeTestKLimitApplied;
+			field().value.set(value);
+			expect(field().errors()).toContainEqual(
+				expect.objectContaining({
+					kind,
+					message: 'Smoke test K limit applied must be less than or equal to 9.999',
+				})
+			);
+		});
+
+		it.each([TestResults.FAIL, TestResults.ABANDONED])(
+			'allows an empty value for %s but rejects invalid input',
+			(result) => {
+				const field = testService.testType.smokeTestKLimitApplied;
+				testService.testType.testResult().value.set(result);
+				field().value.set(null);
+				expect(field().errors()).toEqual([]);
+				field().value.set('10');
+				expect(field().valid()).toBe(false);
+			}
+		);
+
+		it('keeps entered decimals as strings and displays validation errors', () => {
+			fixture.detectChanges();
+			const input: HTMLInputElement = fixture.nativeElement.querySelector('#smokeTestKLimitApplied');
+			input.value = '1.2345';
+			input.dispatchEvent(new Event('input'));
+			input.dispatchEvent(new Event('blur'));
+			fixture.detectChanges();
+
+			expect(testService.testType.smokeTestKLimitApplied().value()).toBe('1.2345');
+			expect(testService.form().valid()).toBe(false);
+			expect(fixture.nativeElement.textContent).toContain(
+				'Smoke test K limit applied must be less than or equal to 9.999'
+			);
+			input.value = '1.234';
+			input.dispatchEvent(new Event('input'));
+			fixture.detectChanges();
+			expect(testService.testType.smokeTestKLimitApplied().valid()).toBe(true);
+			expect(testService.value().testTypes[0].smokeTestKLimitApplied).toBe('1.234');
+		});
 	});
 
 	it.each([Modes.VIEW, Modes.SUMMARY])('renders all emissions fields read-only in %s mode', (mode) => {

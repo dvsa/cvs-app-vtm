@@ -400,10 +400,7 @@ export class TestService {
 		const emissionsRequired = ({ valueOf }: { valueOf: ValueOf }) => {
 			const result = valueOf(testType.testResult);
 			return (
-				this.isGroup15And16() &&
-				!this.isAbandoning() &&
-				result !== TestResults.FAIL &&
-				result !== TestResults.ABANDONED
+				this.isGroup15And16() && !this.isAbandoning() && result !== TestResults.FAIL && result !== TestResults.ABANDONED
 			);
 		};
 		required(testType.emissionStandard, {
@@ -413,6 +410,17 @@ export class TestService {
 		required(testType.smokeTestKLimitApplied, {
 			when: emissionsRequired,
 			message: 'Smoke test K limit applied is required',
+		});
+		validate(testType.smokeTestKLimitApplied, ({ value }) => {
+			const limit = value();
+			if (!this.isGroup15And16() || limit == null || limit === '') return undefined;
+			const pattern = /^\d*(\.\d{0,3})?$/;
+			if (!pattern.test(String(limit))) {
+				return patternError(pattern, { message: 'Smoke test K limit applied must be less than or equal to 9.999' });
+			}
+			return Number(limit) > 9.999
+				? maxError(9.999, { message: 'Smoke test K limit applied must be less than or equal to 9.999' })
+				: undefined;
 		});
 		required(testType.fuelType, {
 			when: emissionsRequired,
