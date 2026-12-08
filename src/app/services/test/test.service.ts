@@ -414,12 +414,10 @@ export class TestService {
 		validate(testType.smokeTestKLimitApplied, ({ value }) => {
 			const limit = value();
 			if (!this.isGroup15And16() || limit == null || limit === '') return undefined;
-			const pattern = /^\d*(\.\d{0,3})?$/;
-			if (!pattern.test(String(limit))) {
-				return patternError(pattern, { message: 'Smoke test K limit applied must be less than or equal to 9.999' });
-			}
-			return Number(limit) > 9.999
-				? maxError(9.999, { message: 'Smoke test K limit applied must be less than or equal to 9.999' })
+			// Allow values from 0 to 9.999, including leading zeroes.
+			const pattern = /^(?:0*\d(?:\.\d{0,3})?|\.\d{1,3})$/;
+			return !pattern.test(String(limit))
+				? patternError(pattern, { message: 'Smoke test K limit applied must be less than or equal to 9.999' })
 				: undefined;
 		});
 		required(testType.fuelType, {

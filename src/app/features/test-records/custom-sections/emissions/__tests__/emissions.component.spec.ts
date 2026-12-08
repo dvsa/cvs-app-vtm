@@ -109,7 +109,7 @@ describe('EmissionsComponent', () => {
 			testService.testType.testResult().value.set(TestResults.PASS);
 		});
 
-		it.each(['0', '0.001', '1.234', '9.999', '1.'])('accepts %s', (value) => {
+		it.each([0, 0.001, 1.234, 9.999, '1.', '.5'])('accepts %s', (value) => {
 			const field = testService.testType.smokeTestKLimitApplied;
 			field().value.set(value);
 			expect(field().errors()).toEqual([]);
@@ -122,10 +122,10 @@ describe('EmissionsComponent', () => {
 		});
 
 		it.each([
-			['10', 'max'],
-			['9.9991', 'pattern'],
-			['1.2345', 'pattern'],
-			['-1', 'pattern'],
+			[10, 'pattern'],
+			[9.9991, 'pattern'],
+			[1.2345, 'pattern'],
+			[-1, 'pattern'],
 			['abc', 'pattern'],
 		])('rejects %s with a %s error', (value, kind) => {
 			const field = testService.testType.smokeTestKLimitApplied;
@@ -150,7 +150,7 @@ describe('EmissionsComponent', () => {
 			}
 		);
 
-		it('keeps entered decimals as strings and displays validation errors', () => {
+		it('validates entered decimals and converts them to strings in the payload', () => {
 			fixture.detectChanges();
 			const input: HTMLInputElement = fixture.nativeElement.querySelector('#smokeTestKLimitApplied');
 			input.value = '1.2345';
@@ -158,7 +158,7 @@ describe('EmissionsComponent', () => {
 			input.dispatchEvent(new Event('blur'));
 			fixture.detectChanges();
 
-			expect(testService.testType.smokeTestKLimitApplied().value()).toBe('1.2345');
+			expect(testService.testType.smokeTestKLimitApplied().value()).toBe(1.2345);
 			expect(testService.form().valid()).toBe(false);
 			expect(fixture.nativeElement.textContent).toContain(
 				'Smoke test K limit applied must be less than or equal to 9.999'
@@ -168,6 +168,11 @@ describe('EmissionsComponent', () => {
 			fixture.detectChanges();
 			expect(testService.testType.smokeTestKLimitApplied().valid()).toBe(true);
 			expect(testService.value().testTypes[0].smokeTestKLimitApplied).toBe('1.234');
+		});
+
+		it('converts zero to a string in the payload', () => {
+			testService.testType.smokeTestKLimitApplied().value.set(0);
+			expect(testService.value().testTypes[0].smokeTestKLimitApplied).toBe('0');
 		});
 	});
 

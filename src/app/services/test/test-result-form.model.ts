@@ -58,7 +58,7 @@ export interface TestTypeFormModel {
 	emissionStandard: EmissionStandards | null;
 	fuelType: FuelType | null;
 	modificationTypeUsed: string | null;
-	smokeTestKLimitApplied: string | null;
+	smokeTestKLimitApplied: string | number | null;
 	particulateTrapFitted: string | null;
 	particulateTrapSerialNumber: string | null;
 	defects: DefectDetailsSchema[];
@@ -359,6 +359,9 @@ export function toTestResult(model: TestResultFormModel): TestResultSchema {
 	omitEmpty(value, OMITTED_WHEN_EMPTY);
 	for (const testType of value['testTypes'] as Patchable[]) {
 		omitEmpty(testType, TEST_TYPE_OMITTED_WHEN_EMPTY);
+		if (typeof testType['smokeTestKLimitApplied'] === 'number') {
+			testType['smokeTestKLimitApplied'] = String(testType['smokeTestKLimitApplied']);
+		}
 		// modType is a non-nullable object so Signal Forms can expose its code/description sub-fields; the API
 		// still expects it omitted entirely when the user has not made a selection.
 		const modType = testType['modType'] as { code?: string } | undefined;
