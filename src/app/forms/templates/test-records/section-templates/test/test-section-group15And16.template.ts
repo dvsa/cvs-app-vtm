@@ -89,7 +89,6 @@ export const TestSectionGroup15And16: FormNode = {
 									name: ValidatorNames.HideIfNotEqual,
 									args: { sibling: 'testExpiryDate', value: ['pass', 'abandoned'] },
 								},
-								{ name: ValidatorNames.HideIfNotEqual, args: { sibling: 'centralDocs', value: ['pass', 'prs'] } },
 							],
 							asyncValidators: [{ name: AsyncValidatorNames.PassResultDependantOnCustomDefects }],
 							type: FormNodeTypes.CONTROL,
