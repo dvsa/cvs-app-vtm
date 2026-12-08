@@ -400,7 +400,9 @@
               </td>
             </tr>
             <!-- IVA/MSVA tests show the abandon details straight after the test code -->
-            @if (testService.isSpecialistGroup1()) {
+            @if (
+              testService.isSpecialistGroup1() || testService.isGroup15And16()
+            ) {
               <ng-container [ngTemplateOutlet]="abandonRows" />
             }
           }
@@ -543,7 +545,9 @@
                 </td>
               </tr>
             }
-            @if (!testService.isSpecialistGroup1()) {
+            @if (
+              !testService.isSpecialistGroup1() && !testService.isGroup15And16()
+            ) {
               <ng-container [ngTemplateOutlet]="abandonRows" />
             }
             <tr class="govuk-table__row">
