@@ -722,7 +722,7 @@ describe('TestRecordV2Component', () => {
 		])('renders emissions=$visible for test type $testTypeId', ({ vehicleType, testTypeId, visible }) => {
 			store.overrideSelector(toEditOrNotToEdit, {
 				vehicleType,
-				testTypes: [{ testTypeId }],
+				testTypes: [{ testTypeId, defects: [] }],
 			} as TestResultSchema);
 			store.refreshState();
 			fixture.detectChanges();

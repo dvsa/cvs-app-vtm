@@ -108,6 +108,50 @@ describe('EmissionsComponent', () => {
 			testService.testType.testResult().value.set(TestResults.PASS);
 		});
 
+		describe('required emissions fields', () => {
+			it.each(['39', '201', '44', '45'])('updates requirements as the result changes for %s', (testTypeId) => {
+				store.overrideSelector(toEditOrNotToEdit, {
+					testTypes: [{ testTypeId, testResult: TestResults.PASS }],
+				} as TestResultSchema);
+				store.refreshState();
+				const fields = [
+					testService.testType.emissionStandard,
+					testService.testType.smokeTestKLimitApplied,
+					testService.testType.fuelType,
+					component.modTypeCodeField,
+				];
+				for (const [result, expected] of [
+					[null, true],
+					[TestResults.PASS, true],
+					[TestResults.FAIL, false],
+					[TestResults.ABANDONED, false],
+					[TestResults.PASS, true],
+				] as const) {
+					testService.testType.testResult().value.set(result);
+					for (const field of fields) {
+						expect(field().required()).toBe(expected);
+						expect(
+							field()
+								.errors()
+								.some((error) => error.kind === 'required')
+						).toBe(expected);
+					}
+				}
+				testService.isAbandoning.set(true);
+				for (const field of fields) expect(field().required()).toBe(false);
+				testService.isAbandoning.set(false);
+			});
+
+			it('does not require emissions fields for other test groups', () => {
+				store.overrideSelector(toEditOrNotToEdit, { testTypes: [{ testTypeId: '1' }] } as TestResultSchema);
+				store.refreshState();
+				expect(testService.testType.emissionStandard().required()).toBe(false);
+				expect(testService.testType.smokeTestKLimitApplied().required()).toBe(false);
+				expect(testService.testType.fuelType().required()).toBe(false);
+				expect(component.modTypeCodeField().required()).toBe(false);
+			});
+		});
+
 		it.each([Modes.EDIT, Modes.AMEND])('switches visible and required fields in %s mode', (mode) => {
 			testService.mode.set(mode);
 			const typeUsed = testService.testType.modificationTypeUsed;
