@@ -9,7 +9,7 @@
         {{ defect.imNumber }}.{{ defect.itemNumber }}
         {{ defect.deficiencyId ? `(${defect.deficiencyId})` : '' }}
         {{ defect.deficiencySubId ? `(${defect.deficiencySubId})` : ''
-        }}{{ isDangerousAsterisk() ? '*' : '' }} - {{ defect.itemDescription }}
+        }}{{ hasStdForProhibition() ? '*' : '' }} - {{ defect.itemDescription }}
         {{ defect.deficiencyText }}
       </h2>
       <app-tag [type]="getCategoryColor(defect.deficiencyCategory)">
@@ -67,14 +67,14 @@
       />
     </ng-container>
 
-    @if (isDangerous()) {
+    @if (isDangerousCategory()) {
       <govuk-form-group-radio
         id="prohibitionIssued"
         label="Prohibition issued in mobile compliance"
         formControlName="prohibitionIssued"
         [options]="YES_NO_OPTIONS"
         [hint]="
-          isDangerousAsterisk()
+          hasStdForProhibition()
             ? ''
             : 'You must issue a prohibition notice in search before adding this defect'
         "

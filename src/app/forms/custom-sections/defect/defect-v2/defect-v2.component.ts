@@ -282,11 +282,13 @@ export class DefectV2Component {
 		return !Number.isNaN(index);
 	}
 
-	// These reflect the live form value, so are only valid in create/amend mode.
-	// In view mode the form is never populated - read from defect() instead.
-	isDangerous = computed(() => this.formValue().deficiencyCategory === 'dangerous');
+	// These read from the reactive form (via formValue), which ngOnInit patches from the defect being amended or,
+	// for a new defect, from the taxonomy. Only the editing branch of the template uses them; the view branch
+	// reads the same fields straight off defect(), so use that rather than these when not editing.
+	isDangerousCategory = computed(() => this.formValue().deficiencyCategory === deficiencyCategory.Dangerous);
 
-	isDangerousAsterisk = computed(() => this.formValue().stdForProhibition === true);
+	// stdForProhibition is shown in the UI as a '*' after the deficiency reference.
+	hasStdForProhibition = computed(() => this.formValue().stdForProhibition === true);
 
 	isAdvisory = computed(() => this.formValue().deficiencyCategory === 'advisory');
 

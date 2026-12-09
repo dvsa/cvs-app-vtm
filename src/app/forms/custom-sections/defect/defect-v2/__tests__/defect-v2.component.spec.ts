@@ -241,15 +241,15 @@ describe('DefectV2Component', () => {
 		});
 
 		it('updates category predicates when form values change', () => {
-			expect(component.isDangerous()).toBe(false);
+			expect(component.isDangerousCategory()).toBe(false);
 			expect(component.isAdvisory()).toBe(false);
-			expect(component.isDangerousAsterisk()).toBe(false);
+			expect(component.hasStdForProhibition()).toBe(false);
 			component.form.patchValue({ deficiencyCategory: 'dangerous', stdForProhibition: true });
-			expect(component.isDangerous()).toBe(true);
-			expect(component.isDangerousAsterisk()).toBe(true);
+			expect(component.isDangerousCategory()).toBe(true);
+			expect(component.hasStdForProhibition()).toBe(true);
 			component.form.patchValue({ deficiencyCategory: 'advisory', stdForProhibition: false });
-			expect(component.isDangerous()).toBe(false);
-			expect(component.isDangerousAsterisk()).toBe(false);
+			expect(component.isDangerousCategory()).toBe(false);
+			expect(component.hasStdForProhibition()).toBe(false);
 			expect(component.isAdvisory()).toBe(true);
 		});
 	});
