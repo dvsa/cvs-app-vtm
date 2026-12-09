@@ -1,5 +1,8 @@
 <div class="govuk-form-group" id="{{ id }}">
-  <fieldset class="govuk-fieldset">
+  <fieldset
+    class="govuk-fieldset"
+    [attr.aria-describedby]="controlHint() && !disabled() ? hintId : null"
+  >
     @if (controlLabel()) {
       <legend class="govuk-fieldset__legend">
         <div class="govuk-fieldset__heading tags" [id]="labelId">
@@ -31,32 +34,60 @@
       }
     }
 
-    <div
-      class="govuk-checkboxes"
-      [class.govuk-checkboxes--small]="size() === 'small'"
-      data-module="govuk-checkboxes"
-    >
-      @for (option of options(); track option) {
-        <div class="govuk-checkboxes__item">
-          <input
-            [id]="`${id}-${option.value}-checkbox`"
-            [name]="`${id}-${option.value}-checkbox`"
-            type="checkbox"
-            class="govuk-checkboxes__input"
-            [checked]="isChecked(option.value)"
-            (input)="toggle(option.value)"
-            [attr.aria-labelledby]="`${id}-${option.value}-label`"
-            [disabled]="disabled()"
-          />
-          <label
-            class="govuk-label govuk-checkboxes__label"
-            [id]="`${id}-${option.value}-label`"
-            [htmlFor]="`${id}-${option.value}-checkbox`"
-          >
-            {{ option.label }}
-          </label>
-        </div>
-      }
-    </div>
+    @if (groupedOptions().length) {
+      <div class="checkbox-groups">
+        @for (group of groupedOptions(); track group.label) {
+          @if (group.label) {
+            <fieldset class="govuk-fieldset">
+              <legend class="govuk-fieldset__legend">{{ group.label }}</legend>
+              <ng-container
+                [ngTemplateOutlet]="checkboxes"
+                [ngTemplateOutletContext]="{ $implicit: group.options }"
+              ></ng-container>
+            </fieldset>
+          } @else {
+            <ng-container
+              [ngTemplateOutlet]="checkboxes"
+              [ngTemplateOutletContext]="{ $implicit: group.options }"
+            ></ng-container>
+          }
+        }
+      </div>
+    } @else {
+      <ng-container
+        [ngTemplateOutlet]="checkboxes"
+        [ngTemplateOutletContext]="{ $implicit: options() }"
+      ></ng-container>
+    }
   </fieldset>
 </div>
+
+<ng-template #checkboxes let-options>
+  <div
+    class="govuk-checkboxes"
+    [class.govuk-checkboxes--small]="size() === 'small'"
+    data-module="govuk-checkboxes"
+  >
+    @for (option of options; track option) {
+      <div class="govuk-checkboxes__item">
+        <input
+          [id]="`${id}-${option.value}-checkbox`"
+          [name]="`${id}-${option.value}-checkbox`"
+          type="checkbox"
+          class="govuk-checkboxes__input"
+          [checked]="isChecked(option.value)"
+          (input)="toggle(option.value)"
+          [attr.aria-labelledby]="`${id}-${option.value}-label`"
+          [disabled]="disabled()"
+        />
+        <label
+          class="govuk-label govuk-checkboxes__label"
+          [id]="`${id}-${option.value}-label`"
+          [htmlFor]="`${id}-${option.value}-checkbox`"
+        >
+          {{ option.label }}
+        </label>
+      </div>
+    }
+  </div>
+</ng-template>

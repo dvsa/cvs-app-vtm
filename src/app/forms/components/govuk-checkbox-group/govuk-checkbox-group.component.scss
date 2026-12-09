@@ -24,3 +24,17 @@
   @include govuk-font($size: 48, $weight: bold);
   margin-bottom: govuk-spacing(3);
 }
+
+.checkbox-groups {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: govuk-spacing(4);
+
+  @include govuk-media-query($from: tablet) {
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  }
+
+  .govuk-fieldset__legend {
+    @include govuk-font($size: 19, $weight: bold);
+  }
+}

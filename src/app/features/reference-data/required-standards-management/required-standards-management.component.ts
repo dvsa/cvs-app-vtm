@@ -104,6 +104,9 @@ export class RequiredStandardsManagementComponent {
 	readonly mode: Mode = this.route.snapshot.data['mode'];
 	readonly base = '/reference-data/required-standards';
 	readonly categories = Object.values(EUVehicleCategory).map((value) => ({ value, label: value.toUpperCase() }));
+	readonly categoryOptions = [...this.categories]
+		.sort((current, next) => current.value.localeCompare(next.value))
+		.map((option) => ({ ...option, group: option.label[0] }));
 	readonly search = this.fb.nonNullable.control('');
 	readonly activeSearch = signal('');
 	readonly sections = signal<ManagedSection[]>([]);

@@ -1,8 +1,14 @@
 import { CommonModule } from '@angular/common';
-import { Component, forwardRef, input, model, output } from '@angular/core';
+import { Component, computed, forwardRef, input, model, output } from '@angular/core';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { TagComponent } from '@components/tag/tag.component';
 import { GovukFormGroupBaseComponent } from '@forms/components/govuk-form-group-base/govuk-form-group-base.component';
+
+interface CheckboxOption {
+	value: unknown;
+	label: string;
+	group?: string;
+}
 
 @Component({
 	selector: 'govuk-checkbox-group',
@@ -26,13 +32,19 @@ export class GovukCheckboxGroupComponent extends GovukFormGroupBaseComponent imp
 	value = model<unknown[] | null>(null);
 	size = input<'small' | 'regular'>('regular');
 
-	readonly options =
-		input.required<
-			{
-				value: any;
-				label: string;
-			}[]
-		>();
+	readonly options = input.required<CheckboxOption[]>();
+	readonly groupedOptions = computed(() => {
+		const options = this.options();
+		if (!options.some((option) => option.group)) return [];
+		const groups = new Map<string, CheckboxOption[]>();
+		for (const option of options) {
+			const label = option.group ?? '';
+			const items = groups.get(label) ?? [];
+			items.push(option);
+			groups.set(label, items);
+		}
+		return Array.from(groups, ([label, options]) => ({ label, options }));
+	});
 
 	writeValue(obj: any): void {
 		if (typeof obj === 'string') {

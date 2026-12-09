@@ -314,7 +314,9 @@
             <govuk-checkbox-group
               formControlName="euVehicleCategories"
               label="Applicable EU vehicle categories"
-              [options]="categories"
+              hint="Select all that apply"
+              size="small"
+              [options]="categoryOptions"
             ></govuk-checkbox-group>
             <div class="govuk-button-group">
               <button
@@ -383,7 +385,9 @@
             <govuk-checkbox-group
               formControlName="euVehicleCategories"
               label="Applicable EU vehicle categories"
-              [options]="categories"
+              hint="Select all that apply"
+              size="small"
+              [options]="categoryOptions"
             ></govuk-checkbox-group>
             <div class="govuk-button-group">
               <button

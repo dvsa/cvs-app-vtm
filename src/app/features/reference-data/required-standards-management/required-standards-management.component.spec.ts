@@ -287,23 +287,42 @@ describe('Required standards management', () => {
 		}
 	});
 
-	it('offers independently selectable EU categories on section and standard forms', async () => {
+	it('groups small EU category checkboxes by letter on create and amend forms', async () => {
 		const harness = await RouterTestingHarness.create();
-		for (const url of [`${base}/m1/01/amend`, `${base}/m1/01/01.1/amend`]) {
+		for (const url of [`${base}/create`, `${base}/m1/01/create`, `${base}/m1/01/amend`, `${base}/m1/01/01.1/amend`]) {
 			const instance = await harness.navigateByUrl(url, component);
 			const page = harness.routeNativeElement as HTMLElement;
 			const group = page.querySelector('govuk-checkbox-group');
 			expect(group?.querySelector('legend')?.textContent).toContain('Applicable EU vehicle categories');
+			expect(group?.querySelector('.govuk-hint')?.textContent).toContain('Select all that apply');
+			expect(group?.querySelector('fieldset')?.getAttribute('aria-describedby')).toBe('euVehicleCategories-hint');
+			const families = Array.from(group?.querySelectorAll('.checkbox-groups > fieldset') ?? []);
+			expect(families.map((family) => family.querySelector('legend')?.textContent?.trim())).toEqual([
+				'L',
+				'M',
+				'N',
+				'O',
+			]);
+			expect(families.map((family) => family.querySelectorAll('input').length)).toEqual([8, 3, 3, 4]);
+			expect(group?.querySelectorAll('.govuk-checkboxes--small')).toHaveLength(4);
 			expect(group?.querySelectorAll('input[type="checkbox"]')).toHaveLength(18);
 			const m1 = group?.querySelector<HTMLInputElement>('#euVehicleCategories-m1-checkbox');
 			const n1 = group?.querySelector<HTMLInputElement>('#euVehicleCategories-n1-checkbox');
-			expect(m1?.checked).toBe(true);
+			const amending = instance.mode.endsWith('amend');
+			expect(m1?.checked).toBe(amending);
 			expect(n1?.checked).toBe(false);
 			n1?.click();
-			const form = instance.mode === 'section-amend' ? instance.sectionForm : instance.standardForm;
-			expect(form.controls.euVehicleCategories.value).toEqual(['m1', 'n1']);
+			const form = instance.mode.startsWith('section-') ? instance.sectionForm : instance.standardForm;
+			expect(form.controls.euVehicleCategories.value).toEqual(amending ? ['m1', 'n1'] : ['n1']);
 			m1?.click();
-			expect(form.controls.euVehicleCategories.value).toEqual(['n1']);
+			const selection = amending ? ['n1'] : ['n1', 'm1'];
+			group?.querySelector<HTMLInputElement>('#euVehicleCategories-l3e-checkbox')?.click();
+			group?.querySelector<HTMLInputElement>('#euVehicleCategories-o2-checkbox')?.click();
+			expect(form.controls.euVehicleCategories.value).toEqual([...selection, 'l3e', 'o2']);
+			harness.detectChanges();
+			expect(group?.querySelector<HTMLInputElement>('#euVehicleCategories-n1-checkbox')?.checked).toBe(true);
+			expect(group?.querySelector<HTMLInputElement>('#euVehicleCategories-l3e-checkbox')?.checked).toBe(true);
+			expect(group?.querySelector<HTMLInputElement>('#euVehicleCategories-o2-checkbox')?.checked).toBe(true);
 		}
 	});
 
