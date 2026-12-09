@@ -224,11 +224,10 @@
         <table class="govuk-table">
           <thead class="govuk-table__head">
             <tr class="govuk-table__row">
-              <th scope="col" class="govuk-table__header">No.</th>
+              <th scope="col" class="govuk-table__header">Ref.</th>
               <th scope="col" class="govuk-table__header">Required standard</th>
-              <th scope="col" class="govuk-table__header">Ref</th>
               <th scope="col" class="govuk-table__header">EU cat.</th>
-              <th scope="col" class="govuk-table__header">Inspection type</th>
+              <th scope="col" class="govuk-table__header">Type</th>
               <th scope="col" class="govuk-table__header">Actions</th>
             </tr>
           </thead>
@@ -236,10 +235,9 @@
             @for (item of filterStandards(); track $index) {
               <tr class="govuk-table__row">
                 <th scope="row" class="govuk-table__header">
-                  {{ item.rsNumber }}
+                  {{ item.refCalculation }}
                 </th>
                 <td class="govuk-table__cell">{{ item.requiredStandard }}</td>
-                <td class="govuk-table__cell">{{ item.refCalculation }}</td>
                 <td class="govuk-table__cell">{{ categoryLabels(item) }}</td>
                 <td class="govuk-table__cell">{{ inspectionLabels(item) }}</td>
                 <td class="govuk-table__cell">
@@ -273,7 +271,7 @@
               </tr>
             } @empty {
               <tr class="govuk-table__row">
-                <td colspan="6" class="govuk-table__cell">
+                <td colspan="5" class="govuk-table__cell">
                   No required standards found.
                 </td>
               </tr>
@@ -358,7 +356,7 @@
           <form [formGroup]="standardForm">
             <govuk-form-group-input
               formControlName="rsNumber"
-              label="Reference"
+              label="Ref."
               [prefix]="sectionNumber + '.'"
               [customScreenReaderLabelSuffix]="
                 'Section ' +
@@ -374,14 +372,26 @@
               formControlName="additionalInfo"
               label="Additional information"
             ></govuk-form-group-checkbox>
-            <govuk-form-group-checkbox
-              formControlName="basicInspection"
-              label="Basic inspection"
-            ></govuk-form-group-checkbox>
-            <govuk-form-group-checkbox
-              formControlName="normalInspection"
-              label="Normal inspection"
-            ></govuk-form-group-checkbox>
+            <fieldset
+              class="govuk-fieldset govuk-!-margin-bottom-6"
+              aria-describedby="inspection-types-hint"
+            >
+              <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">
+                Type
+              </legend>
+              <p id="inspection-types-hint" class="govuk-hint">
+                If neither inspection type is selected, the required standard
+                applies to both basic and normal inspections.
+              </p>
+              <govuk-form-group-checkbox
+                formControlName="basicInspection"
+                label="Basic inspection"
+              ></govuk-form-group-checkbox>
+              <govuk-form-group-checkbox
+                formControlName="normalInspection"
+                label="Normal inspection"
+              ></govuk-form-group-checkbox>
+            </fieldset>
             <govuk-checkbox-group
               formControlName="euVehicleCategories"
               label="Applicable EU vehicle categories"
@@ -434,7 +444,7 @@
                   Required standard
                 </th>
                 <th scope="col" class="govuk-table__header">EU cat.</th>
-                <th scope="col" class="govuk-table__header">Inspection type</th>
+                <th scope="col" class="govuk-table__header">Type</th>
               </tr>
             </thead>
             <tbody class="govuk-table__body">
@@ -477,8 +487,8 @@
           <p class="govuk-hint">Deletion is not yet available.</p>
           <p class="govuk-body">{{ currentStandard.requiredStandard }}</p>
           <p class="govuk-body">
-            EU vehicle categories: {{ categoryLabels(currentStandard) }}.
-            Inspection type: {{ inspectionLabels(currentStandard) }}.
+            EU vehicle categories: {{ categoryLabels(currentStandard) }}. Type:
+            {{ inspectionLabels(currentStandard) }}.
           </p>
           <app-button-group
             ><app-button id="confirm-delete" design="warning" [disabled]="true"

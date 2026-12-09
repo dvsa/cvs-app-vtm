@@ -258,11 +258,12 @@ export class RequiredStandardsManagementComponent {
 
 	filterStandards() {
 		const term = this.activeSearch().trim().toLowerCase();
-		return (this.section()?.requiredStandards ?? []).filter((item) =>
-			`${item.rsNumber} ${item.requiredStandard} ${item.refCalculation} ${item.euVehicleCategories.join(' ')} ${item.inspectionTypes.join(' ')}`
+		return (this.section()?.requiredStandards ?? []).filter((item) => {
+			const inspections = item.inspectionTypes.length ? item.inspectionTypes : ['basic', 'normal'];
+			return `${item.rsNumber} ${item.requiredStandard} ${item.refCalculation} ${item.euVehicleCategories.join(' ')} ${inspections.join(' ')} ${this.inspectionLabels(item)}`
 				.toLowerCase()
-				.includes(term)
-		);
+				.includes(term);
+		});
 	}
 
 	categoryLabels(item: ManagedSection | ManagedStandard) {
@@ -270,7 +271,9 @@ export class RequiredStandardsManagementComponent {
 	}
 
 	inspectionLabels(standard: RequiredStandard) {
-		return standard.inspectionTypes.map((type) => (type === 'basic' ? 'Basic' : 'Normal')).join(', ') || 'None';
+		const basic = standard.inspectionTypes.includes('basic');
+		const normal = standard.inspectionTypes.includes('normal');
+		return basic === normal ? 'Both' : basic ? 'Basic' : 'Normal';
 	}
 
 	sectionQuery(section = this.section()) {

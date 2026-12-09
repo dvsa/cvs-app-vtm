@@ -164,11 +164,32 @@ describe('Required standards management', () => {
 		expect(harness.routeNativeElement?.textContent).not.toContain('Brakes');
 		expect(harness.routeNativeElement?.textContent).toContain('Lights');
 		await harness.navigateByUrl(`${base}/m1/01`, component);
+		expect(harness.routeNativeElement?.querySelector('thead th:first-child')?.textContent?.trim()).toBe('Ref.');
+		expect(harness.routeNativeElement?.querySelectorAll('thead th')).toHaveLength(5);
+		expect(
+			Array.from(harness.routeNativeElement?.querySelectorAll('tbody th[scope="row"]') ?? []).map((cell) =>
+				cell.textContent?.trim()
+			)
+		).toEqual(['01.1', '01.2']);
 		expect(harness.routeNativeElement?.textContent).toContain('Check the brake');
 		expect(harness.routeNativeElement?.textContent).toContain('Check the wheel');
 		expect(
 			harness.routeNativeElement?.querySelector('a[href^="/reference-data/required-standards/all/01/01.1/amend?"]')
 		).toBeTruthy();
+	});
+
+	it('shows and searches unspecified inspection types as both basic and normal', async () => {
+		const harness = await RouterTestingHarness.create();
+		const instance = await harness.navigateByUrl(`${base}/m1/01`, component);
+		const page = harness.routeNativeElement as HTMLElement;
+		const rows = Array.from(page.querySelectorAll('tbody tr'));
+		expect(rows.map((row) => row.children[3].textContent?.trim())).toEqual(['Both', 'Both']);
+		for (const inspection of ['basic', 'normal', 'both']) {
+			instance.activeSearch.set(inspection);
+			harness.detectChanges();
+			expect(page.querySelectorAll('tbody th[scope="row"]')).toHaveLength(2);
+			expect(page.querySelector('tbody')?.textContent).toContain('Check the wheel');
+		}
 	});
 
 	it('searches and clears both lists using the icon toolbar', async () => {
@@ -241,7 +262,7 @@ describe('Required standards management', () => {
 		expect(shared?.euVehicleCategories).toEqual(['m1']);
 		const rows = Array.from(harness.routeNativeElement?.querySelectorAll('tbody tr') ?? []);
 		expect(rows[0].textContent).toContain('M1, N1, N2');
-		expect(rows[0].textContent).toContain('Basic, Normal');
+		expect(rows[0].textContent).toContain('Both');
 		expect(rows[2].textContent).toContain('N1, N2');
 		expect(rows[2].textContent).not.toContain('Normal');
 		const links = rows.map((row) => row.querySelector('a')?.getAttribute('href'));
@@ -352,6 +373,9 @@ describe('Required standards management', () => {
 			sectionDescription: 'Brakes',
 		});
 		const standardPage = await harness.navigateByUrl(`${base}/m1/01/01.2/amend`, component);
+		expect(harness.routeNativeElement?.querySelector('#inspection-types-hint')?.textContent).toContain(
+			'applies to both basic and normal inspections.'
+		);
 		expect(standardPage.standardForm.getRawValue()).toEqual({
 			euVehicleCategories: ['m1'],
 			rsNumber: '2',
@@ -455,7 +479,7 @@ describe('Required standards management', () => {
 		expect(page.querySelector('[formControlName="refCalculation"]')).toBeNull();
 		expect(instance.standardForm.getRawValue().refCalculation).toBe(initialRef);
 		const reference = page.querySelector('govuk-form-group-input[formControlName="rsNumber"]');
-		expect(reference?.querySelector('label')?.textContent).toContain('Reference');
+		expect(reference?.querySelector('label')?.textContent).toContain('Ref.');
 		expect(reference?.querySelector('.govuk-input__prefix')?.textContent?.trim()).toBe('01.');
 		expect(reference?.querySelector('label .govuk-visually-hidden')?.textContent).toContain('Section 01.');
 		const number = page.querySelector<HTMLInputElement>('input#rsNumber');
