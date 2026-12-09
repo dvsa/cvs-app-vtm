@@ -163,7 +163,7 @@ describe('TestComponent', () => {
 			expect(component.testService.testType.testResult().hidden()).toBe(false);
 			expect(component.testService.testType.testExpiryDate().hidden()).toBe(false);
 			expect(component.testService.testType.prohibitionIssued().hidden()).toBe(false);
-			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(true);
+			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(false);
 			expect(component.testService.seatbeltApplicable()).toBe(false);
 			expect(component.resultOptions().map((option) => option.value)).toEqual(['pass', 'fail']);
 			expect(fixture.nativeElement.querySelector('#testResult')).toBeTruthy();
