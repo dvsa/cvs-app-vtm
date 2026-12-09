@@ -23,9 +23,9 @@ import { SEARCH_TYPES } from '@models/search-types-enum';
 import { TestTypeInfo } from '@models/test-types/testTypeInfo';
 import { TestTypesTaxonomy } from '@models/test-types/testTypesTaxonomy';
 import { StatusCodes, V3TechRecordModel } from '@models/vehicle-tech-record.model';
-import { CacheBucket, withCache } from '@ngneat/cashew';
 import { FeatureConfig } from '@store/feature-flags/feature-flags.feature';
 import { cloneDeep } from 'lodash-es';
+import { CacheBucket, withCache } from 'ng-http-caching/cashew';
 import { EMPTY, defer, expand, last, lastValueFrom, map, switchMap, takeWhile, timeout, timer } from 'rxjs';
 import { HANDLE_MEDIA_DOWNLOAD_ERRORS } from '../../interceptors/error-handling/error-handling.interceptor';
 
