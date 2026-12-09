@@ -10,9 +10,9 @@ version: v1.25.0
 
 # ignores vulnerabilities until expiry date; change duration by modifying expiry date
 ignore:
-  SNYK-JS-DEEPMERGE-19964053:
+  SNYK-JS-KOA-23786823:
     - '*':
         reason: Remediation not yet available
-        expires: 2026-12-03T09:01:15.119Z
-        created: 2026-11-03T09:01:15.122Z
+        expires: 2027-01-06T09:01:15.119Z
+        created: 2026-12-09T09:01:15.122Z
 patch: {}
