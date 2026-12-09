@@ -282,11 +282,16 @@ export class DefectV2Component {
 		return !Number.isNaN(index);
 	}
 
-	isDangerous = computed(() => this.formValue().deficiencyCategory === 'dangerous');
+	// The defect the category predicates read from: the live form value when creating/amending,
+	// or the stored defect in view mode (where the form is never populated).
+	private activeDefect = computed(() => (this.isEditing() ? this.formValue() : this.defect()));
 
-	isDangerousAsterisk = computed(() => this.formValue().stdForProhibition === true);
+	isDangerousCategory = computed(() => this.activeDefect()?.deficiencyCategory === deficiencyCategory.Dangerous);
 
-	isAdvisory = computed(() => this.formValue().deficiencyCategory === 'advisory');
+	// stdForProhibition is shown in the UI as a '*' after the deficiency reference.
+	hasStdForProhibition = computed(() => this.activeDefect()?.stdForProhibition === true);
+
+	isAdvisory = computed(() => this.activeDefect()?.deficiencyCategory === deficiencyCategory.Advisory);
 
 	isNotesRequired(): boolean {
 		const defect = this.form.getRawValue();

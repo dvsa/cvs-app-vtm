@@ -4,7 +4,7 @@ import { DefectMediaService } from '@/src/app/services/defect-media-service/defe
 import { TestService } from '@/src/app/services/test/test.service';
 import { defects } from '@/src/app/store/defects';
 import { initialAppState } from '@/src/app/store/index';
-import { selectRouteParams } from '@/src/app/store/router/router.selectors';
+import { selectRouteData, selectRouteParams } from '@/src/app/store/router/router.selectors';
 import {
 	createDefect,
 	removeDefect,
@@ -68,6 +68,7 @@ describe('DefectV2Component', () => {
 		TestBed.overrideComponent(DefectV2Component, { set: { template: '' } });
 		store = TestBed.inject(MockStore);
 		store.overrideSelector(selectRouteParams, {});
+		store.overrideSelector(selectRouteData, { isEditing: true });
 		store.overrideSelector(toEditOrNotToEdit, undefined);
 		store.overrideSelector(defects, [taxonomy]);
 		fixture = TestBed.createComponent(DefectV2Component);
@@ -241,16 +242,28 @@ describe('DefectV2Component', () => {
 		});
 
 		it('updates category predicates when form values change', () => {
-			expect(component.isDangerous()).toBe(false);
+			expect(component.isDangerousCategory()).toBe(false);
 			expect(component.isAdvisory()).toBe(false);
-			expect(component.isDangerousAsterisk()).toBe(false);
+			expect(component.hasStdForProhibition()).toBe(false);
 			component.form.patchValue({ deficiencyCategory: 'dangerous', stdForProhibition: true });
-			expect(component.isDangerous()).toBe(true);
-			expect(component.isDangerousAsterisk()).toBe(true);
+			expect(component.isDangerousCategory()).toBe(true);
+			expect(component.hasStdForProhibition()).toBe(true);
 			component.form.patchValue({ deficiencyCategory: 'advisory', stdForProhibition: false });
-			expect(component.isDangerous()).toBe(false);
-			expect(component.isDangerousAsterisk()).toBe(false);
+			expect(component.isDangerousCategory()).toBe(false);
+			expect(component.hasStdForProhibition()).toBe(false);
 			expect(component.isAdvisory()).toBe(true);
+		});
+
+		it('reads category predicates from the stored defect in view mode', () => {
+			store.overrideSelector(selectRouteData, { isEditing: false });
+			store.overrideSelector(toEditOrNotToEdit, {
+				testTypes: [{ defects: [{ deficiencyCategory: 'dangerous', stdForProhibition: true }] }],
+			} as unknown as TestResultSchema);
+			setRoute({ defectIndex: '0' });
+
+			expect(component.isDangerousCategory()).toBe(true);
+			expect(component.hasStdForProhibition()).toBe(true);
+			expect(component.isAdvisory()).toBe(false);
 		});
 	});
 
