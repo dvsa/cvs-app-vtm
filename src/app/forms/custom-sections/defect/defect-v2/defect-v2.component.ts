@@ -282,15 +282,16 @@ export class DefectV2Component {
 		return !Number.isNaN(index);
 	}
 
-	// These read from the reactive form (via formValue), which ngOnInit patches from the defect being amended or,
-	// for a new defect, from the taxonomy. Only the editing branch of the template uses them; the view branch
-	// reads the same fields straight off defect(), so use that rather than these when not editing.
-	isDangerousCategory = computed(() => this.formValue().deficiencyCategory === deficiencyCategory.Dangerous);
+	// The defect the category predicates read from: the live form value when creating/amending,
+	// or the stored defect in view mode (where the form is never populated).
+	private activeDefect = computed(() => (this.isEditing() ? this.formValue() : this.defect()));
+
+	isDangerousCategory = computed(() => this.activeDefect()?.deficiencyCategory === deficiencyCategory.Dangerous);
 
 	// stdForProhibition is shown in the UI as a '*' after the deficiency reference.
-	hasStdForProhibition = computed(() => this.formValue().stdForProhibition === true);
+	hasStdForProhibition = computed(() => this.activeDefect()?.stdForProhibition === true);
 
-	isAdvisory = computed(() => this.formValue().deficiencyCategory === 'advisory');
+	isAdvisory = computed(() => this.activeDefect()?.deficiencyCategory === deficiencyCategory.Advisory);
 
 	isNotesRequired(): boolean {
 		const defect = this.form.getRawValue();

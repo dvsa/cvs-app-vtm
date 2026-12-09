@@ -119,7 +119,7 @@
         {{ defect.imNumber }}.{{ defect.itemNumber }}
         {{ defect.deficiencyId ? `(${defect.deficiencyId})` : '' }}
         {{ defect.deficiencySubId ? `(${defect.deficiencySubId})` : ''
-        }}{{ defect.stdForProhibition ? '*' : '' }} -
+        }}{{ hasStdForProhibition() ? '*' : '' }} -
         {{ defect.itemDescription }}
         {{ defect.deficiencyText }}
       </h2>
@@ -237,7 +237,7 @@
             {{ defect.prs | defaultNullOrEmpty }}
           </dd>
         </div>
-        @if (defect.deficiencyCategory === 'dangerous') {
+        @if (isDangerousCategory()) {
           <div class="govuk-summary-list__row">
             <dt class="govuk-summary-list__key">Prohibition Issued?</dt>
             <dd
@@ -252,7 +252,7 @@
     </div>
   </div>
   @if (testResult(); as testResult) {
-    @if (defect.deficiencyCategory === 'dangerous' || defect.imNumber === 29) {
+    @if (isDangerousCategory() || defect.imNumber === 29) {
       <div>
         <h2 class="govuk-heading-m">Defect media</h2>
         @if (defectMediaService) {
