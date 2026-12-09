@@ -51,4 +51,36 @@ describe('feature toggle service', () => {
 			expect(result).toBeTruthy();
 		});
 	});
+
+	describe('shouldUseV2TestResults', () => {
+		it('should return false when no testTypeId is given', () => {
+			store.overrideSelector(selectFeatureFlags, { testresultcreate: { enabled: true } });
+			expect(service.shouldUseV2TestResults(undefined)).toBe(false);
+		});
+
+		it('should return false when the TEST_RESULT_CREATE flag is disabled, even for an allow-listed test type', () => {
+			store.overrideSelector(selectFeatureFlags, { testresultcreate: { enabled: false } });
+			expect(service.shouldUseV2TestResults('39')).toBe(false);
+		});
+
+		it('should return false for a test type that is not on the allow list', () => {
+			store.overrideSelector(selectFeatureFlags, { testresultcreate: { enabled: true } });
+			expect(service.shouldUseV2TestResults('not-a-real-test-type-id')).toBe(false);
+		});
+
+		// '39', '201', '45' and '44' are the group 15/16 LEC test types newly added to the allow list.
+		it.each(['39', '201', '45', '44'])(
+			'should return true for group 15/16 LEC test type %s when the flag is enabled',
+			(testTypeId) => {
+				store.overrideSelector(selectFeatureFlags, { testresultcreate: { enabled: true } });
+				expect(service.shouldUseV2TestResults(testTypeId)).toBe(true);
+			}
+		);
+
+		it('should return true for a test type from an already-supported group when the flag is enabled', () => {
+			store.overrideSelector(selectFeatureFlags, { testresultcreate: { enabled: true } });
+			// '1' is in TEST_TYPES_GROUP1.
+			expect(service.shouldUseV2TestResults('1')).toBe(true);
+		});
+	});
 });

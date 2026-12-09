@@ -144,6 +144,68 @@ describe('TestComponent', () => {
 		expect(component.testService.testType.reapplicationDate().errors()).toEqual([]);
 	});
 
+	describe('groups 15 and 16', () => {
+		it.each([
+			['psv', '39'],
+			['psv', '201'],
+			['hgv', '44'],
+			['hgv', '45'],
+		])('shows test fields for %s test %s and offers the right outcomes', (vehicleType, testTypeId) => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType,
+				testTypes: [{ testTypeId, testResult: TestResults.PASS }],
+			} as TestResultSchema);
+			store.refreshState();
+			component.testService.initialMode.set(Modes.EDIT);
+			component.testService.mode.set(Modes.EDIT);
+			fixture.detectChanges();
+
+			expect(component.testService.testType.testResult().hidden()).toBe(false);
+			expect(component.testService.testType.testExpiryDate().hidden()).toBe(false);
+			expect(component.testService.testType.prohibitionIssued().hidden()).toBe(false);
+			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(false);
+			expect(component.testService.seatbeltApplicable()).toBe(false);
+			expect(component.resultOptions().map((option) => option.value)).toEqual(['pass', 'fail']);
+			expect(fixture.nativeElement.querySelector('#testResult')).toBeTruthy();
+			expect(fixture.nativeElement.querySelector('#testExpiryDate')).toBeTruthy();
+			expect(fixture.nativeElement.querySelector('#prohibitionIssued')).toBeTruthy();
+
+			component.testService.initialMode.set(Modes.AMEND);
+			component.testService.mode.set(Modes.AMEND);
+			fixture.detectChanges();
+			expect(component.resultOptions().map((option) => option.value)).toEqual(['pass', 'fail', 'abandoned']);
+			expect(component.testService.amendAbandonDetailsEnforced()).toBe(true);
+			expect(component.testService.testType.testTypeName().hidden()).toBe(false);
+			expect(component.testService.testType.certificateNumber().hidden()).toBe(false);
+			expect(component.testService.testType.testNumber().hidden()).toBe(false);
+			expect(component.testService.testType.testExpiryDate().hidden()).toBe(false);
+		});
+
+		it.each([TestResults.FAIL, TestResults.ABANDONED])('hides expiry date in creation for %s', (result) => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType: 'psv',
+				testTypes: [{ testTypeId: '39', testResult: result }],
+			} as TestResultSchema);
+			store.refreshState();
+			expect(component.testService.testType.testExpiryDate().hidden()).toBe(true);
+		});
+
+		it('requires a future expiry date for a passing test in creation', () => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType: 'hgv',
+				testTypes: [{ testTypeId: '44', testResult: TestResults.PASS }],
+			} as TestResultSchema);
+			store.refreshState();
+			const expiry = component.testService.testType.testExpiryDate;
+			expiry().value.set(null);
+			expect(expiry().errors()).toContainEqual(expect.objectContaining({ kind: 'required' }));
+			expiry().value.set('2001-01-01');
+			expect(expiry().errors()).toContainEqual(expect.objectContaining({ kind: 'futureDate' }));
+			expiry().value.set('2099-01-01');
+			expect(expiry().errors()).toEqual([]);
+		});
+	});
+
 	it('preserves different date visibility in amendment and review', () => {
 		store.overrideSelector(toEditOrNotToEdit, {
 			vehicleType: 'hgv',

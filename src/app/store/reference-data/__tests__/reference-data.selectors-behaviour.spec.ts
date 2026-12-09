@@ -39,6 +39,26 @@ describe('Reference data selector behaviour', () => {
 		expect(selectors.referencePsvMakeLoadingState(state)).toBe(loading);
 	});
 
+	it.each([ReferenceDataResourceType.PsvMake, ReferenceDataResourceType.HgvMake, ReferenceDataResourceType.TrlMake])(
+		'selects loading for %s independently of other resources',
+		(resourceType) => {
+			for (const loading of [true, false]) {
+				const state = root({
+					...initialReferenceDataState,
+					[resourceType]: { ...initialReferenceDataState[resourceType], loading },
+					[type]: { ...initialReferenceDataState[type], loading: !loading },
+				});
+				expect(selectors.selectReferenceDataLoadingByResourceType(resourceType)(state)).toBe(loading);
+			}
+		}
+	);
+
+	it('reports false for an unknown resource loading state', () => {
+		expect(selectors.selectReferenceDataLoadingByResourceType('UNKNOWN' as ReferenceDataResourceType)(root())).toBe(
+			false
+		);
+	});
+
 	it('rejects an unsupported vehicle type when selecting abandonment reasons', () => {
 		expect(() => selectors.selectReasonsForAbandoning(VehicleTypes.CAR)).toThrow('Unknown Vehicle Type');
 	});

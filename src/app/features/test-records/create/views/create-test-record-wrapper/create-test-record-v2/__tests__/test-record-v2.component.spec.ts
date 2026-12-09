@@ -711,4 +711,23 @@ describe('TestRecordV2Component', () => {
 			}
 		);
 	});
+
+	describe('Emissions accordion', () => {
+		it.each([
+			{ vehicleType: 'psv', testTypeId: '39', visible: true },
+			{ vehicleType: 'psv', testTypeId: '201', visible: true },
+			{ vehicleType: 'hgv', testTypeId: '45', visible: true },
+			{ vehicleType: 'hgv', testTypeId: '44', visible: true },
+			{ vehicleType: 'psv', testTypeId: '1', visible: false },
+		])('renders emissions=$visible for test type $testTypeId', ({ vehicleType, testTypeId, visible }) => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType,
+				testTypes: [{ testTypeId, defects: [] }],
+			} as TestResultSchema);
+			store.refreshState();
+			fixture.detectChanges();
+
+			expect(!!fixture.nativeElement.querySelector('app-emissions')).toBe(visible);
+		});
+	});
 });

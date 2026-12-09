@@ -6,6 +6,7 @@ import {
 	PathKind,
 	SchemaPath,
 	SchemaPathRules,
+	SchemaPathTree,
 	applyEach,
 	disabled,
 	hidden,
@@ -22,6 +23,7 @@ import {
 	form as signalForm,
 	validate,
 } from '@angular/forms/signals';
+import { ModTypeCode } from '@dvsa/cvs-type-definitions/types/enums/modTypeCode.enum.js';
 import { DesignTrainWeightRequired } from '@dvsa/cvs-type-definitions/types/v1/enums/designTrainWeight.enum.js';
 import { ReasonForNotLoading } from '@dvsa/cvs-type-definitions/types/v1/enums/reasonForNotLoading.enum';
 import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
@@ -137,7 +139,21 @@ export class TestService {
 	readonly isDeskBasedGroup5 = computed(() => TEST_TYPES_GROUP5_DESK_BASED_TEST.includes(this.testTypeId()));
 
 	readonly showResult = computed(
-		() => this.isGroup7() || this.isSpecialistGroup1() || this.isGroup5or13() || this.isGroup3And4And8()
+		() =>
+			this.isGroup7() ||
+			this.isSpecialistGroup1() ||
+			this.isGroup5or13() ||
+			this.isGroup3And4And8() ||
+			this.isGroup15And16()
+	);
+
+	readonly showProhibitionIssued = computed(
+		() =>
+			this.isGroup7() ||
+			this.isSpecialistGroup1() ||
+			this.isGroup5or13() ||
+			this.isGroup3And4And8() ||
+			this.isGroup15And16()
 	);
 	// These templates record no expiry or anniversary date in any mode.
 	readonly withoutTestDates = computed(
@@ -254,7 +270,7 @@ export class TestService {
 	});
 
 	readonly seatbeltApplicable = computed(() => {
-		return this.isPsv() && !this.isSpecialistGroup1() && !this.isGroup3And4And8();
+		return this.isPsv() && !this.isSpecialistGroup1() && !this.isGroup3And4And8() && !this.isGroup15And16();
 	});
 
 	readonly testTypeNameDisabled = computed(() => {
@@ -277,11 +293,16 @@ export class TestService {
 	});
 
 	readonly showExpiryDate = computed(() => {
-		return this.isGroup7() && this.mode() !== Modes.ABANDON && !this.isAbandon() && !this.isFail();
+		return (
+			(this.isGroup7() || (this.isGroup15And16() && !this.isFail())) &&
+			this.mode() !== Modes.ABANDON &&
+			!this.isAbandon() &&
+			!this.isFail()
+		);
 	});
 
 	readonly showAnniversaryDate = computed(() => {
-		return !this.isGroup7() && !this.withoutTestDates() && !this.isGroup12or14();
+		return !this.isGroup7() && !this.withoutTestDates() && !this.isGroup12or14() && !this.isGroup15And16();
 	});
 
 	readonly showReapplicationDate = computed(() => {
@@ -303,8 +324,20 @@ export class TestService {
 					...TEST_TYPES_GROUP2,
 					...TEST_TYPES_GROUP3_4_8,
 					...TEST_TYPES_GROUP1_SPEC_TEST,
+					...TEST_TYPES_GROUP15_16,
 				].includes(testTypeId);
 			case VehicleTypes.HGV:
+				return [
+					...TEST_TYPES_GROUP3_4_8,
+					...TEST_TYPES_GROUP6_11,
+					...TEST_TYPES_GROUP7,
+					...TEST_TYPES_GROUP9_10,
+					...TEST_TYPES_GROUP9_10_CENTRAL_DOCS,
+					...TEST_TYPES_GROUP12_14,
+					...TEST_TYPES_GROUP5_13,
+					...TEST_TYPES_GROUP1_SPEC_TEST,
+					...TEST_TYPES_GROUP15_16,
+				].includes(testTypeId);
 			case VehicleTypes.TRL:
 				return [
 					...TEST_TYPES_GROUP3_4_8,
@@ -367,15 +400,72 @@ export class TestService {
 	});
 
 	readonly testTypeSchema = schema<TestTypeFormModel>((testType) => {
+		const modType = testType.modType as SchemaPathTree<NonNullable<TestTypeFormModel['modType']>, PathKind.Child>;
+		const emissionsRequired = ({ valueOf }: { valueOf: ValueOf }) => {
+			const result = valueOf(testType.testResult);
+			return (
+				this.isGroup15And16() && !this.isAbandoning() && result !== TestResults.FAIL && result !== TestResults.ABANDONED
+			);
+		};
+		required(testType.emissionStandard, {
+			when: emissionsRequired,
+			message: 'Emissions standard is required',
+		});
+		required(testType.smokeTestKLimitApplied, {
+			when: emissionsRequired,
+			message: 'Smoke test K limit applied is required',
+		});
+		validate(testType.smokeTestKLimitApplied, ({ value }) => {
+			const limit = value();
+			if (!this.isGroup15And16() || limit == null || limit === '') return undefined;
+			// Allow values from 0 to 9.999, including leading zeroes.
+			const pattern = /^(?:0*\d(?:\.\d{0,3})?|\.\d{1,3})$/;
+			return !pattern.test(String(limit))
+				? patternError(pattern, { message: 'Smoke test K limit applied must be less than or equal to 9.999' })
+				: undefined;
+		});
+		required(testType.fuelType, {
+			when: emissionsRequired,
+			message: 'Fuel type is required',
+		});
+		required(modType.code, {
+			when: emissionsRequired,
+			message: 'Modification code is required',
+		});
+		const isTrap = ({ valueOf }: { valueOf: ValueOf }) => valueOf(modType.code) === ModTypeCode.P;
+		const isModification = ({ valueOf }: { valueOf: ValueOf }) =>
+			valueOf(modType.code) === ModTypeCode.M || valueOf(modType.code) === ModTypeCode.G;
+		hidden(testType.modificationTypeUsed, { when: (context) => !isModification(context) });
+		required(testType.modificationTypeUsed, {
+			when: (context) => emissionsRequired(context) && isModification(context),
+			message: 'Modification type used is required',
+		});
+		textLimit(testType.modificationTypeUsed, 'Modification type used', 100);
+		hidden(testType.particulateTrapFitted, { when: (context) => !isTrap(context) });
+		required(testType.particulateTrapFitted, {
+			when: (context) => emissionsRequired(context) && isTrap(context),
+			message: 'Particulate trap fitted is required',
+		});
+		textLimit(testType.particulateTrapFitted, 'Particulate trap fitted', 100);
+		hidden(testType.particulateTrapSerialNumber, { when: (context) => !isTrap(context) });
+		required(testType.particulateTrapSerialNumber, {
+			when: (context) => emissionsRequired(context) && isTrap(context),
+			message: 'Particulate trap serial number is required',
+		});
+		textLimit(testType.particulateTrapSerialNumber, 'Particulate trap serial number', 100);
+
 		// Test details
 		disabled(testType.testTypeName, { when: () => this.testTypeNameDisabled() });
 		hidden(testType.testTypeName, {
-			when: () =>
-				!this.showResult() &&
-				!this.isGroup6And11() &&
-				this.mode() !== Modes.AMEND &&
-				this.mode() !== Modes.VIEW &&
-				!(this.mode() === Modes.SUMMARY && this.isAmendFlow()),
+			when: () => {
+				const hiddenForTestType = !this.showResult() && !this.isGroup6And11();
+				const isHiddenMode =
+					this.mode() !== Modes.AMEND &&
+					this.mode() !== Modes.VIEW &&
+					!(this.mode() === Modes.SUMMARY && this.isAmendFlow());
+
+				return (hiddenForTestType && isHiddenMode) || (this.isGroup15And16() && !this.isAmendFlow());
+			},
 		});
 		for (const path of [testType.createdAt, testType.testCode, testType.testNumber]) {
 			disabled(path, { when: () => this.isAmendFlow() });
@@ -441,7 +531,7 @@ export class TestService {
 			}
 			return message ? { kind: 'invalidTestResult', message } : undefined;
 		});
-		hidden(testType.prohibitionIssued, { when: () => !this.showResult() });
+		hidden(testType.prohibitionIssued, { when: () => !this.showProhibitionIssued() });
 		validate(testType.prohibitionIssued, ({ value }) =>
 			value() == null ? requiredError({ message: 'Prohibition issued is required' }) : undefined
 		);
@@ -454,7 +544,7 @@ export class TestService {
 				if (mode === Modes.VIEW || (mode === Modes.SUMMARY && this.isAmendFlow())) {
 					return this.withoutTestDates();
 				}
-				if (mode === Modes.SUMMARY && this.isCreateFlow()) return !this.isGroup7();
+				if (mode === Modes.SUMMARY && this.isCreateFlow()) return !this.isGroup7() && !this.isGroup15And16();
 				return !(this.showExpiryDate() || (mode === Modes.AMEND && !this.withoutTestDates() && !this.isGroup12or14()));
 			},
 		});
@@ -464,17 +554,20 @@ export class TestService {
 					valueOf(testType.testResult) === TestResults.PASS &&
 					this.showAnniversaryDate()) ||
 				this.showExpiryDate(),
-			message: 'Expiry Date is required',
+			message: 'Expiry Date is required with Result',
 		});
 		validate(testType.testExpiryDate, ({ value, stateOf }) =>
 			dateAfterStartError(value(), 'Expiry Date', stateOf(testType.testTypeStartTimestamp))
 		);
 		validate(testType.testExpiryDate, ({ value }) =>
-			this.isGroup7() && this.mode() === Modes.EDIT ? futureDateError(value(), 'Expiry Date') : undefined
+			(this.isGroup7() || this.isGroup15And16()) && this.mode() === Modes.EDIT
+				? futureDateError(value(), 'Expiry Date')
+				: undefined
 		);
 
 		hidden(testType.testAnniversaryDate, {
 			when: () => {
+				if (this.isGroup15And16()) return false;
 				const mode = this.mode();
 				if (mode === Modes.VIEW || (mode === Modes.SUMMARY && this.isAmendFlow())) {
 					return this.withoutTestDates();

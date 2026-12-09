@@ -81,7 +81,9 @@ export class TestComponent implements OnInit {
 	readonly REASON_FOR_NOT_LOADING_OPTIONS = getOptionsFromEnum(ReasonForNotLoading);
 	readonly resultOptions = computed(() => {
 		if (this.testService.mode() === Modes.AMEND) {
-			return this.testService.isGroup3And4And8() ? PASS_FAIL_ABANDONED_OPTIONS : RESULT_OPTIONS;
+			return this.testService.isGroup3And4And8() || this.testService.isGroup15And16()
+				? PASS_FAIL_ABANDONED_OPTIONS
+				: RESULT_OPTIONS;
 		}
 		if (this.testService.isSpecialistGroup1()) {
 			return PASS_FAIL_PRS_OPTIONS;

@@ -81,6 +81,17 @@
               <app-test />
             </form>
           </app-accordion>
+          @if (testService.isGroup15And16()) {
+            <app-accordion
+              [id]="'emissions'"
+              [title]="'Emissions'"
+              [description]="''"
+            >
+              <form ngNoForm>
+                <app-emissions />
+              </form>
+            </app-accordion>
+          }
           @if (shouldShowSpecialistSectionsAfterTest()) {
             <ng-container
               [ngTemplateOutlet]="specialistSections"
