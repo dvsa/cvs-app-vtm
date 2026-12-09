@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { DefectGETRequiredStandards } from '@dvsa/cvs-type-definitions/types/required-standards/defects/get';
+import { EUVehicleCategory } from '@dvsa/cvs-type-definitions/types/v3/tech-record/enums/euVehicleCategory.enum.js';
 import { provideMockStore } from '@ngrx/store/testing';
 import { HttpService } from '@services/http/http.service';
 import { UserService } from '@services/user-service/user-service';
@@ -122,7 +123,7 @@ describe('Required standards management', () => {
 	});
 
 	it('merges identical basic and normal records without conflating section numbers', () => {
-		const result = mergeRequiredStandardSections(fixtureData);
+		const result = mergeRequiredStandardSections([fixtureData]);
 		expect(result.map((section) => section.sectionNumber)).toEqual(['01', '1']);
 		expect(result[0].requiredStandards.map((item) => item.refCalculation)).toEqual(['01.1', '01.2']);
 		expect(fixtureData.basic[0].requiredStandards).toHaveLength(1);
@@ -142,20 +143,20 @@ describe('Required standards management', () => {
 			})
 		);
 		const harness = await RouterTestingHarness.create();
-		await harness.navigateByUrl(`${base}?category=m1`, component);
+		await harness.navigateByUrl(base, component);
 		const page = harness.routeNativeElement as HTMLElement;
 		const numbers = Array.from(page.querySelectorAll('tbody tr th')).map((cell) => cell.textContent?.trim());
 		expect(numbers).toEqual(['2', '02', '02A', '02B', '10', '10A', 'GC', 'undefined']);
-		expect(page.querySelector(`a[href="${base}/m1/02"]`)).toBeTruthy();
+		expect(page.querySelector(`a[href^="${base}/all/02?"]`)).toBeTruthy();
 	});
 
-	it('browses and filters sections and standards for the selected category', async () => {
+	it('browses and filters all sections and standards without selecting a category', async () => {
 		const harness = await RouterTestingHarness.create();
-		const page = await harness.navigateByUrl(`${base}?category=m1`, component);
+		const page = await harness.navigateByUrl(base, component);
 		expect(fetch).toHaveBeenCalledWith('m1');
 		expect(harness.routeNativeElement?.textContent).toContain('Brakes');
 		expect(
-			harness.routeNativeElement?.querySelector('a[href="/reference-data/required-standards/m1/01"]')
+			harness.routeNativeElement?.querySelector('a[href^="/reference-data/required-standards/all/01?"]')
 		).toBeTruthy();
 		page.search.setValue('lights');
 		page.activeSearch.set(page.search.value);
@@ -166,30 +167,22 @@ describe('Required standards management', () => {
 		expect(harness.routeNativeElement?.textContent).toContain('Check the brake');
 		expect(harness.routeNativeElement?.textContent).toContain('Check the wheel');
 		expect(
-			harness.routeNativeElement?.querySelector('a[href="/reference-data/required-standards/m1/01/01.1/amend"]')
+			harness.routeNativeElement?.querySelector('a[href^="/reference-data/required-standards/all/01/01.1/amend?"]')
 		).toBeTruthy();
 	});
 
 	it('searches and clears both lists using the icon toolbar', async () => {
 		const harness = await RouterTestingHarness.create();
 		for (const [url, type, term, matching, excluded, createUrl, deletedUrl] of [
-			[
-				`${base}?category=m1`,
-				'sections',
-				'lights',
-				'Lights',
-				'Brakes',
-				`${base}/create?category=m1`,
-				`${base}/deleted-items?category=m1`,
-			],
+			[base, 'sections', 'lights', 'Lights', 'Brakes', `${base}/create`, `${base}/deleted-items`],
 			[
 				`${base}/m1/01`,
 				'standards',
 				'wheel',
 				'Check the wheel',
 				'Check the brake',
-				`${base}/m1/01/create`,
-				`${base}/m1/01/deleted-items`,
+				`${base}/all/01/create?description=Brakes`,
+				`${base}/all/01/deleted-items?description=Brakes`,
 			],
 		]) {
 			const componentInstance = await harness.navigateByUrl(url, component);
@@ -211,68 +204,107 @@ describe('Required standards management', () => {
 		}
 	});
 
-	it('loads the category chosen in the selector', async () => {
+	it('loads all categories by default and has no category selector', async () => {
 		const harness = await RouterTestingHarness.create();
 		await harness.navigateByUrl(base, component);
-		expect(fetch).not.toHaveBeenCalled();
 		const page = harness.routeNativeElement as HTMLElement;
-		const category = page.querySelector<HTMLSelectElement>('#category');
-		if (!category) throw new Error('Category selector not found');
-		category.value = 'l1e-a';
-		category.dispatchEvent(new Event('change'));
-		harness.detectChanges();
-		page.querySelector<HTMLButtonElement>('button#show-sections')?.click();
-		await harness.fixture.whenStable();
-		harness.detectChanges();
-		expect(fetch).toHaveBeenCalledWith('l1e-a');
-		expect(harness.routeNativeElement?.textContent).toContain('Brakes');
-	});
-
-	it('shows section actions with search after selecting a category and passes it to create', async () => {
-		const harness = await RouterTestingHarness.create();
-		await harness.navigateByUrl(base, component);
-		let page = harness.routeNativeElement as HTMLElement;
-		expect(page.querySelector('.govuk-warning-text')?.textContent).toContain('You must select an EU vehicle category');
-		expect(page.querySelector('#section-search')).toBeNull();
-		expect(page.querySelector('.add-delete-buttons')).toBeNull();
-		const category = page.querySelector<HTMLSelectElement>('#category');
-		if (!category) throw new Error('Category selector not found');
-		category.value = 'l1e-a';
-		category.dispatchEvent(new Event('change'));
-		harness.detectChanges();
-		page.querySelector<HTMLButtonElement>('button#show-sections')?.click();
-		await harness.fixture.whenStable();
-		harness.detectChanges();
-		page = harness.routeNativeElement as HTMLElement;
-		expect(page.querySelector('.govuk-warning-text')).toBeNull();
+		expect(fetch.mock.calls.map(([category]) => category)).toEqual(Object.values(EUVehicleCategory));
+		expect(page.querySelector('#category')).toBeNull();
+		expect(page.querySelector('#show-sections')).toBeNull();
+		expect(page.textContent).toContain('Brakes');
 		expect(page.querySelector('#section-search')).toBeTruthy();
-		expect(page.querySelector('thead')?.textContent).toContain('EU cat.');
-		expect(page.querySelector('tbody')?.textContent).toContain('L1E-A');
-		const create = page.querySelector<HTMLAnchorElement>(`.add-delete-buttons a[href="${base}/create?category=l1e-a"]`);
-		expect(create).toBeTruthy();
-		create?.click();
-		await harness.fixture.whenStable();
-		harness.detectChanges();
-		const created = harness.routeDebugElement?.componentInstance as RequiredStandardsManagementComponent;
-		expect(created.sectionForm.controls.euVehicleCategory.value).toBe('l1e-a');
-		expect(
-			(harness.routeNativeElement as HTMLElement).querySelector('a.govuk-button--secondary')?.getAttribute('href')
-		).toBe(`${base}?category=l1e-a`);
+		expect(page.querySelector(`.add-delete-buttons a[href="${base}/create"]`)).toBeTruthy();
 	});
 
-	it('does not show stale section results when the category selection changes', async () => {
+	it('combines shared records across manuals and retains category and inspection variants', async () => {
+		const otherManual: DefectGETRequiredStandards = {
+			euVehicleCategories: ['n1', 'n2'] as DefectGETRequiredStandards['euVehicleCategories'],
+			basic: [
+				{
+					...fixtureData.basic[0],
+					requiredStandards: [
+						{ ...standard, inspectionTypes: ['normal', 'basic'] },
+						{ ...standard, inspectionTypes: ['basic'] },
+						{ ...standard, requiredStandard: 'Different brake requirement' },
+					],
+				},
+			],
+			normal: [],
+		};
+		fetch.mockImplementation((category: string) => of(category === 'm1' ? fixtureData : otherManual));
 		const harness = await RouterTestingHarness.create();
-		await harness.navigateByUrl(`${base}?category=m1`, component);
-		const page = harness.routeNativeElement as HTMLElement;
-		const category = page.querySelector<HTMLSelectElement>('#category');
-		if (!category) throw new Error('Category selector not found');
-		category.value = 'n1';
-		category.dispatchEvent(new Event('change'));
-		harness.detectChanges();
-		expect(page.querySelector('#section-search')).toBeNull();
-		expect(page.querySelector('.add-delete-buttons')).toBeNull();
-		expect(page.querySelector('table')).toBeNull();
-		expect(page.textContent).toContain('Select Show sections');
+		await harness.navigateByUrl(base, component);
+		expect(harness.routeNativeElement?.querySelector('tbody')?.textContent).toContain('M1, N1, N2');
+		const list = await harness.navigateByUrl(`${base}/all/01?description=Brakes`, component);
+		expect(list.section()?.requiredStandards).toHaveLength(4);
+		const shared = list.section()?.requiredStandards.find((item) => item.refCalculation === '01.2');
+		expect(shared?.euVehicleCategories).toEqual(['m1']);
+		const rows = Array.from(harness.routeNativeElement?.querySelectorAll('tbody tr') ?? []);
+		expect(rows[0].textContent).toContain('M1, N1, N2');
+		expect(rows[0].textContent).toContain('Basic, Normal');
+		expect(rows[2].textContent).toContain('N1, N2');
+		expect(rows[2].textContent).not.toContain('Normal');
+		const links = rows.map((row) => row.querySelector('a')?.getAttribute('href'));
+		for (const index of [0, 2, 3]) {
+			const amend = links[index];
+			if (!amend) throw new Error('Amend link not found');
+			const edit = await harness.navigateByUrl(amend, component);
+			expect(edit.standardForm.controls.euVehicleCategories.value).toEqual(
+				index === 0 ? ['m1', 'n1', 'n2'] : ['n1', 'n2']
+			);
+			expect(edit.standardForm.controls.requiredStandard.value).toBe(
+				index === 3 ? 'Different brake requirement' : standard.requiredStandard
+			);
+			expect(edit.standardForm.controls.basicInspection.value).toBe(true);
+			expect(edit.standardForm.controls.normalInspection.value).toBe(index !== 2);
+			const cancel = harness.routeNativeElement?.querySelector('a.govuk-button--secondary')?.getAttribute('href');
+			expect(cancel).toBe(`${base}/all/01?description=Brakes`);
+		}
+		expect(fixtureData.basic[0].requiredStandards[0]).not.toHaveProperty('euVehicleCategories');
+	});
+
+	it('opens sections with the same number but different descriptions independently', async () => {
+		fetch.mockReturnValue(
+			of({
+				...fixtureData,
+				normal: [
+					...fixtureData.normal,
+					{ sectionNumber: '01', sectionDescription: 'Other brakes', requiredStandards: [] },
+				],
+			})
+		);
+		const harness = await RouterTestingHarness.create();
+		await harness.navigateByUrl(base, component);
+		const links = Array.from(
+			harness.routeNativeElement?.querySelectorAll<HTMLAnchorElement>(`a[href^="${base}/all/01?"]`) ?? []
+		).map((link) => link.getAttribute('href'));
+		expect(links).toHaveLength(2);
+		for (const [index, url] of links.entries()) {
+			if (!url) throw new Error('Section link not found');
+			const list = await harness.navigateByUrl(url, component);
+			expect(list.section()?.sectionDescription).toBe(index === 0 ? 'Brakes' : 'Other brakes');
+			expect(harness.routeNativeElement?.querySelector('[role="alert"]')).toBeNull();
+		}
+	});
+
+	it('offers independently selectable EU categories on section and standard forms', async () => {
+		const harness = await RouterTestingHarness.create();
+		for (const url of [`${base}/m1/01/amend`, `${base}/m1/01/01.1/amend`]) {
+			const instance = await harness.navigateByUrl(url, component);
+			const page = harness.routeNativeElement as HTMLElement;
+			const group = page.querySelector('govuk-checkbox-group');
+			expect(group?.querySelector('legend')?.textContent).toContain('Applicable EU vehicle categories');
+			expect(group?.querySelectorAll('input[type="checkbox"]')).toHaveLength(18);
+			const m1 = group?.querySelector<HTMLInputElement>('#euVehicleCategories-m1-checkbox');
+			const n1 = group?.querySelector<HTMLInputElement>('#euVehicleCategories-n1-checkbox');
+			expect(m1?.checked).toBe(true);
+			expect(n1?.checked).toBe(false);
+			n1?.click();
+			const form = instance.mode === 'section-amend' ? instance.sectionForm : instance.standardForm;
+			expect(form.controls.euVehicleCategories.value).toEqual(['m1', 'n1']);
+			m1?.click();
+			expect(form.controls.euVehicleCategories.value).toEqual(['n1']);
+		}
 	});
 
 	it('rejects an unrecognised category on the section create page', async () => {
@@ -287,21 +319,22 @@ describe('Required standards management', () => {
 		const harness = await RouterTestingHarness.create();
 		await harness.navigateByUrl(`${base}?category=m1`, component);
 		const page = harness.routeNativeElement as HTMLElement;
-		expect(page.querySelector(`a[href="${base}/create?category=m1"]`)).toBeNull();
-		expect(page.querySelector(`a[href="${base}/m1/01/amend"]`)).toBeNull();
-		expect(page.querySelector(`a[href="${base}/m1/01"]`)).not.toBeNull();
+		expect(page.querySelector(`a[href="${base}/create"]`)).toBeNull();
+		expect(page.querySelector(`a[href^="${base}/all/01/amend?"]`)).toBeNull();
+		expect(page.querySelector(`a[href^="${base}/all/01?"]`)).not.toBeNull();
 	});
 
 	it('preserves section number strings and prepopulates inspection flags on amend', async () => {
 		const harness = await RouterTestingHarness.create();
 		const sectionPage = await harness.navigateByUrl(`${base}/m1/01/amend`, component);
 		expect(sectionPage.sectionForm.getRawValue()).toEqual({
-			euVehicleCategory: 'm1',
+			euVehicleCategories: ['m1'],
 			sectionNumber: '01',
 			sectionDescription: 'Brakes',
 		});
 		const standardPage = await harness.navigateByUrl(`${base}/m1/01/01.2/amend`, component);
 		expect(standardPage.standardForm.getRawValue()).toEqual({
+			euVehicleCategories: ['m1'],
 			rsNumber: '2',
 			requiredStandard: 'Check the wheel',
 			refCalculation: '01.2',
@@ -358,6 +391,7 @@ describe('Required standards management', () => {
 		expect(sectionPage.sectionForm.controls.sectionNumber.value).toBe('');
 		const standardPage = await harness.navigateByUrl(`${base}/m1/01/create`, component);
 		expect(standardPage.standardForm.getRawValue()).toEqual({
+			euVehicleCategories: [],
 			rsNumber: '',
 			requiredStandard: '',
 			refCalculation: '',
@@ -391,6 +425,43 @@ describe('Required standards management', () => {
 		}
 	});
 
+	it.each([
+		[`${base}/m1/01/create`, ''],
+		[`${base}/m1/01/01.2/amend`, '01.2'],
+	])('calculates a hidden reference from the standard number at %s', async (url, initialRef) => {
+		const harness = await RouterTestingHarness.create();
+		const instance = await harness.navigateByUrl(url, component);
+		const page = harness.routeNativeElement as HTMLElement;
+		expect(page.querySelector('#refCalculation')).toBeNull();
+		expect(page.querySelector('[formControlName="refCalculation"]')).toBeNull();
+		expect(instance.standardForm.getRawValue().refCalculation).toBe(initialRef);
+		const reference = page.querySelector('govuk-form-group-input[formControlName="rsNumber"]');
+		expect(reference?.querySelector('label')?.textContent).toContain('Reference');
+		expect(reference?.querySelector('.govuk-input__prefix')?.textContent?.trim()).toBe('01.');
+		expect(reference?.querySelector('label .govuk-visually-hidden')?.textContent).toContain('Section 01.');
+		const number = page.querySelector<HTMLInputElement>('input#rsNumber');
+		if (!number) throw new Error('Required standard number input not found');
+		for (const [value, expected] of [
+			['12', '01.12'],
+			['', ''],
+			['3', '01.3'],
+		]) {
+			number.value = value;
+			number.dispatchEvent(new Event('input'));
+			harness.detectChanges();
+			expect(instance.standardForm.getRawValue().refCalculation).toBe(expected);
+		}
+	});
+
+	it('recalculates the reference when navigating to another section while creating', async () => {
+		const harness = await RouterTestingHarness.create();
+		const instance = await harness.navigateByUrl(`${base}/m1/01/create`, component);
+		instance.standardForm.controls.rsNumber.setValue('7');
+		const next = await harness.navigateByUrl(`${base}/m1/1/create`, component);
+		expect(next.standardForm.getRawValue().refCalculation).toBe('1.7');
+		expect(harness.routeNativeElement?.querySelector('.govuk-input__prefix')?.textContent?.trim()).toBe('1.');
+	});
+
 	it('shows delete previews and clearly disables unsupported deletion', async () => {
 		const harness = await RouterTestingHarness.create();
 		await harness.navigateByUrl(`${base}/m1/01/delete`, component);
@@ -401,7 +472,7 @@ describe('Required standards management', () => {
 		expect(harness.routeNativeElement?.textContent).toContain('Check the brake');
 		expect(harness.routeNativeElement?.querySelector<HTMLButtonElement>('button#confirm-delete')?.disabled).toBe(true);
 		expect(
-			harness.routeNativeElement?.querySelector('a[href="/reference-data/required-standards/m1/01"]')?.textContent
+			harness.routeNativeElement?.querySelector('a[href^="/reference-data/required-standards/all/01?"]')?.textContent
 		).toContain('Cancel');
 	});
 
@@ -415,10 +486,14 @@ describe('Required standards management', () => {
 	);
 
 	it('reports request failures and permits retry', async () => {
-		fetch.mockReturnValueOnce(throwError(() => new Error('unavailable'))).mockReturnValue(of(fixtureData));
+		fetch.mockImplementation((category: string) =>
+			category === 'n1' ? throwError(() => new Error('unavailable')) : of(fixtureData)
+		);
 		const harness = await RouterTestingHarness.create();
 		const page = await harness.navigateByUrl(`${base}?category=m1`, component);
 		expect(harness.routeNativeElement?.textContent).toContain('could not be loaded');
+		expect(harness.routeNativeElement?.querySelector('table')).toBeNull();
+		fetch.mockReturnValue(of(fixtureData));
 		page.load();
 		harness.detectChanges();
 		expect(harness.routeNativeElement?.textContent).toContain('Brakes');
@@ -440,15 +515,18 @@ describe('Required standards management', () => {
 		expect(harness.routeNativeElement?.textContent).not.toContain('Try again');
 	});
 
-	it('ignores a stale request after changing vehicle category', async () => {
+	it('ignores stale requests after reloading the combined list', async () => {
 		const first = new Subject<DefectGETRequiredStandards>();
 		const second = new Subject<DefectGETRequiredStandards>();
-		fetch.mockReturnValueOnce(first).mockReturnValueOnce(second);
+		fetch.mockReturnValue(first);
 		const harness = await RouterTestingHarness.create();
-		await harness.navigateByUrl(`${base}?category=m1`, component);
-		await harness.navigateByUrl(`${base}?category=n1`, component);
+		const instance = await harness.navigateByUrl(base, component);
+		fetch.mockReturnValue(second);
+		instance.load();
 		second.next(fixtureData);
+		second.complete();
 		first.next({ ...fixtureData, basic: [], normal: [] });
+		first.complete();
 		harness.detectChanges();
 		expect(harness.routeNativeElement?.textContent).toContain('Brakes');
 	});
