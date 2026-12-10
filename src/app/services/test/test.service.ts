@@ -250,6 +250,11 @@ export class TestService {
 		return this.isSpecialistGroup1() && this.isPassOrPrs() && this.certificateNumberRules().visible;
 	});
 
+	readonly secondaryCertificateNumberVisible = computed(() => {
+		if (!this.isSpecialistGroup4()) return false;
+		return this.isPass() || this.isAbandon();
+	});
+
 	readonly hasOdometer = computed(() => {
 		return !this.isTrl();
 	});
@@ -324,6 +329,7 @@ export class TestService {
 					...TEST_TYPES_GROUP2,
 					...TEST_TYPES_GROUP3_4_8,
 					...TEST_TYPES_GROUP1_SPEC_TEST,
+					...TEST_TYPES_GROUP4_SPEC_TEST,
 					...TEST_TYPES_GROUP15_16,
 				].includes(testTypeId);
 			case VehicleTypes.HGV:
@@ -490,6 +496,21 @@ export class TestService {
 			const number = value();
 			return number && !ALPHANUMERIC.test(number)
 				? patternError(ALPHANUMERIC, { message: 'Certificate number must be alphanumeric' })
+				: undefined;
+		});
+
+		hidden(testType.secondaryCertificateNumber, { when: () => !this.secondaryCertificateNumberVisible() });
+		required(testType.secondaryCertificateNumber, {
+			when: () => this.mode() !== Modes.ABANDON && this.isSpecialistGroup4() && this.isPass(),
+			message: 'Secondary certificate number is required',
+		});
+		validate(testType.secondaryCertificateNumber, ({ value }) => {
+			const number = value();
+			if (number && !ALPHANUMERIC.test(number)) {
+				return patternError(ALPHANUMERIC, { message: 'Secondary certificate number must be alphanumeric' });
+			}
+			return number && number.length > 20
+				? maxLengthError(20, { message: 'Secondary certificate number must be less than or equal to 20 characters' })
 				: undefined;
 		});
 

@@ -88,6 +88,9 @@ export class TestComponent implements OnInit {
 		if (this.testService.isSpecialistGroup1()) {
 			return PASS_FAIL_PRS_OPTIONS;
 		}
+		if (this.testService.isSpecialistGroup4()) {
+			return PASS_FAIL_PRS_OPTIONS;
+		}
 		return PASS_FAIL_OPTIONS;
 	});
 

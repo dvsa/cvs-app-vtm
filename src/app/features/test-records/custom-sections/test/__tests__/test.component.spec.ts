@@ -1097,6 +1097,45 @@ describe('TestComponent', () => {
 		});
 	});
 
+	describe('specialist group 4', () => {
+		const setTestResult = (testResult: TestResults) => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType: 'psv',
+				testTypes: [{ testTypeId: '147', testResult }],
+			} as TestResultSchema);
+			store.refreshState();
+		};
+
+		it('shows pass, fail and PRS options when creating', () => {
+			setTestResult(TestResults.PASS);
+			expect(component.testService.isSpecialistGroup4()).toBe(true);
+			expect(component.resultOptions().map((option) => option.value)).toEqual(['pass', 'fail', 'prs']);
+		});
+
+		it('shows and requires the secondary certificate number only for a pass', () => {
+			setTestResult(TestResults.PASS);
+			expect(component.testService.testType.secondaryCertificateNumber().hidden()).toBe(false);
+
+			component.testService.testType.secondaryCertificateNumber().value.set(null);
+			expect(component.testService.testType.secondaryCertificateNumber().valid()).toBe(false);
+
+			setTestResult(TestResults.FAIL);
+			expect(component.testService.testType.secondaryCertificateNumber().hidden()).toBe(true);
+		});
+
+		it('shows the secondary certificate number for abandon amendments', () => {
+			component.testService.initialMode.set(Modes.AMEND);
+			component.testService.mode.set(Modes.AMEND);
+			setTestResult(TestResults.ABANDONED);
+			expect(component.testService.testType.secondaryCertificateNumber().hidden()).toBe(false);
+		});
+
+		it('keeps the seatbelt section applicable for the PSV group 4 test', () => {
+			setTestResult(TestResults.PASS);
+			expect(component.testService.seatbeltApplicable()).toBe(true);
+		});
+	});
+
 	describe('specialist group 1 (IVA/MSVA)', () => {
 		const setTestResult = (testType: Partial<TestResultSchema['testTypes'][0]>, vehicleType = 'psv') => {
 			store.overrideSelector(toEditOrNotToEdit, {

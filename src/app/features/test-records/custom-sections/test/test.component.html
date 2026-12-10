@@ -111,6 +111,18 @@
       <ng-container [ngTemplateOutlet]="certificateNumberField" />
     }
 
+    @if (!testType.secondaryCertificateNumber().hidden()) {
+      <!-- Secondary certificate number -->
+      <govuk-form-group-input
+        label="Secondary certificate number"
+        [formField]="testType.secondaryCertificateNumber"
+        [width]="FormNodeWidth.XXXL"
+        appToUppercase
+        appNoSpace
+        appTrimWhitespace
+      ></govuk-form-group-input>
+    }
+
     @if (
       !testType.testExpiryDate().hidden() && testService.mode() === Modes.EDIT
     ) {
@@ -492,6 +504,22 @@
               >
                 {{
                   testResult.testTypes[0].certificateNumber | defaultNullOrEmpty
+                }}
+              </td>
+            </tr>
+          }
+          @if (!testType.secondaryCertificateNumber().hidden()) {
+            <tr class="govuk-table__row">
+              <td class="govuk-table__header" style="width: 30%">
+                Secondary certificate number:
+              </td>
+              <td
+                class="govuk-table__cell whitespace-pre-line overflow-anywhere"
+                id="test-secondaryCertificateNumber"
+              >
+                {{
+                  testResult.testTypes[0].secondaryCertificateNumber
+                    | defaultNullOrEmpty
                 }}
               </td>
             </tr>

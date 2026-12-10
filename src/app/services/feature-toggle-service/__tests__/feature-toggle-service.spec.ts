@@ -82,5 +82,10 @@ describe('feature toggle service', () => {
 			// '1' is in TEST_TYPES_GROUP1.
 			expect(service.shouldUseV2TestResults('1')).toBe(true);
 		});
+
+		it('should return true for specialist group 4 test type 147 when the flag is enabled', () => {
+			store.overrideSelector(selectFeatureFlags, { testresultcreate: { enabled: true } });
+			expect(service.shouldUseV2TestResults('147')).toBe(true);
+		});
 	});
 });
