@@ -26,6 +26,18 @@
       ></govuk-form-group-input>
     </ng-template>
 
+    <ng-template #secondaryCertificateNumberField>
+      @if (!testType.secondaryCertificateNumber().hidden()) {
+        <!-- Secondary certificate number -->
+        <govuk-form-group-input
+          [label]="testService.secondaryCertificateNumberLabel()"
+          [hint]="testService.isCreateFlow() ? 'COIF Certificate number' : ''"
+          [formField]="testType.secondaryCertificateNumber"
+          [width]="testService.isCreateFlow() ? undefined : FormNodeWidth.XL"
+        ></govuk-form-group-input>
+      }
+    </ng-template>
+
     <ng-template #abandonFields>
       @if (!testType.reasonForAbandoning().hidden()) {
         <!-- Reason for abandoning -->
@@ -38,7 +50,7 @@
 
         <!-- Addition details for abandoning -->
         <govuk-form-group-textarea
-          label="Additional notes for abandoning"
+          label="Additional details for abandoning"
           [formField]="testType.additionalCommentsForAbandon"
         ></govuk-form-group-textarea>
       }
@@ -56,7 +68,11 @@
       <govuk-form-group-date
         mode="iso-date"
         label="Test Date"
-        [formField]="testType.testTypeStartTimestamp"
+        [formField]="
+          testService.isSpecialistGroup2()
+            ? form.testStartTimestamp
+            : testType.testTypeStartTimestamp
+        "
       ></govuk-form-group-date>
 
       <!-- Test code -->
@@ -111,6 +127,10 @@
       <ng-container [ngTemplateOutlet]="certificateNumberField" />
     }
 
+    @if (testService.mode() === Modes.EDIT) {
+      <ng-container [ngTemplateOutlet]="secondaryCertificateNumberField" />
+    }
+
     @if (
       !testType.testExpiryDate().hidden() && testService.mode() === Modes.EDIT
     ) {
@@ -135,6 +155,41 @@
 
         @if (!testType.certificateNumber().hidden()) {
           <ng-container [ngTemplateOutlet]="certificateNumberField" />
+        }
+      } @else if (testService.isSpecialistGroup2()) {
+        <!-- COIF tests follow the dynamic form order: abandon details, description, secondary certificate number -->
+        <ng-container [ngTemplateOutlet]="abandonFields" />
+
+        <!-- Test description -->
+        <govuk-form-group-input
+          label="Description"
+          [formField]="testType.testTypeName"
+        ></govuk-form-group-input>
+
+        <ng-container [ngTemplateOutlet]="secondaryCertificateNumberField" />
+
+        <!-- Test number -->
+        <govuk-form-group-input
+          label="Test Number"
+          [formField]="testType.testNumber"
+        ></govuk-form-group-input>
+
+        @if (!testType.testExpiryDate().hidden()) {
+          <!-- Expiry Date -->
+          <govuk-form-group-date
+            mode="iso-date"
+            label="Expiry Date"
+            [formField]="testType.testExpiryDate"
+          ></govuk-form-group-date>
+        }
+
+        @if (!testType.testAnniversaryDate().hidden()) {
+          <!-- Anniversary date -->
+          <govuk-form-group-date
+            mode="iso-date"
+            label="Anniversary date"
+            [formField]="testType.testAnniversaryDate"
+          ></govuk-form-group-date>
         }
       } @else {
         <!-- Test description -->
@@ -191,7 +246,9 @@
         }
       }
 
-      @if (testService.isSpecialistGroup1()) {
+      @if (
+        testService.isSpecialistGroup1() || testService.isSpecialistGroup2()
+      ) {
         <!-- Test start date and time -->
         <govuk-form-group-date
           mode="iso"
@@ -425,7 +482,9 @@
             </tr>
             <!-- IVA/MSVA tests show the abandon details straight after the test code -->
             @if (
-              testService.isSpecialistGroup1() || testService.isGroup15And16()
+              testService.isSpecialistGroup1() ||
+              testService.isSpecialistGroup2() ||
+              testService.isGroup15And16()
             ) {
               <ng-container [ngTemplateOutlet]="abandonRows" />
             }
@@ -492,6 +551,22 @@
               >
                 {{
                   testResult.testTypes[0].certificateNumber | defaultNullOrEmpty
+                }}
+              </td>
+            </tr>
+          }
+          @if (!testType.secondaryCertificateNumber().hidden()) {
+            <tr class="govuk-table__row">
+              <td class="govuk-table__header" style="width: 30%">
+                {{ testService.secondaryCertificateNumberLabel() }}:
+              </td>
+              <td
+                class="govuk-table__cell whitespace-pre-line overflow-anywhere"
+                id="test-secondaryCertificateNumber"
+              >
+                {{
+                  testResult.testTypes[0].secondaryCertificateNumber
+                    | defaultNullOrEmpty
                 }}
               </td>
             </tr>
@@ -570,7 +645,9 @@
               </tr>
             }
             @if (
-              !testService.isSpecialistGroup1() && !testService.isGroup15And16()
+              !testService.isSpecialistGroup1() &&
+              !testService.isSpecialistGroup2() &&
+              !testService.isGroup15And16()
             ) {
               <ng-container [ngTemplateOutlet]="abandonRows" />
             }

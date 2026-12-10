@@ -222,7 +222,15 @@ export class TestRecordV2Component implements OnInit {
 	}
 
 	private setGlobalErrors(errors: GlobalError[]): void {
+		// Like the dynamic form, COIF custom defect errors are listed after the rest of the page's errors.
+		const customDefectsLast = this.testService.isSpecialistGroup2();
 		errors.sort((a, b) => {
+			if (customDefectsLast) {
+				const defectA = TestRecordV2Component.isCustomDefectError(a);
+				const defectB = TestRecordV2Component.isCustomDefectError(b);
+				if (defectA !== defectB) return defectA ? 1 : -1;
+			}
+
 			const elA = a.anchorLink ? this.document.getElementById(a.anchorLink) : null;
 			const elB = b.anchorLink ? this.document.getElementById(b.anchorLink) : null;
 
@@ -239,6 +247,10 @@ export class TestRecordV2Component implements OnInit {
 		});
 
 		this.globalErrorService.setErrors(errors);
+	}
+
+	private static isCustomDefectError(error: GlobalError): boolean {
+		return /^(referenceNumber|defectName|defectNotes)-\d+$/.test(error.anchorLink ?? '');
 	}
 
 	private static hasDocumentPosition(position: number, flag: number): boolean {
