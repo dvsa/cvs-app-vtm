@@ -1317,7 +1317,7 @@ describe('TestComponent', () => {
 				field().markAsTouched();
 				fixture.detectChanges();
 
-				const message = 'Secondary certificate number required with Result';
+				const message = 'Secondary certificate number is required with Result';
 				expect(fixture.nativeElement.querySelector('#secondaryCertificateNumber-error')?.textContent).toContain(
 					message
 				);
@@ -1335,6 +1335,11 @@ describe('TestComponent', () => {
 					setTestResult(result);
 					component.testService.testType.testResult().value.set(result);
 					expect(field().errors()).toEqual([]);
+					setTestResult(TestResults.PASS);
+					component.testService.testType.testResult().value.set(TestResults.PASS);
+					expect(field().errors()).toEqual(
+						expect.arrayContaining([expect.objectContaining({ kind: 'required', message })])
+					);
 				}
 			}
 		);
