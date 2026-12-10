@@ -1209,6 +1209,55 @@ describe('TestComponent', () => {
 			expect(new Date(value.testEndTimestamp as string).getHours()).toBe(13);
 		});
 
+		it('keeps test date and start time label targets and validation anchors distinct', () => {
+			component.testService.initialMode.set(Modes.AMEND);
+			component.testService.mode.set(Modes.AMEND);
+			setTestResult(TestResults.PASS);
+			component.testService.testType.testTypeStartTimestamp().value.set(null);
+			fixture.detectChanges();
+
+			const element = fixture.nativeElement as HTMLElement;
+			for (const prefix of ['testDate', 'testTypeStartTimestamp']) {
+				for (const part of ['day', 'month', 'year']) {
+					const id = `${prefix}-${part}`;
+					const inputs = element.querySelectorAll<HTMLInputElement>(`input[id="${id}"]`);
+					const labels = element.querySelectorAll<HTMLLabelElement>(`label[for="${id}"]`);
+					expect(inputs.length).toBe(1);
+					expect(labels.length).toBe(1);
+					expect(labels[0].parentElement?.querySelector('input')).toBe(inputs[0]);
+				}
+			}
+			expect(
+				TestBed.inject(GlobalErrorService).extractSignalFormErrors(
+					component.testService.form,
+					component.testService.errorAnchor
+				)
+			).toEqual(
+				expect.arrayContaining([
+					expect.objectContaining({
+						error: 'Test start date and time is required',
+						anchorLink: 'testTypeStartTimestamp',
+					}),
+				])
+			);
+			expect(
+				element.querySelector('#testTypeStartTimestamp')?.querySelector('#testTypeStartTimestamp-day')
+			).toBeTruthy();
+		});
+
+		it('keeps the existing test date ID for other groups', () => {
+			component.testService.initialMode.set(Modes.AMEND);
+			component.testService.mode.set(Modes.AMEND);
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType: 'psv',
+				testTypes: [{ testTypeId: '1', testResult: TestResults.PASS }],
+			} as TestResultSchema);
+			store.refreshState();
+			fixture.detectChanges();
+			expect(fixture.nativeElement.querySelector('#testDate-day')).toBeNull();
+			expect(fixture.nativeElement.querySelector('#testTypeStartTimestamp-day')).toBeTruthy();
+		});
+
 		it.each([
 			[TestResults.PASS, true, 'Cannot pass test when defects are present'],
 			[TestResults.FAIL, false, 'Cannot fail test when no defects are present'],
