@@ -77,6 +77,14 @@ describe('feature toggle service', () => {
 			}
 		);
 
+		it.each(['142', '146', '175', '177'])(
+			'should return true for specialist group 2 COIF test type %s when the flag is enabled',
+			(testTypeId) => {
+				store.overrideSelector(selectFeatureFlags, { testresultcreate: { enabled: true } });
+				expect(service.shouldUseV2TestResults(testTypeId)).toBe(true);
+			}
+		);
+
 		it('should return true for a test type from an already-supported group when the flag is enabled', () => {
 			store.overrideSelector(selectFeatureFlags, { testresultcreate: { enabled: true } });
 			// '1' is in TEST_TYPES_GROUP1.

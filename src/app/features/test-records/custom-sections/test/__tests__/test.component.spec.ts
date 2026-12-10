@@ -144,6 +144,158 @@ describe('TestComponent', () => {
 		expect(component.testService.testType.reapplicationDate().errors()).toEqual([]);
 	});
 
+	describe('specialist group 2 (COIF)', () => {
+		const useCoifTest = (mode: Modes, testResult: TestResults, extra: Record<string, unknown> = {}) => {
+			const value = {
+				vehicleType: 'psv',
+				testTypes: [{ testTypeId: '142', testResult, customDefects: [], ...extra }],
+			} as unknown as TestResultSchema;
+			store.overrideSelector(toEditOrNotToEdit, value);
+			store.refreshState();
+			component.testService.patch(value);
+			component.testService.initialMode.set(mode);
+			component.testService.mode.set(mode);
+			fixture.detectChanges();
+		};
+
+		it.each(['142', '146', '175', '177'])('shows the contingency test fields for test %s', (testTypeId) => {
+			useCoifTest(Modes.EDIT, TestResults.PASS, { testTypeId });
+			const testType = component.testService.testType;
+
+			expect(testType.testResult().hidden()).toBe(false);
+			expect(testType.testTypeName().hidden()).toBe(false);
+			expect(testType.testTypeName().disabled()).toBe(true);
+			expect(testType.prohibitionIssued().hidden()).toBe(false);
+			expect(testType.secondaryCertificateNumber().hidden()).toBe(false);
+			expect(testType.certificateNumber().hidden()).toBe(true);
+			expect(testType.centralDocs.issueRequired().hidden()).toBe(true);
+			expect(testType.testExpiryDate().hidden()).toBe(true);
+			expect(testType.testAnniversaryDate().hidden()).toBe(true);
+			expect(testType.reapplicationDate().hidden()).toBe(true);
+			expect(testType.defects().hidden()).toBe(true);
+			expect(testType.customDefects().hidden()).toBe(false);
+			expect(component.testService.seatbeltApplicable()).toBe(true);
+			expect(component.resultOptions().map((option) => option.value)).toEqual(['pass', 'fail', 'prs']);
+			expect(fixture.nativeElement.querySelector('#secondaryCertificateNumber')).toBeTruthy();
+			expect(fixture.nativeElement.textContent).toContain('COIF Certificate number');
+		});
+
+		it.each([TestResults.FAIL, TestResults.PRS])('hides the secondary certificate number for %s', (result) => {
+			useCoifTest(Modes.EDIT, result);
+			expect(component.testService.testType.secondaryCertificateNumber().hidden()).toBe(true);
+		});
+
+		it('validates the secondary certificate number on a pass', () => {
+			useCoifTest(Modes.EDIT, TestResults.PASS);
+			const field = component.testService.testType.secondaryCertificateNumber;
+
+			field().value.set(null);
+			expect(field().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Secondary Certificate number is required with Result' })
+			);
+			field().value.set('ABC-123');
+			expect(field().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Secondary Certificate number must be alphanumeric' })
+			);
+			field().value.set('A'.repeat(21));
+			expect(field().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Secondary Certificate number must be less than or equal to 20 characters' })
+			);
+			field().value.set('ABC123');
+			expect(field().errors()).toEqual([]);
+		});
+
+		it.each([
+			[
+				TestResults.PASS,
+				[{ referenceNumber: '1', defectName: 'a', defectNotes: 'b' }],
+				'Cannot pass test when defects are present',
+			],
+			[TestResults.FAIL, [], 'Cannot fail test when no defects are present'],
+			[TestResults.PRS, [], 'Cannot mark test as PRS when no defects are present'],
+		])('rejects a %s result that does not match the custom defects', (result, customDefects, message) => {
+			useCoifTest(Modes.EDIT, result, { customDefects });
+			expect(component.testService.testType.testResult().errors()).toContainEqual(
+				expect.objectContaining({ kind: 'invalidTestResult', message })
+			);
+		});
+
+		it('accepts a fail with custom defects', () => {
+			useCoifTest(Modes.EDIT, TestResults.FAIL, {
+				customDefects: [{ referenceNumber: '1', defectName: 'a', defectNotes: 'b' }],
+			});
+			expect(component.testService.testType.testResult().errors()).toEqual([]);
+		});
+
+		it('allows the start and end times to be amended while the test date stays read-only', () => {
+			useCoifTest(Modes.AMEND, TestResults.PASS);
+			const testType = component.testService.testType;
+
+			expect(component.resultOptions().map((option) => option.value)).toEqual(['pass', 'fail', 'prs', 'abandoned']);
+			expect(component.testService.amendAbandonDetailsEnforced()).toBe(true);
+			expect(testType.testTypeStartTimestamp().disabled()).toBe(false);
+			expect(testType.testTypeEndTimestamp().disabled()).toBe(false);
+			expect(component.testService.form.testStartTimestamp().disabled()).toBe(true);
+			expect(testType.testNumber().hidden()).toBe(false);
+			expect(fixture.nativeElement.textContent).toContain('Secondary certificate number');
+		});
+
+		it('copies the amended start time into the read-only test date', () => {
+			useCoifTest(Modes.AMEND, TestResults.PASS);
+			component.testService.testType.testTypeStartTimestamp().value.set('2024-05-01T10:00:00.000Z');
+			fixture.detectChanges();
+			expect(component.testService.form.testStartTimestamp().value()).toBe('2024-05-01T10:00:00.000Z');
+		});
+
+		it('gives the contingency secondary certificate number no fixed width, as in the dynamic form', () => {
+			useCoifTest(Modes.EDIT, TestResults.PASS);
+			const input: HTMLInputElement = fixture.nativeElement.querySelector('#secondaryCertificateNumber');
+			expect(input.className).not.toContain('govuk-input--width');
+		});
+
+		it.each([
+			[TestResults.PASS, false],
+			[TestResults.ABANDONED, false],
+			[TestResults.FAIL, true],
+			[TestResults.PRS, true],
+		])('in amendment, a %s result hides the test dates: %s', (result, hidden) => {
+			useCoifTest(Modes.AMEND, result);
+			expect(component.testService.testType.testExpiryDate().hidden()).toBe(hidden);
+			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(hidden);
+
+			component.testService.mode.set(Modes.VIEW);
+			component.testService.initialMode.set(Modes.VIEW);
+			expect(component.testService.testType.testExpiryDate().hidden()).toBe(hidden);
+		});
+
+		it('requires the test dates in amendment and limits the anniversary to 14 months after expiry', () => {
+			useCoifTest(Modes.AMEND, TestResults.ABANDONED);
+			const testType = component.testService.testType;
+
+			testType.testExpiryDate().value.set(null);
+			testType.testAnniversaryDate().value.set(null);
+			expect(testType.testExpiryDate().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Expiry Date is required' })
+			);
+			expect(testType.testAnniversaryDate().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Anniversary date is required' })
+			);
+
+			testType.testExpiryDate().value.set('2030-01-01');
+			testType.testAnniversaryDate().value.set('2031-04-01');
+			expect(testType.testAnniversaryDate().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Anniversary date must be less than 14 months after Expiry Date' })
+			);
+			testType.testAnniversaryDate().value.set('2031-02-01');
+			expect(testType.testAnniversaryDate().errors()).toEqual([]);
+		});
+
+		it('shows the secondary certificate number when viewing a pass', () => {
+			useCoifTest(Modes.VIEW, TestResults.PASS, { secondaryCertificateNumber: 'COIF123' });
+			expect(fixture.nativeElement.querySelector('#test-secondaryCertificateNumber')?.textContent).toContain('COIF123');
+		});
+	});
+
 	describe('groups 15 and 16', () => {
 		it.each([
 			['psv', '39'],
