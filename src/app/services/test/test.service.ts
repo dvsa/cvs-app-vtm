@@ -516,7 +516,7 @@ export class TestService {
 		hidden(testType.secondaryCertificateNumber, { when: () => !this.secondaryCertificateNumberVisible() });
 		required(testType.secondaryCertificateNumber, {
 			when: () => this.mode() !== Modes.ABANDON && !this.isAbandoning() && this.isSpecialistGroup4() && this.isPass(),
-			message: 'Secondary certificate number is required',
+			message: 'Secondary certificate number is required with Result',
 		});
 		validate(testType.secondaryCertificateNumber, ({ value }) => {
 			const number = value();

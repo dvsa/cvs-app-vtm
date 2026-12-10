@@ -791,7 +791,7 @@ describe('TestRecordV2Component', () => {
 			expect(testService.mode()).toBe(Modes.EDIT);
 			expect(setErrors).toHaveBeenCalledWith(
 				expect.arrayContaining([
-					expect.objectContaining({ error: 'Secondary certificate number is required' }),
+					expect.objectContaining({ error: 'Secondary certificate number is required with Result' }),
 					expect.objectContaining({ error: 'Cannot pass test when defects are present' }),
 				])
 			);

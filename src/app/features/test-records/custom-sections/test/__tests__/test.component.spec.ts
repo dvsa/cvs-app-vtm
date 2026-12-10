@@ -1306,11 +1306,56 @@ describe('TestComponent', () => {
 			expect(component.testService.testType.secondaryCertificateNumber().hidden()).toBe(true);
 		});
 
+		it.each([Modes.EDIT, Modes.AMEND])(
+			'shows the conditional certificate error inline and in the summary in %s',
+			(mode) => {
+				component.testService.initialMode.set(mode);
+				component.testService.mode.set(mode);
+				setTestResult(TestResults.PASS);
+				const field = component.testService.testType.secondaryCertificateNumber;
+				field().value.set(null);
+				field().markAsTouched();
+				fixture.detectChanges();
+
+				const message = 'Secondary certificate number required with Result';
+				expect(fixture.nativeElement.querySelector('#secondaryCertificateNumber-error')?.textContent).toContain(
+					message
+				);
+				expect(
+					TestBed.inject(GlobalErrorService).extractSignalFormErrors(
+						component.form,
+						component.testService.errorAnchor.bind(component.testService)
+					)
+				).toContainEqual(expect.objectContaining({ error: message, anchorLink: 'secondaryCertificateNumber' }));
+
+				field().value.set('CERT1');
+				expect(field().errors()).toEqual([]);
+				field().value.set(null);
+				for (const result of [TestResults.FAIL, TestResults.PRS, TestResults.ABANDONED]) {
+					setTestResult(result);
+					component.testService.testType.testResult().value.set(result);
+					expect(field().errors()).toEqual([]);
+				}
+			}
+		);
+
 		it('shows the secondary certificate number for abandon amendments', () => {
 			component.testService.initialMode.set(Modes.AMEND);
 			component.testService.mode.set(Modes.AMEND);
 			setTestResult(TestResults.ABANDONED);
 			expect(component.testService.testType.secondaryCertificateNumber().hidden()).toBe(false);
+		});
+
+		it('does not apply the group 4 certificate requirement to another specialist group', () => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType: 'psv',
+				testTypes: [{ testTypeId: '126', testResult: TestResults.PASS }],
+			} as TestResultSchema);
+			store.refreshState();
+			const field = component.testService.testType.secondaryCertificateNumber;
+			field().value.set(null);
+			expect(field().hidden()).toBe(true);
+			expect(field().errors()).toEqual([]);
 		});
 
 		it('keeps the seatbelt section applicable for the PSV group 4 test', () => {
