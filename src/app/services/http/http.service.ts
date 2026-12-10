@@ -20,6 +20,7 @@ import {
 	ResourceKey,
 } from '@models/reference-data/reference-data.model';
 import { SEARCH_TYPES } from '@models/search-types-enum';
+import { TestResultPayload } from '@models/test-results/test-result-payload.model';
 import { TestTypeInfo } from '@models/test-types/testTypeInfo';
 import { TestTypesTaxonomy } from '@models/test-types/testTypesTaxonomy';
 import { StatusCodes, V3TechRecordModel } from '@models/vehicle-tech-record.model';
@@ -590,7 +591,7 @@ export class HttpService {
 			.pipe(timeout(HttpService.TIMEOUT));
 	}
 
-	testResultsPost(body: TestResultSchema) {
+	testResultsPost(body: TestResultPayload) {
 		if (body === null || body === undefined) {
 			throw new Error('Required parameter body was null or undefined when calling testResultsPost.');
 		}
