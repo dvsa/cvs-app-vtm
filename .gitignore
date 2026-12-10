@@ -47,11 +47,6 @@ testem.log
 .reports/
 .scannerwork
 .claude/*
-!.claude/skills/
-.claude/skills/*
-!.claude/skills/dfs-migration-2/
-.claude/skills/dfs-migration-2/*
-!.claude/skills/dfs-migration-2/SKILL.md
 
 # System files
 .DS_Store
