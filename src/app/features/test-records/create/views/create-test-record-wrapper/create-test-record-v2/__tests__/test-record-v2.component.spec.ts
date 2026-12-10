@@ -769,6 +769,69 @@ describe('TestRecordV2Component', () => {
 		};
 
 		it.each([
+			[TestResults.PASS, false],
+			[TestResults.PASS, true],
+			[TestResults.FAIL, false],
+			[TestResults.PRS, false],
+		])('allows abandonment from %s with defects=%s and no certificate', (result, hasDefects) => {
+			setup(Modes.EDIT, result, hasDefects ? [defect] : []);
+			testService.testType.secondaryCertificateNumber().value.set(null);
+			component.onMarkAsAbandoned();
+			expect(testService.mode()).toBe(Modes.ABANDON);
+		});
+
+		it('restores pass certificate and defect consistency validation after cancelling abandonment', () => {
+			setup(Modes.EDIT, TestResults.PASS, [defect]);
+			testService.testType.secondaryCertificateNumber().value.set(null);
+			component.onMarkAsAbandoned();
+			expect(testService.mode()).toBe(Modes.ABANDON);
+			component.onCancel(Modes.EDIT);
+			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			component.onReview();
+			expect(testService.mode()).toBe(Modes.EDIT);
+			expect(setErrors).toHaveBeenCalledWith(
+				expect.arrayContaining([
+					expect.objectContaining({ error: 'Secondary certificate number is required' }),
+					expect.objectContaining({ error: 'Cannot pass test when defects are present' }),
+				])
+			);
+		});
+
+		it('keeps unrelated required validation active while starting abandonment', () => {
+			setup(Modes.EDIT, TestResults.FAIL, []);
+			testService.form.testStationPNumber().value.set(null);
+			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			component.onMarkAsAbandoned();
+			expect(testService.mode()).toBe(Modes.EDIT);
+			expect(setErrors).toHaveBeenCalledWith(
+				expect.arrayContaining([expect.objectContaining({ error: 'Test Station Details is required' })])
+			);
+			component.onReview();
+			expect(setErrors).toHaveBeenCalledWith(
+				expect.arrayContaining([expect.objectContaining({ error: 'Cannot fail test when no defects are present' })])
+			);
+		});
+
+		it('saves corrected amendment timestamps at both levels', () => {
+			setup(Modes.AMEND, TestResults.PASS, []);
+			const start = '2025-01-02T10:00:00.000Z';
+			const end = '2025-01-02T11:00:00.000Z';
+			testService.testType.testTypeStartTimestamp().value.set(start);
+			testService.testType.testTypeEndTimestamp().value.set(end);
+			component.onReview();
+			expect(testService.mode()).toBe(Modes.SUMMARY);
+			const save = vi.spyOn(testRecordsService, 'updateTestResult').mockImplementation();
+			component.onSubmit();
+			expect(save).toHaveBeenCalledWith(
+				expect.objectContaining({
+					testStartTimestamp: start,
+					testEndTimestamp: end,
+					testTypes: [expect.objectContaining({ testTypeStartTimestamp: start, testTypeEndTimestamp: end })],
+				})
+			);
+		});
+
+		it.each([
 			[TestResults.PASS, TestResults.ABANDONED],
 			[TestResults.PASS, TestResults.FAIL],
 			[TestResults.FAIL, TestResults.PASS],

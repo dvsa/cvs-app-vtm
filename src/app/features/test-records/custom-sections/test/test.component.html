@@ -203,7 +203,9 @@
         }
       }
 
-      @if (testService.isSpecialistGroup1()) {
+      @if (
+        testService.isSpecialistGroup1() || testService.isSpecialistGroup4()
+      ) {
         <!-- Test start date and time -->
         <govuk-form-group-date
           mode="iso"

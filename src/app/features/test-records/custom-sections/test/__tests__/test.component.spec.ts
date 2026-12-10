@@ -678,15 +678,22 @@ describe('TestComponent', () => {
 				}).toEqual({ start: undefined, end: undefined });
 			});
 
-			it('reactively unlocks the timestamps for IVA/MSVA amendments only', () => {
+			it('reactively unlocks the timestamps for specialist groups 1 and 4 only', () => {
 				component.testService.initialMode.set(Modes.AMEND);
 				expect(startControl().disabled()).toBe(true);
 				expect(endControl().disabled()).toBe(true);
 
-				store.overrideSelector(toEditOrNotToEdit, { testTypes: [{ testTypeId: '186' }] } as TestResultSchema);
-				store.refreshState();
-				expect(!startControl().disabled()).toBe(true);
-				expect(!endControl().disabled()).toBe(true);
+				for (const [testTypeId, disabled] of [
+					['186', false],
+					['147', false],
+					['143', true],
+					['1', true],
+				] as const) {
+					store.overrideSelector(toEditOrNotToEdit, { testTypes: [{ testTypeId }] } as TestResultSchema);
+					store.refreshState();
+					expect(startControl().disabled()).toBe(disabled);
+					expect(endControl().disabled()).toBe(disabled);
+				}
 			});
 		});
 	});
@@ -1165,6 +1172,43 @@ describe('TestComponent', () => {
 			expect(fixture.nativeElement.querySelector('#testAnniversaryDate')).toBeNull();
 		});
 
+		it('renders editable date and time inputs when amending and validates changes', async () => {
+			component.testService.initialMode.set(Modes.AMEND);
+			component.testService.mode.set(Modes.AMEND);
+			setTestResult(TestResults.PASS);
+			component.testService.patch({
+				testTypes: [
+					{
+						testTypeStartTimestamp: '2025-01-01T10:00:00.000Z',
+						testTypeEndTimestamp: '2025-01-01T11:00:00.000Z',
+					},
+				],
+			});
+			fixture.detectChanges();
+			await fixture.whenStable();
+			fixture.detectChanges();
+			const startHour = fixture.nativeElement.querySelector('#testTypeStartTimestamp-hour') as HTMLInputElement;
+			const endHour = fixture.nativeElement.querySelector('#testTypeEndTimestamp-hour') as HTMLInputElement;
+			expect(startHour?.disabled).toBe(false);
+			expect(endHour?.disabled).toBe(false);
+			startHour.value = '12';
+			startHour.dispatchEvent(new Event('input'));
+			expect(
+				component.testService.testType
+					.testTypeEndTimestamp()
+					.errors()
+					.map((error) => error.kind)
+			).toContain('aheadOfDate');
+			endHour.value = '13';
+			endHour.dispatchEvent(new Event('input'));
+			expect(component.testService.testType.testTypeEndTimestamp().errors()).toEqual([]);
+			const value = component.testService.value();
+			expect(value.testStartTimestamp).toBe(value.testTypes[0].testTypeStartTimestamp);
+			expect(value.testEndTimestamp).toBe(value.testTypes[0].testTypeEndTimestamp);
+			expect(new Date(value.testStartTimestamp as string).getHours()).toBe(12);
+			expect(new Date(value.testEndTimestamp as string).getHours()).toBe(13);
+		});
+
 		it.each([
 			[TestResults.PASS, true, 'Cannot pass test when defects are present'],
 			[TestResults.FAIL, false, 'Cannot fail test when no defects are present'],
@@ -1184,6 +1228,22 @@ describe('TestComponent', () => {
 			setTestResult(TestResults.ABANDONED);
 			component.testService.testType.testResult().value.set(TestResults.ABANDONED);
 			expect(component.testService.testType.testResult().errors()).toEqual([]);
+		});
+
+		it('keeps specialist group 1 result validation active during abandonment', () => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType: 'psv',
+				testTypes: [{ testTypeId: '126', testResult: TestResults.FAIL }],
+			} as TestResultSchema);
+			store.refreshState();
+			component.testService.testType.testResult().value.set(TestResults.FAIL);
+			component.testService.isAbandoning.set(true);
+			expect(
+				component.testService.testType
+					.testResult()
+					.errors()
+					.map((error) => error.message)
+			).toContain('Cannot fail test when no required standards are present');
 		});
 
 		it('shows and requires the secondary certificate number only for a pass', () => {

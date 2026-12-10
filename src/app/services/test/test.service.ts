@@ -267,7 +267,7 @@ export class TestService {
 	});
 
 	readonly timestampsReadOnly = computed(() => {
-		return this.isAmendFlow() && !this.isSpecialistGroup1();
+		return this.isAmendFlow() && !this.isSpecialistGroup1() && !this.isSpecialistGroup4();
 	});
 
 	readonly fixedEuVehicleCategory = computed(() => {
@@ -515,7 +515,7 @@ export class TestService {
 
 		hidden(testType.secondaryCertificateNumber, { when: () => !this.secondaryCertificateNumberVisible() });
 		required(testType.secondaryCertificateNumber, {
-			when: () => this.mode() !== Modes.ABANDON && this.isSpecialistGroup4() && this.isPass(),
+			when: () => this.mode() !== Modes.ABANDON && !this.isAbandoning() && this.isSpecialistGroup4() && this.isPass(),
 			message: 'Secondary certificate number is required',
 		});
 		validate(testType.secondaryCertificateNumber, ({ value }) => {
@@ -555,6 +555,7 @@ export class TestService {
 		validate(testType.testResult, ({ value, valueOf }) => {
 			const group1 = this.isSpecialistGroup1();
 			if (!group1 && !this.isSpecialistGroup4()) return undefined;
+			if (!group1 && this.isAbandoning()) return undefined;
 			const items = group1 ? valueOf(testType.requiredStandards) : valueOf(testType.customDefects);
 			const itemName = group1 ? 'required standards' : 'defects';
 			const result = value();
