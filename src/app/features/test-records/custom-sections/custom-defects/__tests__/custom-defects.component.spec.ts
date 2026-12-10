@@ -17,9 +17,15 @@ describe('CustomDefectsComponent', () => {
 
 	const customDefect = { defectName: 'Defect', defectNotes: 'Notes' };
 
-	const createComponent = (mode: Modes, customDefects = [customDefect]) => {
+	const createComponent = (
+		mode: Modes,
+		customDefects: Array<{ referenceNumber?: string | null; defectName: string | null; defectNotes: string | null }> = [
+			customDefect,
+		],
+		testTypeId = '126'
+	) => {
 		store.overrideSelector(toEditOrNotToEdit, {
-			testTypes: [{ testTypeId: '126', customDefects }],
+			testTypes: [{ testTypeId, customDefects }],
 		} as TestResultSchema);
 		store.refreshState();
 		testService.patch({ testTypes: [{ customDefects }] });
@@ -93,6 +99,80 @@ describe('CustomDefectsComponent', () => {
 		expect(testService.value().testTypes[0].customDefects).toEqual([
 			{ defectName: 'Updated defect', defectNotes: 'Updated notes' },
 		]);
+	});
+
+	describe('specialist group 4 custom defects', () => {
+		const defect = { referenceNumber: 'REF1', defectName: 'Name', defectNotes: 'Notes' };
+
+		it.each([Modes.EDIT, Modes.AMEND])('renders, edits and removes all custom defect fields in %s', async (mode) => {
+			createComponent(mode, [defect], '147');
+			await fixture.whenStable();
+			fixture.detectChanges();
+			const reference = fixture.nativeElement.querySelector('#referenceNumber-0') as HTMLInputElement;
+			expect(reference.value).toBe('REF1');
+			expect(fixture.nativeElement.querySelector('#defectName-0')).toBeTruthy();
+			expect(fixture.nativeElement.querySelector('#defectNotes-0')).toBeTruthy();
+			reference.value = 'REF2';
+			reference.dispatchEvent(new Event('input'));
+			await fixture.whenStable();
+			expect(testService.value().testTypes[0].customDefects).toEqual([{ ...defect, referenceNumber: 'REF2' }]);
+			component.onRemoveCustomDefect(0);
+			expect(testService.value().testTypes[0].customDefects).toEqual([]);
+			component.onAddCustomDefect();
+			expect(testService.testType.customDefects().value()).toEqual([
+				{ referenceNumber: null, defectName: null, defectNotes: null },
+			]);
+		});
+
+		it.each([Modes.VIEW, Modes.SUMMARY])('displays the reference, name and notes in %s', (mode) => {
+			createComponent(mode, [defect], '147');
+			expect(fixture.nativeElement.querySelector('#referenceNumber-0').textContent).toContain('REF1');
+			expect(fixture.nativeElement.querySelector('#defectName-0').textContent).toContain('Name');
+			expect(fixture.nativeElement.querySelector('#defectNotes-0').textContent).toContain('Notes');
+		});
+
+		it('requires the reference and limits reference, name and notes to legacy lengths', () => {
+			createComponent(Modes.EDIT, [{ referenceNumber: null, defectName: null, defectNotes: null }], '147');
+			const field = testService.testType.customDefects[0];
+			expect(
+				field
+					.referenceNumber()
+					.errors()
+					.map((error) => error.message)
+			).toEqual(['Reference Number is required']);
+			expect(
+				TestBed.inject(GlobalErrorService).extractSignalFormErrors(testService.form, testService.errorAnchor)
+			).toEqual(
+				expect.arrayContaining([
+					expect.objectContaining({ error: 'Reference Number is required', anchorLink: 'referenceNumber-0' }),
+				])
+			);
+			field.referenceNumber().value.set('a'.repeat(10));
+			field.defectName().value.set('a'.repeat(200));
+			field.defectNotes().value.set('a'.repeat(200));
+			expect(field().valid()).toBe(true);
+			field.referenceNumber().value.set('a'.repeat(11));
+			field.defectName().value.set('a'.repeat(201));
+			field.defectNotes().value.set('a'.repeat(201));
+			expect(
+				field
+					.referenceNumber()
+					.errors()
+					.map((error) => error.message)
+			).toContain('Reference Number must be less than or equal to 10 characters');
+			expect(
+				field
+					.defectName()
+					.errors()
+					.map((error) => error.message)
+			).toContain('Defect Name must be less than or equal to 200 characters');
+			expect(
+				field
+					.defectNotes()
+					.errors()
+					.map((error) => error.message)
+			).toContain('Defect Notes must be less than or equal to 200 characters');
+		});
 	});
 
 	it('does not mutate frozen test-result data when validating defects', () => {

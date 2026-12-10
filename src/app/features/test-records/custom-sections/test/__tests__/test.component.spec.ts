@@ -1106,10 +1106,84 @@ describe('TestComponent', () => {
 			store.refreshState();
 		};
 
-		it('shows pass, fail and PRS options when creating', () => {
+		it('renders pass, fail and PRS radios when creating', () => {
 			setTestResult(TestResults.PASS);
+			fixture.detectChanges();
 			expect(component.testService.isSpecialistGroup4()).toBe(true);
 			expect(component.resultOptions().map((option) => option.value)).toEqual(['pass', 'fail', 'prs']);
+			expect(
+				Array.from(
+					fixture.nativeElement.querySelectorAll('#testResult .govuk-radios__label') as NodeListOf<HTMLElement>
+				).map((label) => label.textContent?.trim())
+			).toEqual(['Pass', 'Fail', 'PRS']);
+			(fixture.nativeElement.querySelector('#testResult-fail-radio') as HTMLInputElement).click();
+			expect(component.testService.testType.testResult().value()).toBe(TestResults.FAIL);
+		});
+
+		it('renders all four result radios when amending', () => {
+			component.testService.initialMode.set(Modes.AMEND);
+			component.testService.mode.set(Modes.AMEND);
+			setTestResult(TestResults.PASS);
+			fixture.detectChanges();
+			expect(
+				Array.from(
+					fixture.nativeElement.querySelectorAll('#testResult .govuk-radios__label') as NodeListOf<HTMLElement>
+				).map((label) => label.textContent?.trim())
+			).toEqual(['Pass', 'Fail', 'Prs', 'Abandoned']);
+			(fixture.nativeElement.querySelector('#testResult-abandoned-radio') as HTMLInputElement).click();
+			expect(component.testService.testType.testResult().value()).toBe(TestResults.ABANDONED);
+		});
+
+		it.each([Modes.EDIT, Modes.AMEND])('renders and requires prohibition issued in %s mode', (mode) => {
+			component.testService.initialMode.set(mode);
+			component.testService.mode.set(mode);
+			setTestResult(TestResults.PASS);
+			fixture.detectChanges();
+			expect(fixture.nativeElement.querySelectorAll('#prohibitionIssued input[type="radio"]').length).toBe(2);
+			const field = component.testService.testType.prohibitionIssued();
+			field.value.set(null);
+			expect(field.errors().map((error) => error.message)).toContain('Prohibition issued is required');
+			(fixture.nativeElement.querySelector('#prohibitionIssued-false-radio') as HTMLInputElement).click();
+			expect(field.value()).toBe(false);
+			expect(field.errors()).toEqual([]);
+		});
+
+		it('does not require or render test dates when amending a pass', () => {
+			component.testService.initialMode.set(Modes.AMEND);
+			component.testService.mode.set(Modes.AMEND);
+			setTestResult(TestResults.PASS);
+			component.testService.testType.testResult().value.set(TestResults.PASS);
+			fixture.detectChanges();
+			for (const field of [
+				component.testService.testType.testExpiryDate,
+				component.testService.testType.testAnniversaryDate,
+			]) {
+				expect(field().hidden()).toBe(true);
+				expect(field().errors()).toEqual([]);
+			}
+			expect(fixture.nativeElement.querySelector('#testExpiryDate')).toBeNull();
+			expect(fixture.nativeElement.querySelector('#testAnniversaryDate')).toBeNull();
+		});
+
+		it.each([
+			[TestResults.PASS, true, 'Cannot pass test when defects are present'],
+			[TestResults.FAIL, false, 'Cannot fail test when no defects are present'],
+			[TestResults.PRS, false, 'Cannot mark test as PRS when no defects are present'],
+		])('validates %s against custom defects and revalidates after changes', (result, hasDefects, message) => {
+			setTestResult(result);
+			const field = component.testService.testType.testResult();
+			const defects = component.testService.testType.customDefects();
+			field.value.set(result);
+			defects.value.set(hasDefects ? [{ referenceNumber: 'R1', defectName: 'Name', defectNotes: 'Notes' }] : []);
+			expect(field.errors().map((error) => error.message)).toContain(message);
+			defects.value.set(hasDefects ? [] : [{ referenceNumber: 'R1', defectName: 'Name', defectNotes: 'Notes' }]);
+			expect(field.errors()).toEqual([]);
+		});
+
+		it('does not require custom defects for an abandoned result', () => {
+			setTestResult(TestResults.ABANDONED);
+			component.testService.testType.testResult().value.set(TestResults.ABANDONED);
+			expect(component.testService.testType.testResult().errors()).toEqual([]);
 		});
 
 		it('shows and requires the secondary certificate number only for a pass', () => {
