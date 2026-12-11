@@ -1113,6 +1113,78 @@ describe('TestComponent', () => {
 			store.refreshState();
 		};
 
+		it.each([
+			[Modes.EDIT, TestResults.FAIL],
+			[Modes.EDIT, TestResults.PRS],
+			[Modes.AMEND, TestResults.FAIL],
+			[Modes.AMEND, TestResults.PRS],
+		])('clears the certificate in %s mode on pass to %s', (mode, outcome) => {
+			component.testService.mode.set(mode);
+			component.testService.initialMode.set(mode);
+			setTestResult(TestResults.PASS);
+			component.testService.patch({
+				testTypes: [{ testTypeId: '147', testResult: TestResults.PASS, secondaryCertificateNumber: 'CERT1' }],
+			});
+			fixture.detectChanges();
+
+			component.testService.testType.testResult().value.set(outcome);
+			fixture.detectChanges();
+
+			expect(component.testService.testType.secondaryCertificateNumber().value()).toBeNull();
+			expect(component.testService.value().testTypes[0].secondaryCertificateNumber).toBeNull();
+		});
+
+		it('clears the certificate when the result radio changes and does not restore it on returning to pass', () => {
+			setTestResult(TestResults.PASS);
+			component.testService.patch({
+				testTypes: [{ testTypeId: '147', testResult: TestResults.PASS, secondaryCertificateNumber: 'CERT1' }],
+			});
+			fixture.detectChanges();
+
+			(fixture.nativeElement.querySelector('#testResult-fail-radio') as HTMLInputElement).click();
+			fixture.detectChanges();
+			expect(component.testService.testType.secondaryCertificateNumber().value()).toBeNull();
+
+			(fixture.nativeElement.querySelector('#testResult-pass-radio') as HTMLInputElement).click();
+			fixture.detectChanges();
+			expect(component.testService.testType.secondaryCertificateNumber().value()).toBeNull();
+		});
+
+		it.each([
+			['147', TestResults.PASS, TestResults.ABANDONED],
+			['147', TestResults.FAIL, TestResults.PRS],
+			['147', TestResults.ABANDONED, TestResults.FAIL],
+			['126', TestResults.PASS, TestResults.FAIL],
+			['126', TestResults.PASS, TestResults.PRS],
+		])('retains the certificate for test type %s changing from %s to %s', (testTypeId, from, to) => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType: 'psv',
+				testTypes: [{ testTypeId, testResult: from }],
+			} as TestResultSchema);
+			store.refreshState();
+			component.testService.patch({
+				testTypes: [{ testTypeId, testResult: from, secondaryCertificateNumber: 'CERT1' }],
+			});
+			fixture.detectChanges();
+
+			component.testService.testType.testResult().value.set(to);
+			fixture.detectChanges();
+
+			expect(component.testService.testType.secondaryCertificateNumber().value()).toBe('CERT1');
+		});
+
+		it('does not clear a loaded certificate when a different test type is patched', () => {
+			component.testService.patch({
+				testTypes: [{ testTypeId: '147', testResult: TestResults.PASS, secondaryCertificateNumber: 'OLD' }],
+			});
+			fixture.detectChanges();
+			component.testService.patch({
+				testTypes: [{ testTypeId: '126', testResult: TestResults.FAIL, secondaryCertificateNumber: 'LOADED' }],
+			});
+			fixture.detectChanges();
+			expect(component.testService.testType.secondaryCertificateNumber().value()).toBe('LOADED');
+		});
+
 		it('renders pass, fail and PRS radios when creating', () => {
 			setTestResult(TestResults.PASS);
 			fixture.detectChanges();
