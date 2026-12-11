@@ -1245,17 +1245,28 @@ describe('TestComponent', () => {
 			).toBeTruthy();
 		});
 
-		it('keeps the existing test date ID for other groups', () => {
+		it.each(['1', '59'])('keeps test date and start time IDs distinct for test type %s', (testTypeId) => {
 			component.testService.initialMode.set(Modes.AMEND);
 			component.testService.mode.set(Modes.AMEND);
 			store.overrideSelector(toEditOrNotToEdit, {
 				vehicleType: 'psv',
-				testTypes: [{ testTypeId: '1', testResult: TestResults.PASS }],
+				testTypes: [{ testTypeId, testResult: TestResults.PASS }],
 			} as TestResultSchema);
 			store.refreshState();
 			fixture.detectChanges();
-			expect(fixture.nativeElement.querySelector('#testDate-day')).toBeNull();
-			expect(fixture.nativeElement.querySelector('#testTypeStartTimestamp-day')).toBeTruthy();
+
+			const element = fixture.nativeElement as HTMLElement;
+			for (const part of ['day', 'month', 'year']) {
+				const id = `testDate-${part}`;
+				const inputs = element.querySelectorAll<HTMLInputElement>(`input[id="${id}"]`);
+				const labels = element.querySelectorAll<HTMLLabelElement>(`label[for="${id}"]`);
+				expect(inputs.length).toBe(1);
+				expect(labels.length).toBe(1);
+				expect(labels[0].parentElement?.querySelector('input')).toBe(inputs[0]);
+			}
+
+			expect(element.querySelectorAll('input[id="testTypeStartTimestamp"]').length).toBe(1);
+			expect(element.querySelectorAll('label[for="testTypeStartTimestamp"]').length).toBe(1);
 		});
 
 		it.each([
