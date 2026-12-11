@@ -181,6 +181,33 @@ describe('TestComponent', () => {
 			expect(component.testService.testType.testExpiryDate().hidden()).toBe(false);
 		});
 
+		it.each([
+			['psv', '39'],
+			['psv', '201'],
+			['hgv', '44'],
+			['hgv', '45'],
+		])('hides the anniversary date in view mode for %s test %s', (vehicleType, testTypeId) => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType,
+				testTypes: [
+					{ testTypeId, testResult: TestResults.PASS, testAnniversaryDate: '2027-01-01', testExpiryDate: '2027-02-01' },
+				],
+			} as TestResultSchema);
+			store.refreshState();
+			component.testService.initialMode.set(Modes.VIEW);
+			component.testService.mode.set(Modes.VIEW);
+			fixture.detectChanges();
+
+			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(true);
+			expect(fixture.nativeElement.querySelector('#test-testAnniversaryDate')).toBeNull();
+			expect(fixture.nativeElement.querySelector('#test-testExpiryDate')).toBeTruthy();
+
+			component.testService.mode.set(Modes.AMEND);
+			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(false);
+			component.testService.mode.set(Modes.SUMMARY);
+			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(false);
+		});
+
 		it.each([TestResults.FAIL, TestResults.ABANDONED])('hides expiry date in creation for %s', (result) => {
 			store.overrideSelector(toEditOrNotToEdit, {
 				vehicleType: 'psv',

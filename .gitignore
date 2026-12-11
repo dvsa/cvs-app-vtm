@@ -46,6 +46,7 @@ testem.log
 /typings
 .reports/
 .scannerwork
+.claude/*
 
 # System files
 .DS_Store
