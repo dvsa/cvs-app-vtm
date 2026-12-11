@@ -26,6 +26,18 @@
       ></govuk-form-group-input>
     </ng-template>
 
+    <ng-template #secondaryCertificateNumberField>
+      <!-- Secondary certificate number -->
+      <govuk-form-group-input
+        label="Secondary certificate number"
+        [formField]="testType.secondaryCertificateNumber"
+        [width]="FormNodeWidth.XL"
+        appToUppercase
+        appNoSpace
+        appTrimWhitespace
+      ></govuk-form-group-input>
+    </ng-template>
+
     <ng-template #abandonFields>
       @if (!testType.reasonForAbandoning().hidden()) {
         <!-- Reason for abandoning -->
@@ -112,16 +124,11 @@
       <ng-container [ngTemplateOutlet]="certificateNumberField" />
     }
 
-    @if (!testType.secondaryCertificateNumber().hidden()) {
-      <!-- Secondary certificate number -->
-      <govuk-form-group-input
-        label="Secondary certificate number"
-        [formField]="testType.secondaryCertificateNumber"
-        [width]="FormNodeWidth.XXXL"
-        appToUppercase
-        appNoSpace
-        appTrimWhitespace
-      ></govuk-form-group-input>
+    @if (
+      !testType.secondaryCertificateNumber().hidden() &&
+      !(testService.isSpecialistGroup4() && testService.mode() === Modes.AMEND)
+    ) {
+      <ng-container [ngTemplateOutlet]="secondaryCertificateNumberField" />
     }
 
     @if (
@@ -155,6 +162,13 @@
           label="Description"
           [formField]="testType.testTypeName"
         ></govuk-form-group-input>
+
+        @if (
+          testService.isSpecialistGroup4() &&
+          !testType.secondaryCertificateNumber().hidden()
+        ) {
+          <ng-container [ngTemplateOutlet]="secondaryCertificateNumberField" />
+        }
 
         @if (testService.isGroup15And16()) {
           @if (!testType.certificateNumber().hidden()) {

@@ -1351,6 +1351,52 @@ describe('TestComponent', () => {
 			expect(component.testService.testType.secondaryCertificateNumber().hidden()).toBe(false);
 		});
 
+		it.each([TestResults.PASS, TestResults.ABANDONED])(
+			'renders the description before the 20-character-wide secondary certificate number when amending %s',
+			(result) => {
+				component.testService.initialMode.set(Modes.AMEND);
+				component.testService.mode.set(Modes.AMEND);
+				setTestResult(result);
+				fixture.detectChanges();
+
+				const element = fixture.nativeElement as HTMLElement;
+				const description = element.querySelector<HTMLInputElement>('#testTypeName');
+				const certificates = element.querySelectorAll<HTMLInputElement>('#secondaryCertificateNumber');
+				expect(description).not.toBeNull();
+				expect(certificates.length).toBe(1);
+				expect(description?.compareDocumentPosition(certificates[0])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+				expect(certificates[0].classList.contains('govuk-input--width-20')).toBe(true);
+			}
+		);
+
+		it('renders the description before the 20-character-wide secondary certificate number when creating', () => {
+			component.testService.initialMode.set(Modes.EDIT);
+			component.testService.mode.set(Modes.EDIT);
+			setTestResult(TestResults.PASS);
+			fixture.detectChanges();
+
+			const element = fixture.nativeElement as HTMLElement;
+			const description = element.querySelector<HTMLInputElement>('#testTypeName');
+			const certificates = element.querySelectorAll<HTMLInputElement>('#secondaryCertificateNumber');
+			expect(description).not.toBeNull();
+			expect(certificates.length).toBe(1);
+			expect(description?.compareDocumentPosition(certificates[0])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+			expect(certificates[0].classList.contains('govuk-input--width-20')).toBe(true);
+		});
+
+		it.each([TestResults.FAIL, TestResults.PRS])(
+			'does not render a secondary certificate number when amending %s',
+			(result) => {
+				component.testService.initialMode.set(Modes.AMEND);
+				component.testService.mode.set(Modes.AMEND);
+				setTestResult(result);
+				fixture.detectChanges();
+
+				expect(fixture.nativeElement.querySelector('#testTypeName')).not.toBeNull();
+				expect(fixture.nativeElement.querySelector('#secondaryCertificateNumber')).toBeNull();
+			}
+		);
+
 		it('does not apply the group 4 certificate requirement to another specialist group', () => {
 			store.overrideSelector(toEditOrNotToEdit, {
 				vehicleType: 'psv',
