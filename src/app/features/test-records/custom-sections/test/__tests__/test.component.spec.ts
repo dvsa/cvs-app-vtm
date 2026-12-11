@@ -163,7 +163,7 @@ describe('TestComponent', () => {
 			expect(component.testService.testType.testResult().hidden()).toBe(false);
 			expect(component.testService.testType.testExpiryDate().hidden()).toBe(false);
 			expect(component.testService.testType.prohibitionIssued().hidden()).toBe(false);
-			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(false);
+			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(true);
 			expect(component.testService.seatbeltApplicable()).toBe(false);
 			expect(component.resultOptions().map((option) => option.value)).toEqual(['pass', 'fail']);
 			expect(fixture.nativeElement.querySelector('#testResult')).toBeTruthy();
@@ -186,7 +186,7 @@ describe('TestComponent', () => {
 			['psv', '201'],
 			['hgv', '44'],
 			['hgv', '45'],
-		])('hides the anniversary date in view mode for %s test %s', (vehicleType, testTypeId) => {
+		])('hides the anniversary date in view, amend and summary modes for %s test %s', (vehicleType, testTypeId) => {
 			store.overrideSelector(toEditOrNotToEdit, {
 				vehicleType,
 				testTypes: [
@@ -203,9 +203,9 @@ describe('TestComponent', () => {
 			expect(fixture.nativeElement.querySelector('#test-testExpiryDate')).toBeTruthy();
 
 			component.testService.mode.set(Modes.AMEND);
-			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(false);
+			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(true);
 			component.testService.mode.set(Modes.SUMMARY);
-			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(false);
+			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(true);
 		});
 
 		it.each([TestResults.FAIL, TestResults.ABANDONED])('hides expiry date in creation for %s', (result) => {
