@@ -431,14 +431,14 @@ describe('EmissionsComponent', () => {
 			expect(testService.value().testTypes[0]).toMatchObject({
 				testResult: result,
 				additionalNotesRecorded: 'Updated notes',
-				modType: { code, description: '' },
+				modType: { code, description: null },
 			});
 		});
 
 		it('replaces a previous description when hydrating a legacy string', () => {
 			testService.patch({ testTypes: [{ modType: { code: 'm', description: 'old description' } }] });
 			testService.patch({ testTypes: [{ modType: 'p' }] });
-			expect(testService.value().testTypes[0].modType).toEqual({ code: 'p', description: '' });
+			expect(testService.value().testTypes[0].modType).toEqual({ code: 'p', description: null });
 		});
 
 		it('omits modType when no modification code has been selected', () => {

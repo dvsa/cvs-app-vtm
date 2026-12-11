@@ -341,7 +341,7 @@ export function patchTestResultFormModel(current: TestResultFormModel, value: un
 			const incoming = testTypes[index];
 			const normalized =
 				typeof incoming?.modType === 'string'
-					? { ...incoming, modType: { code: incoming.modType, description: '' } }
+					? { ...incoming, modType: { code: incoming.modType, description: null } }
 					: incoming;
 			const patched = patchLeaves(testType, normalized, TEST_TYPE_GROUPS);
 			return { ...patched, customDefects: patched.customDefects ?? [], defects: patched.defects ?? [] };
@@ -369,8 +369,10 @@ export function toTestResult(model: TestResultFormModel): TestResultSchema {
 		}
 		// modType is a non-nullable object so Signal Forms can expose its code/description sub-fields; the API
 		// still expects it omitted entirely when the user has not made a selection.
-		const modType = testType['modType'] as { code?: string } | undefined;
+		// The API rejects an empty description, so an unanswered (optional) description is sent as null like the old flow.
+		const modType = testType['modType'] as { code?: string; description?: string | null } | undefined;
 		if (!modType?.code) testType['modType'] = undefined;
+		else if (!modType.description) modType.description = null;
 	}
 	// The API expects the timestamps at both levels of the test result, so the root mirrors the test type (even when cleared).
 	const [testType] = model.testTypes;
