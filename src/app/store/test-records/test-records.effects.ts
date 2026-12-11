@@ -173,9 +173,7 @@ export class TestResultsEffects {
 					.saveTestResult(
 						systemNumber,
 						{ name, id, userEmail },
-						this.dtoLayer.stripInapplicableSecondaryCertificate(
-							this.testRecordsService.prepareTestResultForAmendment(testResults, testResult)
-						)
+						this.testRecordsService.prepareTestResultForAmendment(testResults, testResult)
 					)
 					.pipe(
 						take(1),

@@ -3,7 +3,6 @@ import { TestStatus } from '@dvsa/cvs-type-definitions/types/v1/enums/testStatus
 import { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
 import { contingencyTestTemplates } from '@forms/templates/test-records/create-master.template';
 import { masterTpl } from '@forms/templates/test-records/master.template';
-import { TestResultPayload } from '@models/test-results/test-result-payload.model';
 import {
 	TEST_TYPES,
 	TEST_TYPES_GROUP1_SPEC_TEST,
@@ -98,7 +97,7 @@ export class TestRecordsService {
 	saveTestResult(
 		systemNumber: string,
 		user: { name: string; id?: string; userEmail?: string },
-		body: TestResultPayload
+		body: TestResultSchema
 	): Observable<TestResultSchema> {
 		const { name, id, userEmail } = user;
 		const tr = cloneDeep(body);
@@ -114,7 +113,7 @@ export class TestRecordsService {
 		this.store.dispatch(updateTestResult({ value }));
 	}
 
-	postTestResult(body: TestResultPayload) {
+	postTestResult(body: TestResultSchema) {
 		return this.httpService.testResultsPost(body);
 	}
 
