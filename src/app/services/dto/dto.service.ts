@@ -30,14 +30,18 @@ export class DTOLayer {
 			...testResult,
 			testTypes: testResult.testTypes.map((testType) => {
 				const modType = testType.modType;
+				// Copy each test type so cleanup does not change the stored form values.
 				let transformed = { ...testType };
+				// Omit unanswered descriptions rather than sending an invalid empty selection.
 				if (modType && typeof modType !== 'string' && (modType.description == null || modType.description === '')) {
 					const { description, ...withoutDescription } = modType;
 					// The API accepts the legacy code-only object, although the generated type requires a description.
 					transformed.modType = withoutDescription as typeof modType;
 				}
 				if (TEST_TYPES_GROUP15_16.includes(testType.testTypeId)) {
+					// Older records may store the modification code as a string rather than an object.
 					const code = typeof modType === 'string' ? modType : modType?.code;
+					// Omit hidden fields so stale values cannot fail backend validation.
 					if (code === ModTypeCode.P) {
 						const { modificationTypeUsed, ...remaining } = transformed;
 						transformed = remaining;
