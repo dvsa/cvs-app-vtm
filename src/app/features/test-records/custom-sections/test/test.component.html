@@ -26,6 +26,18 @@
       ></govuk-form-group-input>
     </ng-template>
 
+    <ng-template #secondaryCertificateNumberField>
+      <!-- Secondary certificate number -->
+      <govuk-form-group-input
+        label="Secondary certificate number"
+        [formField]="testType.secondaryCertificateNumber"
+        [width]="FormNodeWidth.XL"
+        appToUppercase
+        appNoSpace
+        appTrimWhitespace
+      ></govuk-form-group-input>
+    </ng-template>
+
     <ng-template #abandonFields>
       @if (!testType.reasonForAbandoning().hidden()) {
         <!-- Reason for abandoning -->
@@ -56,6 +68,7 @@
       <govuk-form-group-date
         mode="iso-date"
         label="Test Date"
+        [id]="'testDate'"
         [formField]="testType.testTypeStartTimestamp"
       ></govuk-form-group-date>
 
@@ -77,7 +90,10 @@
         [options]="resultOptions()"
       ></govuk-form-group-radio>
     }
-    @if (testService.isGroup15And16()) {
+    @if (
+      testService.isGroup15And16() ||
+      (testService.isSpecialistGroup4() && testService.mode() === Modes.AMEND)
+    ) {
       <ng-container [ngTemplateOutlet]="abandonFields" />
     }
 
@@ -112,6 +128,13 @@
     }
 
     @if (
+      !testType.secondaryCertificateNumber().hidden() &&
+      !(testService.isSpecialistGroup4() && testService.mode() === Modes.AMEND)
+    ) {
+      <ng-container [ngTemplateOutlet]="secondaryCertificateNumberField" />
+    }
+
+    @if (
       !testType.testExpiryDate().hidden() && testService.mode() === Modes.EDIT
     ) {
       <!-- Expiry Date -->
@@ -142,6 +165,13 @@
           label="Description"
           [formField]="testType.testTypeName"
         ></govuk-form-group-input>
+
+        @if (
+          testService.isSpecialistGroup4() &&
+          !testType.secondaryCertificateNumber().hidden()
+        ) {
+          <ng-container [ngTemplateOutlet]="secondaryCertificateNumberField" />
+        }
 
         @if (testService.isGroup15And16()) {
           @if (!testType.certificateNumber().hidden()) {
@@ -187,11 +217,15 @@
             ></govuk-form-group-date>
           }
 
-          <ng-container [ngTemplateOutlet]="abandonFields" />
+          @if (!testService.isSpecialistGroup4()) {
+            <ng-container [ngTemplateOutlet]="abandonFields" />
+          }
         }
       }
 
-      @if (testService.isSpecialistGroup1()) {
+      @if (
+        testService.isSpecialistGroup1() || testService.isSpecialistGroup4()
+      ) {
         <!-- Test start date and time -->
         <govuk-form-group-date
           mode="iso"
@@ -492,6 +526,22 @@
               >
                 {{
                   testResult.testTypes[0].certificateNumber | defaultNullOrEmpty
+                }}
+              </td>
+            </tr>
+          }
+          @if (!testType.secondaryCertificateNumber().hidden()) {
+            <tr class="govuk-table__row">
+              <td class="govuk-table__header" style="width: 30%">
+                Secondary certificate number:
+              </td>
+              <td
+                class="govuk-table__cell whitespace-pre-line overflow-anywhere"
+                id="test-secondaryCertificateNumber"
+              >
+                {{
+                  testResult.testTypes[0].secondaryCertificateNumber
+                    | defaultNullOrEmpty
                 }}
               </td>
             </tr>

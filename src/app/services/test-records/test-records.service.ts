@@ -114,7 +114,7 @@ export class TestRecordsService {
 	}
 
 	postTestResult(body: TestResultSchema) {
-		return this.httpService.testResultsPost(body as TestResultSchema);
+		return this.httpService.testResultsPost(body);
 	}
 
 	createTestResult(value: TestResultSchema): void {

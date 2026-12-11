@@ -1,7 +1,13 @@
 @if (testService.isEditing()) {
   @let customDefects = form.testTypes[0].customDefects;
   @if (customDefects().value().length) {
-    <h2 class="govuk-heading-m">Additional Defects</h2>
+    <h2 class="govuk-heading-m">
+      {{
+        testService.isSpecialistGroup4()
+          ? 'Custom Defects'
+          : 'Additional Defects'
+      }}
+    </h2>
   }
   @for (customDefect of customDefects; track customDefect; let i = $index) {
     <div class="govuk-grid-row">
@@ -19,6 +25,14 @@
         </app-button>
       </div>
     </div>
+    @if (testService.isSpecialistGroup4()) {
+      <govuk-form-group-input
+        label="Reference Number"
+        [formField]="customDefect.referenceNumber"
+        [id]="`referenceNumber-${i}`"
+        [width]="FormNodeWidth.XL"
+      ></govuk-form-group-input>
+    }
     <govuk-form-group-input
       label="Defect Name"
       [formField]="customDefect.defectName"
@@ -32,13 +46,31 @@
     ></govuk-form-group-textarea>
   }
   <app-button id="add-custom-defect" (clicked)="onAddCustomDefect()"
-    >Add Additional Defect</app-button
+    >Add
+    {{
+      testService.isSpecialistGroup4() ? 'Custom Defect' : 'Additional Defect'
+    }}</app-button
   >
 } @else {
-  <h2 class="govuk-heading-m">Additional Defects</h2>
+  <h2 class="govuk-heading-m">
+    {{
+      testService.isSpecialistGroup4() ? 'Custom Defects' : 'Additional Defects'
+    }}
+  </h2>
   @for (customDefect of savedCustomDefects(); track $index) {
     <h3 class="govuk-heading-m">Defect {{ $index + 1 }}</h3>
     <dl class="govuk-summary-list">
+      @if (testService.isSpecialistGroup4()) {
+        <div class="govuk-summary-list__row">
+          <dt class="govuk-summary-list__key">Reference number</dt>
+          <dd
+            class="govuk-summary-list__value"
+            [id]="`referenceNumber-${$index}`"
+          >
+            {{ customDefect.referenceNumber | defaultNullOrEmpty }}
+          </dd>
+        </div>
+      }
       <div class="govuk-summary-list__row">
         <dt class="govuk-summary-list__key">Defect name</dt>
         <dd class="govuk-summary-list__value" [id]="`defectName-${$index}`">
@@ -53,6 +85,13 @@
       </div>
     </dl>
   } @empty {
-    <p class="govuk-body">No Additional Defects</p>
+    <p class="govuk-body">
+      No
+      {{
+        testService.isSpecialistGroup4()
+          ? 'Custom Defects'
+          : 'Additional Defects'
+      }}
+    </p>
   }
 }

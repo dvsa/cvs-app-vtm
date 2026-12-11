@@ -22,6 +22,8 @@ import { TestRecordV2Component } from '../test-record-v2.component';
 const MockUserService = {
 	roles$: EMPTY,
 	getUserName$: vi.fn().mockReturnValue(new Observable()),
+	user: vi.fn().mockReturnValue({ name: 'Tester', oid: '123' }),
+	userEmail: vi.fn().mockReturnValue('tester@example.com'),
 };
 
 describe('TestRecordV2Component', () => {
@@ -708,6 +710,220 @@ describe('TestRecordV2Component', () => {
 				expect(!testService.testType.defects().hidden()).toBe(false);
 				expect(!testService.testType.requiredStandards().hidden()).toBe(true);
 				expect(!testService.testType.customDefects().hidden()).toBe(true);
+			}
+		);
+
+		it.each([Modes.EDIT, Modes.AMEND, Modes.VIEW, Modes.SUMMARY])(
+			'renders custom defects instead of ordinary defects for group 4 in %s',
+			(mode) => {
+				setTestResult('psv', '147');
+				testService.initialMode.set(mode === Modes.SUMMARY ? Modes.AMEND : mode);
+				testService.mode.set(mode);
+				vi.spyOn(component, 'ngOnInit').mockImplementation();
+				fixture.detectChanges();
+
+				expect(fixture.nativeElement.querySelector('app-test-custom-defects')).toBeTruthy();
+				expect(fixture.nativeElement.querySelector('app-test-defects')).toBeNull();
+				expect(fixture.nativeElement.querySelector('app-test-required-standards')).toBeNull();
+				expect(fixture.nativeElement.textContent).toContain('Custom Defects');
+			}
+		);
+	});
+
+	describe('specialist group 4 review and save', () => {
+		const defect = { referenceNumber: 'REF1', defectName: 'Name', defectNotes: 'Notes' };
+		const setup = (mode: Modes, result: TestResults, defects: (typeof defect)[]) => {
+			testService.initialMode.set(mode);
+			testService.mode.set(mode);
+			testService.patch({
+				vehicleType: 'psv',
+				contingencyTestNumber: '123456',
+				countryOfRegistration: 'gb',
+				euVehicleCategory: 'm2',
+				odometerReading: 100,
+				odometerReadingUnits: 'miles',
+				reasonForCreation: 'Reason for creation',
+				testStationPNumber: 'P12345',
+				testerStaffId: '12345',
+				testTypes: [
+					{
+						testTypeId: '147',
+						testResult: result,
+						testTypeStartTimestamp: '2025-01-01T10:00:00.000Z',
+						testTypeEndTimestamp: '2025-01-01T10:30:00.000Z',
+						prohibitionIssued: true,
+						seatbeltInstallationCheckDate: false,
+						secondaryCertificateNumber: 'CERT1',
+						reasonForAbandoning: 'Reason',
+						additionalCommentsForAbandon: 'Notes',
+						customDefects: defects,
+					},
+				],
+			});
+			const setStoredResult = (value: TestResultSchema) => {
+				store.overrideSelector(toEditOrNotToEdit, value);
+				store.refreshState();
+			};
+			setStoredResult(testService.value());
+			vi.spyOn(testRecordsService, 'updateEditingTestResult').mockImplementation(setStoredResult);
+		};
+
+		it.each([
+			[TestResults.PASS, false],
+			[TestResults.PASS, true],
+			[TestResults.FAIL, false],
+			[TestResults.PRS, false],
+		])('allows abandonment from %s with defects=%s and no certificate', (result, hasDefects) => {
+			setup(Modes.EDIT, result, hasDefects ? [defect] : []);
+			testService.testType.secondaryCertificateNumber().value.set(null);
+			component.onMarkAsAbandoned();
+			expect(testService.mode()).toBe(Modes.ABANDON);
+		});
+
+		it('restores pass certificate and defect consistency validation after cancelling abandonment', () => {
+			setup(Modes.EDIT, TestResults.PASS, [defect]);
+			testService.testType.secondaryCertificateNumber().value.set(null);
+			component.onMarkAsAbandoned();
+			expect(testService.mode()).toBe(Modes.ABANDON);
+			component.onCancel(Modes.EDIT);
+			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			component.onReview();
+			expect(testService.mode()).toBe(Modes.EDIT);
+			expect(setErrors).toHaveBeenCalledWith(
+				expect.arrayContaining([
+					expect.objectContaining({ error: 'Secondary certificate number is required with Result' }),
+					expect.objectContaining({ error: 'Cannot pass test when defects are present' }),
+				])
+			);
+		});
+
+		it('keeps unrelated required validation active while starting abandonment', () => {
+			setup(Modes.EDIT, TestResults.FAIL, []);
+			testService.form.testStationPNumber().value.set(null);
+			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			component.onMarkAsAbandoned();
+			expect(testService.mode()).toBe(Modes.EDIT);
+			expect(setErrors).toHaveBeenCalledWith(
+				expect.arrayContaining([expect.objectContaining({ error: 'Test Station Details is required' })])
+			);
+			component.onReview();
+			expect(setErrors).toHaveBeenCalledWith(
+				expect.arrayContaining([expect.objectContaining({ error: 'Cannot fail test when no defects are present' })])
+			);
+		});
+
+		it('saves corrected amendment timestamps at both levels', () => {
+			setup(Modes.AMEND, TestResults.PASS, []);
+			const start = '2025-01-02T10:00:00.000Z';
+			const end = '2025-01-02T11:00:00.000Z';
+			testService.testType.testTypeStartTimestamp().value.set(start);
+			testService.testType.testTypeEndTimestamp().value.set(end);
+			component.onReview();
+			expect(testService.mode()).toBe(Modes.SUMMARY);
+			const save = vi.spyOn(testRecordsService, 'updateTestResult').mockImplementation();
+			component.onSubmit();
+			expect(save).toHaveBeenCalledWith(
+				expect.objectContaining({
+					testStartTimestamp: start,
+					testEndTimestamp: end,
+					testTypes: [expect.objectContaining({ testTypeStartTimestamp: start, testTypeEndTimestamp: end })],
+				})
+			);
+		});
+
+		it.each([
+			[TestResults.PASS, TestResults.ABANDONED],
+			[TestResults.PASS, TestResults.FAIL],
+			[TestResults.FAIL, TestResults.PASS],
+			[TestResults.FAIL, TestResults.ABANDONED],
+		])('reviews an amendment from %s to %s without expiry or anniversary dates', (original, amended) => {
+			setup(Modes.AMEND, original, original === TestResults.FAIL ? [defect] : []);
+			testService.testType.testResult().value.set(amended);
+			testService.testType.customDefects().value.set(amended === TestResults.FAIL ? [defect] : []);
+
+			component.onReview();
+
+			expect(testService.mode()).toBe(Modes.SUMMARY);
+			expect(testService.value().testTypes[0].testExpiryDate).toBeFalsy();
+			expect(testService.value().testTypes[0].testAnniversaryDate).toBeFalsy();
+		});
+
+		it.each([TestResults.PASS, TestResults.FAIL, TestResults.PRS])(
+			'reviews and saves a new %s result with consistent custom defects',
+			(result) => {
+				setup(Modes.EDIT, result, result === TestResults.PASS ? [] : [defect]);
+				component.onReview();
+				expect(testService.mode()).toBe(Modes.SUMMARY);
+				const save = vi.spyOn(testRecordsService, 'createTestResult').mockImplementation();
+				component.onSubmit();
+				expect(save).toHaveBeenCalledWith(
+					expect.objectContaining({
+						testTypes: [
+							expect.objectContaining({
+								testResult: result,
+								customDefects:
+									result === TestResults.PASS
+										? []
+										: [{ referenceNumber: 'REF1', defectName: 'Name', defectNotes: 'Notes' }],
+							}),
+						],
+					})
+				);
+			}
+		);
+
+		it('blocks review for a missing custom defect reference until it is supplied', () => {
+			setup(Modes.EDIT, TestResults.FAIL, [defect]);
+			testService.testType.customDefects[0].referenceNumber().value.set(null);
+			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			component.onReview();
+			expect(testService.mode()).toBe(Modes.EDIT);
+			expect(setErrors).toHaveBeenCalledWith(
+				expect.arrayContaining([
+					expect.objectContaining({ error: 'Reference Number is required', anchorLink: 'referenceNumber-0' }),
+				])
+			);
+			testService.testType.customDefects[0].referenceNumber().value.set('REF1');
+			component.onReview();
+			expect(testService.mode()).toBe(Modes.SUMMARY);
+		});
+
+		it.each([Modes.EDIT, Modes.AMEND])(
+			'blocks review for missing prohibition and saves custom defects in %s',
+			(mode) => {
+				setup(mode, TestResults.FAIL, [defect]);
+				testService.testType.prohibitionIssued().value.set(null);
+				const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+				component.onReview();
+				expect(testService.mode()).toBe(mode);
+				expect(setErrors).toHaveBeenCalledWith(
+					expect.arrayContaining([expect.objectContaining({ error: 'Prohibition issued is required' })])
+				);
+				testService.testType.prohibitionIssued().value.set(false);
+				component.onReview();
+				expect(testService.mode()).toBe(Modes.SUMMARY);
+
+				const save =
+					mode === Modes.EDIT
+						? vi.spyOn(testRecordsService, 'createTestResult').mockImplementation()
+						: vi.spyOn(testRecordsService, 'updateTestResult').mockImplementation();
+				component.onSubmit();
+				expect(save).toHaveBeenCalledWith(
+					expect.objectContaining({
+						testTypes: [
+							expect.objectContaining({
+								customDefects: [{ referenceNumber: 'REF1', defectName: 'Name', defectNotes: 'Notes' }],
+								prohibitionIssued: false,
+							}),
+						],
+					})
+				);
+				const [saved] = save.mock.calls[0];
+				testService.resetForm();
+				testService.patch(saved);
+				expect(testService.value().testTypes[0].customDefects).toEqual([
+					{ referenceNumber: 'REF1', defectName: 'Name', defectNotes: 'Notes' },
+				]);
 			}
 		);
 	});

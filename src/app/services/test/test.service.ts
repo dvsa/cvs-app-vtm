@@ -142,6 +142,7 @@ export class TestService {
 		() =>
 			this.isGroup7() ||
 			this.isSpecialistGroup1() ||
+			this.isSpecialistGroup4() ||
 			this.isGroup5or13() ||
 			this.isGroup3And4And8() ||
 			this.isGroup15And16()
@@ -151,13 +152,19 @@ export class TestService {
 		() =>
 			this.isGroup7() ||
 			this.isSpecialistGroup1() ||
+			this.isSpecialistGroup4() ||
 			this.isGroup5or13() ||
 			this.isGroup3And4And8() ||
 			this.isGroup15And16()
 	);
 	// These templates record no expiry or anniversary date in any mode.
 	readonly withoutTestDates = computed(
-		() => this.isSpecialistGroup1() || this.isGroup5or13() || this.isGroup3And4And8() || this.isGroup6And11()
+		() =>
+			this.isSpecialistGroup1() ||
+			this.isSpecialistGroup4() ||
+			this.isGroup5or13() ||
+			this.isGroup3And4And8() ||
+			this.isGroup6And11()
 	);
 	readonly additionalNotesLabel = computed(() =>
 		this.isGroup7() ? 'Additional Notes' : 'Additional Notes (optional)'
@@ -250,12 +257,17 @@ export class TestService {
 		return this.isSpecialistGroup1() && this.isPassOrPrs() && this.certificateNumberRules().visible;
 	});
 
+	readonly secondaryCertificateNumberVisible = computed(() => {
+		if (!this.isSpecialistGroup4()) return false;
+		return this.isPass() || this.isAbandon();
+	});
+
 	readonly hasOdometer = computed(() => {
 		return !this.isTrl();
 	});
 
 	readonly timestampsReadOnly = computed(() => {
-		return this.isAmendFlow() && !this.isSpecialistGroup1();
+		return this.isAmendFlow() && !this.isSpecialistGroup1() && !this.isSpecialistGroup4();
 	});
 
 	readonly fixedEuVehicleCategory = computed(() => {
@@ -324,6 +336,7 @@ export class TestService {
 					...TEST_TYPES_GROUP2,
 					...TEST_TYPES_GROUP3_4_8,
 					...TEST_TYPES_GROUP1_SPEC_TEST,
+					...TEST_TYPES_GROUP4_SPEC_TEST,
 					...TEST_TYPES_GROUP15_16,
 				].includes(testTypeId);
 			case VehicleTypes.HGV:
@@ -393,10 +406,17 @@ export class TestService {
 	});
 
 	readonly customDefectSchema = schema<CustomDefectFormModel>((defect) => {
+		hidden(defect.referenceNumber, { when: () => !this.isSpecialistGroup4() });
+		required(defect.referenceNumber, { message: 'Reference Number is required' });
+		validate(defect.referenceNumber, ({ value }) =>
+			(value()?.length ?? 0) > 10
+				? maxLengthError(10, { message: 'Reference Number must be less than or equal to 10 characters' })
+				: undefined
+		);
 		required(defect.defectName, { message: 'Defect Name is required' });
 		textLimit(defect.defectName, 'Defect Name', 200);
 		required(defect.defectNotes, { message: 'Defect Notes is required' });
-		textLimit(defect.defectNotes, 'Defect Notes', 500);
+		textLimit(defect.defectNotes, 'Defect Notes', () => (this.isSpecialistGroup4() ? 200 : 500));
 	});
 
 	readonly testTypeSchema = schema<TestTypeFormModel>((testType) => {
@@ -493,6 +513,21 @@ export class TestService {
 				: undefined;
 		});
 
+		hidden(testType.secondaryCertificateNumber, { when: () => !this.secondaryCertificateNumberVisible() });
+		required(testType.secondaryCertificateNumber, {
+			when: () => this.mode() !== Modes.ABANDON && !this.isAbandoning() && this.isSpecialistGroup4() && this.isPass(),
+			message: 'Secondary certificate number is required with Result',
+		});
+		validate(testType.secondaryCertificateNumber, ({ value }) => {
+			const number = value();
+			if (number && !ALPHANUMERIC.test(number)) {
+				return patternError(ALPHANUMERIC, { message: 'Secondary certificate number must be alphanumeric' });
+			}
+			return number && number.length > 20
+				? maxLengthError(20, { message: 'Secondary certificate number must be less than or equal to 20 characters' })
+				: undefined;
+		});
+
 		// Both timestamps keep strings so GOV.UK validation can report incomplete input.
 		// After migration, consider Date | null values so minDate() can use the start as the end's minimum.
 		// Keep raw input in the date component for validation; parse and serialize ISO strings at the API DTO boundary.
@@ -518,16 +553,19 @@ export class TestService {
 		// Result
 		hidden(testType.testResult, { when: () => !this.showResult() });
 		validate(testType.testResult, ({ value, valueOf }) => {
-			if (!this.isSpecialistGroup1()) return undefined;
-			const standards = valueOf(testType.requiredStandards);
+			const group1 = this.isSpecialistGroup1();
+			if (!group1 && !this.isSpecialistGroup4()) return undefined;
+			if (!group1 && this.isAbandoning()) return undefined;
+			const items = group1 ? valueOf(testType.requiredStandards) : valueOf(testType.customDefects);
+			const itemName = group1 ? 'required standards' : 'defects';
 			const result = value();
 			let message: string | undefined;
-			if (result === TestResults.PASS && standards?.length) {
-				message = 'Cannot pass test when required standards are present';
-			} else if (result === TestResults.FAIL && !standards?.length) {
-				message = 'Cannot fail test when no required standards are present';
-			} else if (result === TestResults.PRS && !standards?.length) {
-				message = 'Cannot mark test as PRS when no required standards are present';
+			if (result === TestResults.PASS && items?.length) {
+				message = `Cannot pass test when ${itemName} are present`;
+			} else if (result === TestResults.FAIL && !items?.length) {
+				message = `Cannot fail test when no ${itemName} are present`;
+			} else if (result === TestResults.PRS && !items?.length) {
+				message = `Cannot mark test as PRS when no ${itemName} are present`;
 			}
 			return message ? { kind: 'invalidTestResult', message } : undefined;
 		});
@@ -704,7 +742,7 @@ export class TestService {
 		// Defects
 		hidden(testType.defects, { when: () => this.showResult() });
 		hidden(testType.requiredStandards, { when: () => !this.isSpecialistGroup1() });
-		hidden(testType.customDefects, { when: () => !this.isSpecialistGroup1() });
+		hidden(testType.customDefects, { when: () => !this.isSpecialistGroup1() && !this.isSpecialistGroup4() });
 		applyEach(testType.customDefects, this.customDefectSchema);
 	});
 
@@ -877,7 +915,7 @@ export class TestService {
 	errorAnchor(field: FieldTree<unknown>): string {
 		const state = field();
 		// Each additional defect has its own inputs, identified by the defect's position.
-		const customDefect = state.name().match(/customDefects\.(\d+)\.(defectName|defectNotes)$/);
+		const customDefect = state.name().match(/customDefects\.(\d+)\.(referenceNumber|defectName|defectNotes)$/);
 		return customDefect ? `${customDefect[2]}-${customDefect[1]}` : String(state.keyInParent());
 	}
 }
@@ -893,13 +931,14 @@ const ALPHANUMERIC = /^[a-zA-Z0-9]*$/;
 function textLimit<TPathKind extends PathKind>(
 	path: SchemaPath<string | null, SchemaPathRules.Supported, TPathKind>,
 	label: string | (() => string),
-	limit: number
+	limit: number | (() => number)
 ): void {
-	metadata(path, MAX_LENGTH, () => limit);
+	const max = () => (typeof limit === 'number' ? limit : limit());
+	metadata(path, MAX_LENGTH, max);
 	validate(path, ({ value }) =>
-		(value()?.length ?? 0) > limit
-			? maxLengthError(limit, {
-					message: `${typeof label === 'string' ? label : label()} must be less than or equal to ${limit} characters`,
+		(value()?.length ?? 0) > max()
+			? maxLengthError(max(), {
+					message: `${typeof label === 'string' ? label : label()} must be less than or equal to ${max()} characters`,
 				})
 			: undefined
 	);

@@ -330,6 +330,25 @@ describe('TestResultsEffects', () => {
 	describe('updateTestResult$', () => {
 		const newTestResult = { testResultId: '1', testTypes: [{ testTypeId: '1' }] } as TestResultSchema;
 
+		it.each([TestResults.FAIL, TestResults.PRS])(
+			'preserves a group 4 secondary certificate on amendment to %s',
+			async (outcome) => {
+				const testResult = createMockTestResult({
+					testTypes: [
+						createMockTestType({ testTypeId: '147', testResult: outcome, secondaryCertificateNumber: 'stale' }),
+					],
+				});
+				const save = vi.spyOn(testResultsService, 'saveTestResult').mockReturnValue(of(testResult));
+				actions$ = of(updateTestResult({ value: testResult }));
+
+				await firstValueFrom(effects.updateTestResult$);
+
+				expect(save).toHaveBeenCalledOnce();
+				expect(save.mock.calls[0][2].testTypes[0].secondaryCertificateNumber).toBe('stale');
+				expect(testResult.testTypes[0].secondaryCertificateNumber).toBe('stale');
+			}
+		);
+
 		it('should dispatch updateTestResultSuccess with return payload', () => {
 			testScheduler.run(({ hot, cold, expectObservable }) => {
 				actions$ = hot('-a-', { a: updateTestResult({ value: newTestResult }) });
@@ -909,6 +928,31 @@ describe('TestResultsEffects', () => {
 				});
 			});
 		});
+
+		it.each([
+			[TestResults.FAIL, false],
+			[TestResults.FAIL, true],
+			[TestResults.PRS, false],
+			[TestResults.PRS, true],
+		])(
+			'preserves a group 4 secondary certificate on creation with %s and DTO transformations enabled=%s',
+			async (outcome, enabled) => {
+				const testResult = createMockTestResult({
+					testTypes: [
+						createMockTestType({ testTypeId: '147', testResult: outcome, secondaryCertificateNumber: 'stale' }),
+					],
+				});
+				vi.spyOn(featureToggleService, 'isFeatureEnabled').mockReturnValue(enabled);
+				const post = vi.spyOn(testResultsService, 'postTestResult').mockReturnValue(of({ testResultId: '1' }));
+				actions$ = of(createTestResult({ value: testResult }));
+
+				await firstValueFrom(effects.createTestResult$);
+
+				expect(post).toHaveBeenCalledOnce();
+				expect(post.mock.calls[0][0].testTypes[0].secondaryCertificateNumber).toBe('stale');
+				expect(testResult.testTypes[0].secondaryCertificateNumber).toBe('stale');
+			}
+		);
 
 		it('should return createTestResultFailed', () => {
 			testScheduler.run(({ hot, cold, expectObservable }) => {

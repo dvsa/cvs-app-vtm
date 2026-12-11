@@ -181,7 +181,11 @@
           @if (!testService.testType.customDefects().hidden()) {
             <app-accordion
               [id]="'additionalDefects'"
-              [title]="'Additional Defects'"
+              [title]="
+                testService.isSpecialistGroup4()
+                  ? 'Custom Defects'
+                  : 'Additional Defects'
+              "
               [description]="''"
             >
               <form ngNoForm>

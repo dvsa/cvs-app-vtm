@@ -37,7 +37,8 @@ export class CustomDefectsComponent {
 	readonly FormNodeWidth = FormNodeWidth;
 
 	onAddCustomDefect(): void {
-		this.updateCustomDefects((customDefects) => [...customDefects, { defectName: null, defectNotes: null }]);
+		const defect: CustomDefectFormModel = { referenceNumber: null, defectName: null, defectNotes: null };
+		this.updateCustomDefects((customDefects) => [...customDefects, defect]);
 	}
 
 	onRemoveCustomDefect(index: number): void {

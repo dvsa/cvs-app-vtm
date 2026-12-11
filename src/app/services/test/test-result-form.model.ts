@@ -29,9 +29,10 @@ export interface CodeAndDescriptionFormModel {
 	description: string | null;
 }
 
-/** An additional defect being entered; its name and notes are empty until the user types them. */
+/** A specialist defect being entered; its fields can be empty until the user types them. */
 export interface CustomDefectFormModel
-	extends Partial<Omit<SpecialistCustomDefectsSchema, 'defectName' | 'defectNotes'>> {
+	extends Partial<Omit<SpecialistCustomDefectsSchema, 'referenceNumber' | 'defectName' | 'defectNotes'>> {
+	referenceNumber: string | null;
 	defectName: string | null;
 	defectNotes: string | null;
 }
@@ -344,7 +345,14 @@ export function patchTestResultFormModel(current: TestResultFormModel, value: un
 					? { ...incoming, modType: { code: incoming.modType, description: '' } }
 					: incoming;
 			const patched = patchLeaves(testType, normalized, TEST_TYPE_GROUPS);
-			return { ...patched, customDefects: patched.customDefects ?? [], defects: patched.defects ?? [] };
+			return {
+				...patched,
+				customDefects: (patched.customDefects ?? []).map((defect) => ({
+					...defect,
+					referenceNumber: defect.referenceNumber ?? null,
+				})),
+				defects: patched.defects ?? [],
+			};
 		});
 	} else {
 		next.testTypes = current.testTypes;
@@ -364,6 +372,9 @@ export function toTestResult(model: TestResultFormModel): TestResultSchema {
 	omitEmpty(value, OMITTED_WHEN_EMPTY);
 	for (const testType of value['testTypes'] as Patchable[]) {
 		omitEmpty(testType, TEST_TYPE_OMITTED_WHEN_EMPTY);
+		for (const defect of testType['customDefects'] as Patchable[]) {
+			if (defect['referenceNumber'] === null) delete defect['referenceNumber'];
+		}
 		if (typeof testType['smokeTestKLimitApplied'] === 'number') {
 			testType['smokeTestKLimitApplied'] = String(testType['smokeTestKLimitApplied']);
 		}
