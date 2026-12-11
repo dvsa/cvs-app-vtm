@@ -567,8 +567,8 @@ export class TestService {
 
 		hidden(testType.testAnniversaryDate, {
 			when: () => {
-				if (this.isGroup15And16()) return false;
 				const mode = this.mode();
+				if (this.isGroup15And16()) return true;
 				if (mode === Modes.VIEW || (mode === Modes.SUMMARY && this.isAmendFlow())) {
 					return this.withoutTestDates();
 				}

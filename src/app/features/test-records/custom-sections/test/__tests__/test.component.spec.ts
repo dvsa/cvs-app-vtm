@@ -163,7 +163,7 @@ describe('TestComponent', () => {
 			expect(component.testService.testType.testResult().hidden()).toBe(false);
 			expect(component.testService.testType.testExpiryDate().hidden()).toBe(false);
 			expect(component.testService.testType.prohibitionIssued().hidden()).toBe(false);
-			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(false);
+			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(true);
 			expect(component.testService.seatbeltApplicable()).toBe(false);
 			expect(component.resultOptions().map((option) => option.value)).toEqual(['pass', 'fail']);
 			expect(fixture.nativeElement.querySelector('#testResult')).toBeTruthy();
@@ -179,6 +179,33 @@ describe('TestComponent', () => {
 			expect(component.testService.testType.certificateNumber().hidden()).toBe(false);
 			expect(component.testService.testType.testNumber().hidden()).toBe(false);
 			expect(component.testService.testType.testExpiryDate().hidden()).toBe(false);
+		});
+
+		it.each([
+			['psv', '39'],
+			['psv', '201'],
+			['hgv', '44'],
+			['hgv', '45'],
+		])('hides the anniversary date in view, amend and summary modes for %s test %s', (vehicleType, testTypeId) => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType,
+				testTypes: [
+					{ testTypeId, testResult: TestResults.PASS, testAnniversaryDate: '2027-01-01', testExpiryDate: '2027-02-01' },
+				],
+			} as TestResultSchema);
+			store.refreshState();
+			component.testService.initialMode.set(Modes.VIEW);
+			component.testService.mode.set(Modes.VIEW);
+			fixture.detectChanges();
+
+			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(true);
+			expect(fixture.nativeElement.querySelector('#test-testAnniversaryDate')).toBeNull();
+			expect(fixture.nativeElement.querySelector('#test-testExpiryDate')).toBeTruthy();
+
+			component.testService.mode.set(Modes.AMEND);
+			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(true);
+			component.testService.mode.set(Modes.SUMMARY);
+			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(true);
 		});
 
 		it.each([TestResults.FAIL, TestResults.ABANDONED])('hides expiry date in creation for %s', (result) => {
