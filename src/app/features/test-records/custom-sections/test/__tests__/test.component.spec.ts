@@ -1351,6 +1351,30 @@ describe('TestComponent', () => {
 			expect(component.testService.testType.secondaryCertificateNumber().hidden()).toBe(false);
 		});
 
+		it('renders abandon fields once between result and description when amending an abandoned test', () => {
+			component.testService.initialMode.set(Modes.AMEND);
+			component.testService.mode.set(Modes.AMEND);
+			setTestResult(TestResults.ABANDONED);
+			fixture.detectChanges();
+
+			const element = fixture.nativeElement as HTMLElement;
+			const selectors = ['#testResult', '#reasonForAbandoning', '#additionalCommentsForAbandon', '#testTypeName'];
+			const fields = selectors.map((selector) => {
+				const matches = element.querySelectorAll(selector);
+				expect(matches.length).toBe(1);
+				return matches[0];
+			});
+			for (let i = 0; i < fields.length - 1; i++) {
+				expect(fields[i].compareDocumentPosition(fields[i + 1])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+			}
+
+			setTestResult(TestResults.PASS);
+			component.testService.testType.testResult().value.set(TestResults.PASS);
+			fixture.detectChanges();
+			expect(element.querySelector('#reasonForAbandoning')).toBeNull();
+			expect(element.querySelector('#additionalCommentsForAbandon')).toBeNull();
+		});
+
 		it.each([TestResults.PASS, TestResults.ABANDONED])(
 			'renders the description before the 20-character-wide secondary certificate number when amending %s',
 			(result) => {

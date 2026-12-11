@@ -68,7 +68,7 @@
       <govuk-form-group-date
         mode="iso-date"
         label="Test Date"
-        [id]="testService.isSpecialistGroup4() ? 'testDate' : ''"
+        [id]="'testDate'"
         [formField]="testType.testTypeStartTimestamp"
       ></govuk-form-group-date>
 
@@ -90,7 +90,7 @@
         [options]="resultOptions()"
       ></govuk-form-group-radio>
     }
-    @if (testService.isGroup15And16()) {
+    @if (testService.isGroup15And16() || testService.isSpecialistGroup4()) {
       <ng-container [ngTemplateOutlet]="abandonFields" />
     }
 
@@ -214,7 +214,9 @@
             ></govuk-form-group-date>
           }
 
-          <ng-container [ngTemplateOutlet]="abandonFields" />
+          @if (!testService.isSpecialistGroup4()) {
+            <ng-container [ngTemplateOutlet]="abandonFields" />
+          }
         }
       }
 
