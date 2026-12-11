@@ -173,7 +173,9 @@ export class TestResultsEffects {
 					.saveTestResult(
 						systemNumber,
 						{ name, id, userEmail },
-						this.testRecordsService.prepareTestResultForAmendment(testResults, testResult)
+						this.dtoLayer.transformModificationDetails(
+							this.testRecordsService.prepareTestResultForAmendment(testResults, testResult)
+						)
 					)
 					.pipe(
 						take(1),

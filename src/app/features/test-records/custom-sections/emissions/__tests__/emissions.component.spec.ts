@@ -128,6 +128,7 @@ describe('EmissionsComponent', () => {
 					[TestResults.PASS, true],
 				] as const) {
 					testService.testType.testResult().value.set(result);
+					expect(component.modTypeDescriptionField().required()).toBe(false);
 					for (const field of fields) {
 						expect(field().required()).toBe(expected);
 						expect(
@@ -237,6 +238,26 @@ describe('EmissionsComponent', () => {
 				particulateTrapFitted: 'Filter',
 				particulateTrapSerialNumber: 'Serial 123',
 			});
+		});
+
+		it.each([
+			['m', 'p', 'modificationTypeUsed'],
+			['p', 'm', 'particulateTrapFitted'],
+			['p', 'g', 'particulateTrapSerialNumber'],
+		] as const)('retains invalid %s details without validating the hidden field', (initialCode, nextCode, name) => {
+			component.modTypeCodeField().value.set(initialCode);
+			const field = testService.testType[name];
+			const value = 'a'.repeat(101);
+			field().value.set(value);
+			expect(field().errors()).toContainEqual(expect.objectContaining({ kind: 'maxLength' }));
+
+			component.modTypeCodeField().value.set(nextCode);
+			expect(field().hidden()).toBe(true);
+			expect(field().errors()).toEqual([]);
+			expect(field().value()).toBe(value);
+
+			component.modTypeCodeField().value.set(initialCode);
+			expect(field().errors()).toContainEqual(expect.objectContaining({ kind: 'maxLength' }));
 		});
 
 		it('allows users to amend existing trap details', async () => {
