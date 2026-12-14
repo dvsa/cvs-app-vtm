@@ -22,7 +22,7 @@ import { selectAllReferenceDataByResourceType } from '@/src/app/store/reference-
 import { techRecord } from '@/src/app/store/technical-records';
 import { toEditOrNotToEdit } from '@/src/app/store/test-records';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, untracked } from '@angular/core';
 import { FormField } from '@angular/forms/signals';
 import { ApprovalMediaDownloadComponent } from '@components/approval-media-download/approval-media-download.component';
 import { ReasonForNotLoading } from '@dvsa/cvs-type-definitions/types/v1/enums/reasonForNotLoading.enum.js';
@@ -79,13 +79,23 @@ export class TestComponent implements OnInit {
 	readonly YES_NO_OPTIONS = YES_NO_OPTIONS;
 	readonly UNLADEN_BODY_TYPES_OPTIONS = getOptionsFromEnum(UnladenBodyType);
 	readonly REASON_FOR_NOT_LOADING_OPTIONS = getOptionsFromEnum(ReasonForNotLoading);
+	constructor() {
+		// Like the dynamic form's CopyValueToRootControl, amending a COIF test copies the start time into the
+		// read-only "Test Date" as it changes. The payload takes the root timestamps from the test type regardless.
+		effect(() => {
+			if (!this.testService.isSpecialistGroup2() || this.testService.mode() !== Modes.AMEND) return;
+			const start = this.testService.testType.testTypeStartTimestamp().value();
+			untracked(() => this.form.testStartTimestamp().value.set(start));
+		});
+	}
+
 	readonly resultOptions = computed(() => {
 		if (this.testService.mode() === Modes.AMEND) {
 			return this.testService.isGroup3And4And8() || this.testService.isGroup15And16()
 				? PASS_FAIL_ABANDONED_OPTIONS
 				: RESULT_OPTIONS;
 		}
-		if (this.testService.isSpecialistGroup1()) {
+		if (this.testService.isSpecialistGroup1() || this.testService.isSpecialistGroup2()) {
 			return PASS_FAIL_PRS_OPTIONS;
 		}
 		return PASS_FAIL_OPTIONS;

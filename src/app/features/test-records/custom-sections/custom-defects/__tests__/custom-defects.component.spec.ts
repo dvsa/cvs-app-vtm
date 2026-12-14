@@ -211,4 +211,83 @@ describe('CustomDefectsComponent', () => {
 			expect(testService.testType.customDefects[0].defectName().touched()).toBe(true);
 		});
 	});
+
+	describe('specialist group 2 (COIF) custom defects', () => {
+		const coifDefect = { referenceNumber: '1a', defectName: 'Defect', defectNotes: 'Notes' };
+
+		const createCoifComponent = (mode: Modes, customDefects: object[] = [coifDefect]) => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType: 'psv',
+				testTypes: [{ testTypeId: '142', customDefects }],
+			} as TestResultSchema);
+			store.refreshState();
+			testService.patch({ testTypes: [{ testTypeId: '142', customDefects }] });
+
+			fixture = TestBed.createComponent(CustomDefectsComponent);
+			component = fixture.componentInstance;
+			testService.mode.set(mode);
+			fixture.detectChanges();
+		};
+
+		it('labels the section as custom defects', () => {
+			createCoifComponent(Modes.EDIT);
+			const element: HTMLElement = fixture.nativeElement;
+			expect(element.textContent).toContain('Custom Defects');
+			expect(element.querySelector('#add-custom-defect')?.textContent).toContain('Add Custom Defect');
+		});
+
+		it('shows the reference number when viewing', () => {
+			createCoifComponent(Modes.VIEW);
+			expect(fixture.nativeElement.querySelector('#referenceNumber-0')?.textContent).toContain('1a');
+		});
+
+		it('shows that there are no custom defects when viewing', () => {
+			createCoifComponent(Modes.VIEW, []);
+			expect(fixture.nativeElement.textContent).toContain('No Custom Defects');
+		});
+
+		it('adds a custom defect with a reference number field', () => {
+			createCoifComponent(Modes.EDIT, []);
+			component.onAddCustomDefect();
+			fixture.detectChanges();
+
+			expect(testService.value().testTypes[0].customDefects).toEqual([
+				{ referenceNumber: null, defectName: null, defectNotes: null },
+			]);
+			expect(fixture.nativeElement.querySelector('#referenceNumber-0')).toBeTruthy();
+		});
+
+		it('requires a reference number of at most 10 characters', () => {
+			createCoifComponent(Modes.EDIT, [{ ...coifDefect, referenceNumber: null }]);
+			const referenceNumber = testService.testType.customDefects[0].referenceNumber!;
+			expect(referenceNumber().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Reference Number is required' })
+			);
+
+			referenceNumber().value.set('12345678901');
+			expect(referenceNumber().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Reference Number must be less than or equal to 10 characters' })
+			);
+
+			referenceNumber().value.set('1234567890');
+			expect(referenceNumber().errors()).toEqual([]);
+		});
+
+		it('limits the defect notes to 200 characters', () => {
+			createCoifComponent(Modes.EDIT);
+			const notes = testService.testType.customDefects[0].defectNotes;
+			notes().value.set('a'.repeat(201));
+			expect(notes().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Defect Notes must be less than or equal to 200 characters' })
+			);
+			notes().value.set('a'.repeat(200));
+			expect(notes().errors()).toEqual([]);
+		});
+
+		it('does not add a reference number to IVA additional defects', () => {
+			createComponent(Modes.EDIT, []);
+			component.onAddCustomDefect();
+			expect(testService.value().testTypes[0].customDefects).toEqual([{ defectName: null, defectNotes: null }]);
+		});
+	});
 });

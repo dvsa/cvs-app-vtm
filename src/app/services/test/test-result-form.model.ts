@@ -29,9 +29,13 @@ export interface CodeAndDescriptionFormModel {
 	description: string | null;
 }
 
-/** An additional defect being entered; its name and notes are empty until the user types them. */
+/**
+ * An additional (or custom) defect being entered; its fields are empty until the user types them.
+ * Only custom defects (e.g. COIF tests) record a reference number, additional defects (IVA/MSVA) leave it out.
+ */
 export interface CustomDefectFormModel
-	extends Partial<Omit<SpecialistCustomDefectsSchema, 'defectName' | 'defectNotes'>> {
+	extends Partial<Omit<SpecialistCustomDefectsSchema, 'referenceNumber' | 'defectName' | 'defectNotes'>> {
+	referenceNumber?: string | null;
 	defectName: string | null;
 	defectNotes: string | null;
 }

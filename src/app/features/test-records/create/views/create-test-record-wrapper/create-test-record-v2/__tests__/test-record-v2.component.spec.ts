@@ -449,6 +449,39 @@ describe('TestRecordV2Component', () => {
 			document.body.removeChild(container);
 		});
 
+		it('should list COIF custom defect errors after the other errors, like the dynamic form', () => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType: 'psv',
+				testTypes: [{ testTypeId: '142' }],
+			} as TestResultSchema);
+			store.refreshState();
+			const container = document.createElement('div');
+			for (const id of ['referenceNumber-0', 'defectName-0', 'reasonForCreation']) {
+				const el = document.createElement('input');
+				el.id = id;
+				container.appendChild(el);
+			}
+			document.body.appendChild(container);
+
+			const globalErrorService = TestBed.inject(GlobalErrorService);
+			vi.spyOn(globalErrorService, 'extractSignalFormErrors').mockReturnValue([
+				{ error: 'Defect Name is required', anchorLink: 'defectName-0' },
+				{ error: 'Reference Number is required', anchorLink: 'referenceNumber-0' },
+				{ error: 'Reason for creation is required', anchorLink: 'reasonForCreation' },
+			]);
+			const setErrorsSpy = vi.spyOn(globalErrorService, 'setErrors');
+
+			component.onReview();
+
+			expect(setErrorsSpy).toHaveBeenCalledWith([
+				{ error: 'Reason for creation is required', anchorLink: 'reasonForCreation' },
+				{ error: 'Reference Number is required', anchorLink: 'referenceNumber-0' },
+				{ error: 'Defect Name is required', anchorLink: 'defectName-0' },
+			]);
+
+			document.body.removeChild(container);
+		});
+
 		it('should place errors with no matching DOM element at the end', () => {
 			const container = document.createElement('div');
 			const el = document.createElement('input');
@@ -582,46 +615,55 @@ describe('TestRecordV2Component', () => {
 			expect(testService.mode()).toBe(Modes.EDIT);
 		});
 
-		it('keeps vehicle required errors absent after a blocked abandonment and restores them on Review', () => {
-			store.overrideSelector(toEditOrNotToEdit, {
-				vehicleType: 'hgv',
-				testTypes: [{ testTypeId: '86' }],
-			} as TestResultSchema);
-			store.refreshState();
-			const fields = [
-				testService.form.countryOfRegistration,
-				testService.form.odometerReading,
-				testService.form.odometerReadingUnits,
-			];
-			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
-			const vehicleErrors = [
-				expect.objectContaining({ anchorLink: 'countryOfRegistration', error: 'Country Of Registration is required' }),
-				expect.objectContaining({ anchorLink: 'odometerReading', error: 'Odometer Reading is required' }),
-				expect.objectContaining({
-					anchorLink: 'odometerReadingUnits',
-					error: 'Odometer Reading Units is required',
-				}),
-			];
+		it.each([
+			['hgv', '86'],
+			['psv', '142'],
+		])(
+			'keeps vehicle required errors absent after a blocked abandonment of a %s test %s and restores them on Review',
+			(vehicleType, testTypeId) => {
+				store.overrideSelector(toEditOrNotToEdit, {
+					vehicleType,
+					testTypes: [{ testTypeId }],
+				} as TestResultSchema);
+				store.refreshState();
+				const fields = [
+					testService.form.countryOfRegistration,
+					testService.form.odometerReading,
+					testService.form.odometerReadingUnits,
+				];
+				const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+				const vehicleErrors = [
+					expect.objectContaining({
+						anchorLink: 'countryOfRegistration',
+						error: 'Country Of Registration is required',
+					}),
+					expect.objectContaining({ anchorLink: 'odometerReading', error: 'Odometer Reading is required' }),
+					expect.objectContaining({
+						anchorLink: 'odometerReadingUnits',
+						error: 'Odometer Reading Units is required',
+					}),
+				];
 
-			component.onMarkAsAbandoned();
+				component.onMarkAsAbandoned();
 
-			expect(testService.mode()).toBe(Modes.EDIT);
-			expect(setErrors).toHaveBeenCalled();
-			for (const field of fields) {
-				expect(field().touched()).toBe(true);
-				expect(field().errors()).toEqual([]);
+				expect(testService.mode()).toBe(Modes.EDIT);
+				expect(setErrors).toHaveBeenCalled();
+				for (const field of fields) {
+					expect(field().touched()).toBe(true);
+					expect(field().errors()).toEqual([]);
+				}
+				expect(setErrors.mock.lastCall?.[0]).not.toEqual(expect.arrayContaining(vehicleErrors));
+
+				component.onReview();
+
+				expect(testService.mode()).toBe(Modes.EDIT);
+				for (const field of fields) {
+					expect(field().touched()).toBe(true);
+					expect(field().errors()).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'required' })]));
+				}
+				expect(setErrors.mock.lastCall?.[0]).toEqual(expect.arrayContaining(vehicleErrors));
 			}
-			expect(setErrors.mock.lastCall?.[0]).not.toEqual(expect.arrayContaining(vehicleErrors));
-
-			component.onReview();
-
-			expect(testService.mode()).toBe(Modes.EDIT);
-			for (const field of fields) {
-				expect(field().touched()).toBe(true);
-				expect(field().errors()).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'required' })]));
-			}
-			expect(setErrors.mock.lastCall?.[0]).toEqual(expect.arrayContaining(vehicleErrors));
-		});
+		);
 	});
 
 	describe('onAbandon', () => {
