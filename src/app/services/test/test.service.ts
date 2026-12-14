@@ -512,7 +512,7 @@ export class TestService {
 		// Secondary certificate number (COIF tests only, captured on a pass)
 		const isPassResult = ({ valueOf }: { valueOf: ValueOf }) => valueOf(testType.testResult) === TestResults.PASS;
 		hidden(testType.secondaryCertificateNumber, {
-			when: (context) => !this.isSpecialistGroup2() || !isPassResult(context),
+			when: (context) => this.isAbandoning() || !this.isSpecialistGroup2() || !isPassResult(context),
 		});
 		validate(testType.secondaryCertificateNumber, ({ value }) =>
 			this.mode() !== Modes.ABANDON && !value()
