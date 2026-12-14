@@ -10,7 +10,7 @@ import { FeatureToggleService } from '@services/feature-toggle-service/feature-t
 export class DTOLayer {
 	featureToggleService = inject(FeatureToggleService);
 
-	transformPayload(editingTestResult: TestResultSchema) {
+	transformCreatePayload(editingTestResult: TestResultSchema) {
 		if (!this.featureToggleService.isFeatureEnabled('testresultcreate')) {
 			return editingTestResult;
 		}
@@ -25,7 +25,20 @@ export class DTOLayer {
 		return this.transformModificationDetails(withoutAnniversaryDate);
 	}
 
-	transformModificationDetails(testResult: TestResultSchema): TestResultSchema {
+	transformAmendPayload(editingTestResult: TestResultSchema): TestResultSchema {
+		if (!this.featureToggleService.isFeatureEnabled('testresultcreate')) {
+			return editingTestResult;
+		}
+		if (
+			!this.featureToggleService.isFeatureEnabled('testresultamend') &&
+			!editingTestResult.testTypes.some((testType) => TEST_TYPES_GROUP15_16.includes(testType.testTypeId))
+		) {
+			return editingTestResult;
+		}
+		return this.transformModificationDetails(editingTestResult);
+	}
+
+	private transformModificationDetails(testResult: TestResultSchema): TestResultSchema {
 		return {
 			...testResult,
 			testTypes: testResult.testTypes.map((testType) => {
@@ -56,7 +69,7 @@ export class DTOLayer {
 	}
 
 	private stripTestAnniversaryDate(editingTestResult: TestResultSchema): TestResultSchema {
-		// transformPayload is called for Creations only. When creating a record, there should be no testAnniversaryDate
+		// Creation records should not have a testAnniversaryDate.
 		return {
 			...editingTestResult,
 			testTypes: editingTestResult.testTypes.map(({ testAnniversaryDate, ...testType }) => testType),

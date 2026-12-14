@@ -125,7 +125,7 @@ export class TestResultsEffects {
 			ofType(createTestResult),
 			switchMap((action) => {
 				const testResult = action.value;
-				const cleanedTestResult = this.dtoLayer.transformPayload(testResult);
+				const cleanedTestResult = this.dtoLayer.transformCreatePayload(testResult);
 
 				return this.testRecordsService.postTestResult(cleanedTestResult).pipe(
 					take(1),
@@ -173,7 +173,7 @@ export class TestResultsEffects {
 					.saveTestResult(
 						systemNumber,
 						{ name, id, userEmail },
-						this.dtoLayer.transformModificationDetails(
+						this.dtoLayer.transformAmendPayload(
 							this.testRecordsService.prepareTestResultForAmendment(testResults, testResult)
 						)
 					)

@@ -330,7 +330,15 @@ describe('TestResultsEffects', () => {
 	describe('updateTestResult$', () => {
 		const newTestResult = { testResultId: '1', testTypes: [{ testTypeId: '1' }] } as TestResultSchema;
 
-		it('omits empty modification descriptions from amendments without removing existing dates', () => {
+		it.each([
+			[false, false, false],
+			[false, true, false],
+			[true, false, true],
+			[true, true, true],
+		])('applies amendment cleanup with create=%s and amend=%s', (createEnabled, amendEnabled, shouldTransform) => {
+			vi.spyOn(featureToggleService, 'isFeatureEnabled').mockImplementation((...features) =>
+				features.some((feature) => (feature === 'testresultcreate' ? createEnabled : amendEnabled))
+			);
 			const value = createMockTestResult({
 				testTypes: [
 					createMockTestType({
@@ -354,8 +362,14 @@ describe('TestResultsEffects', () => {
 
 				expect(save).toHaveBeenCalledOnce();
 				const submitted = save.mock.calls[0][2];
-				expect(submitted.testTypes[0].modType).toEqual({ code: 'p' });
-				expect(submitted.testTypes[0]).not.toHaveProperty('modificationTypeUsed');
+				expect(submitted.testTypes[0].modType).toEqual(
+					shouldTransform ? { code: 'p' } : { code: 'p', description: '' }
+				);
+				if (shouldTransform) {
+					expect(submitted.testTypes[0]).not.toHaveProperty('modificationTypeUsed');
+				} else {
+					expect(submitted.testTypes[0].modificationTypeUsed).toBe('x'.repeat(101));
+				}
 				expect(submitted.testTypes[0].particulateTrapFitted).toBe('filter');
 				expect(submitted.testTypes[0].testAnniversaryDate).toBe('2027-11-09');
 				expect(value).toEqual(original);
