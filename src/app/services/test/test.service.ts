@@ -572,7 +572,7 @@ export class TestService {
 			return message ? { kind: 'invalidTestResult', message } : undefined;
 		});
 		validate(testType.testResult, ({ value, valueOf }) => {
-			if (!this.isSpecialistGroup2()) return undefined;
+			if (!this.isSpecialistGroup2() || this.isAbandoning()) return undefined;
 			const hasDefects = !!valueOf(testType.customDefects)?.length;
 			const result = value();
 			let message: string | undefined;
