@@ -1,13 +1,8 @@
+@let defectLabel = testService.customDefectsLabel();
 @if (testService.isEditing()) {
   @let customDefects = form.testTypes[0].customDefects;
   @if (customDefects().value().length) {
-    <h2 class="govuk-heading-m">
-      {{
-        testService.isSpecialistGroup4()
-          ? 'Custom Defects'
-          : 'Additional Defects'
-      }}
-    </h2>
+    <h2 class="govuk-heading-m">{{ defectLabel }}s</h2>
   }
   @for (customDefect of customDefects; track customDefect; let i = $index) {
     <div class="govuk-grid-row">
@@ -25,12 +20,17 @@
         </app-button>
       </div>
     </div>
-    @if (testService.isSpecialistGroup4()) {
+    <!-- Specialist custom defects hold a reference number field; additional defects have none. -->
+    @let referenceNumber = customDefect.referenceNumber;
+    @if (
+      (testService.isSpecialistGroup2() || testService.isSpecialistGroup4()) &&
+      referenceNumber
+    ) {
       <govuk-form-group-input
         label="Reference Number"
-        [formField]="customDefect.referenceNumber"
+        [formField]="referenceNumber"
         [id]="`referenceNumber-${i}`"
-        [width]="FormNodeWidth.XL"
+        [width]="FormNodeWidth.XXL"
       ></govuk-form-group-input>
     }
     <govuk-form-group-input
@@ -46,21 +46,16 @@
     ></govuk-form-group-textarea>
   }
   <app-button id="add-custom-defect" (clicked)="onAddCustomDefect()"
-    >Add
-    {{
-      testService.isSpecialistGroup4() ? 'Custom Defect' : 'Additional Defect'
-    }}</app-button
+    >Add {{ defectLabel }}</app-button
   >
 } @else {
-  <h2 class="govuk-heading-m">
-    {{
-      testService.isSpecialistGroup4() ? 'Custom Defects' : 'Additional Defects'
-    }}
-  </h2>
+  <h2 class="govuk-heading-m">{{ defectLabel }}s</h2>
   @for (customDefect of savedCustomDefects(); track $index) {
     <h3 class="govuk-heading-m">Defect {{ $index + 1 }}</h3>
     <dl class="govuk-summary-list">
-      @if (testService.isSpecialistGroup4()) {
+      @if (
+        testService.isSpecialistGroup2() || testService.isSpecialistGroup4()
+      ) {
         <div class="govuk-summary-list__row">
           <dt class="govuk-summary-list__key">Reference number</dt>
           <dd
@@ -85,13 +80,6 @@
       </div>
     </dl>
   } @empty {
-    <p class="govuk-body">
-      No
-      {{
-        testService.isSpecialistGroup4()
-          ? 'Custom Defects'
-          : 'Additional Defects'
-      }}
-    </p>
+    <p class="govuk-body">No {{ defectLabel }}s</p>
   }
 }

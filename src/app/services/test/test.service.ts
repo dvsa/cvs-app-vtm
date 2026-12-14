@@ -119,7 +119,9 @@ export class TestService {
 	readonly testTypeId = computed(() => this.testResult()?.testTypes?.[0]?.testTypeId ?? '');
 
 	readonly isGroup3And4And8 = computed(() => TEST_TYPES_GROUP3_4_8.includes(this.testTypeId()));
-	readonly vehicleRequirementsOptionalWhenAbandoning = computed(() => this.isAbandoning() && this.isGroup3And4And8());
+	readonly vehicleRequirementsOptionalWhenAbandoning = computed(
+		() => this.isAbandoning() && (this.isGroup3And4And8() || this.isSpecialistGroup2())
+	);
 	readonly isGroup5or13 = computed(() => TEST_TYPES_GROUP5_13.includes(this.testTypeId()));
 	readonly isGroup6And11 = computed(() => TEST_TYPES_GROUP6_11.includes(this.testTypeId()));
 	readonly isGroup7 = computed(() => TEST_TYPES_GROUP7.includes(this.testTypeId()));
@@ -143,6 +145,7 @@ export class TestService {
 			this.isGroup7() ||
 			this.isSpecialistGroup1() ||
 			this.isSpecialistGroup4() ||
+			this.isSpecialistGroup2() ||
 			this.isGroup5or13() ||
 			this.isGroup3And4And8() ||
 			this.isGroup15And16()
@@ -153,9 +156,21 @@ export class TestService {
 			this.isGroup7() ||
 			this.isSpecialistGroup1() ||
 			this.isSpecialistGroup4() ||
+			this.isSpecialistGroup2() ||
 			this.isGroup5or13() ||
 			this.isGroup3And4And8() ||
 			this.isGroup15And16()
+	);
+	// Specialist custom-defect tests record reference numbers; IVA/MSVA additional defects do not.
+	readonly showCustomDefects = computed(
+		() => this.isSpecialistGroup1() || this.isSpecialistGroup2() || this.isSpecialistGroup4()
+	);
+	readonly customDefectsLabel = computed(() =>
+		this.isSpecialistGroup2() || this.isSpecialistGroup4() ? 'Custom Defect' : 'Additional Defect'
+	);
+	// The contingency template capitalises "Certificate", the amend template does not.
+	readonly secondaryCertificateNumberLabel = computed(() =>
+		this.isSpecialistGroup2() && this.isCreateFlow() ? 'Secondary Certificate number' : 'Secondary certificate number'
 	);
 	// These templates record no expiry or anniversary date in any mode.
 	readonly withoutTestDates = computed(
@@ -267,7 +282,7 @@ export class TestService {
 	});
 
 	readonly timestampsReadOnly = computed(() => {
-		return this.isAmendFlow() && !this.isSpecialistGroup1() && !this.isSpecialistGroup4();
+		return this.isAmendFlow() && !this.isSpecialistGroup1() && !this.isSpecialistGroup2() && !this.isSpecialistGroup4();
 	});
 
 	readonly fixedEuVehicleCategory = computed(() => {
@@ -337,6 +352,7 @@ export class TestService {
 					...TEST_TYPES_GROUP3_4_8,
 					...TEST_TYPES_GROUP1_SPEC_TEST,
 					...TEST_TYPES_GROUP4_SPEC_TEST,
+					...TEST_TYPES_GROUP2_SPEC_TEST,
 					...TEST_TYPES_GROUP15_16,
 				].includes(testTypeId);
 			case VehicleTypes.HGV:
@@ -406,17 +422,18 @@ export class TestService {
 	});
 
 	readonly customDefectSchema = schema<CustomDefectFormModel>((defect) => {
-		hidden(defect.referenceNumber, { when: () => !this.isSpecialistGroup4() });
-		required(defect.referenceNumber, { message: 'Reference Number is required' });
-		validate(defect.referenceNumber, ({ value }) =>
-			(value()?.length ?? 0) > 10
-				? maxLengthError(10, { message: 'Reference Number must be less than or equal to 10 characters' })
-				: undefined
-		);
+		const referenceNumber = defect.referenceNumber as SchemaPath<string | null>;
+		const specialistCustomDefect = () => this.isSpecialistGroup2() || this.isSpecialistGroup4();
+		hidden(referenceNumber, { when: () => !specialistCustomDefect() });
+		required(referenceNumber, {
+			when: specialistCustomDefect,
+			message: 'Reference Number is required',
+		});
+		textLimit(referenceNumber, 'Reference Number', 10);
 		required(defect.defectName, { message: 'Defect Name is required' });
 		textLimit(defect.defectName, 'Defect Name', 200);
 		required(defect.defectNotes, { message: 'Defect Notes is required' });
-		textLimit(defect.defectNotes, 'Defect Notes', () => (this.isSpecialistGroup4() ? 200 : 500));
+		textLimit(defect.defectNotes, 'Defect Notes', () => (specialistCustomDefect() ? 200 : 500));
 	});
 
 	readonly testTypeSchema = schema<TestTypeFormModel>((testType) => {
@@ -513,18 +530,32 @@ export class TestService {
 				: undefined;
 		});
 
-		hidden(testType.secondaryCertificateNumber, { when: () => !this.secondaryCertificateNumberVisible() });
-		required(testType.secondaryCertificateNumber, {
-			when: () => this.mode() !== Modes.ABANDON && !this.isAbandoning() && this.isSpecialistGroup4() && this.isPass(),
-			message: 'Secondary certificate number is required with Result',
+		const isPassResult = ({ valueOf }: { valueOf: ValueOf }) => valueOf(testType.testResult) === TestResults.PASS;
+		hidden(testType.secondaryCertificateNumber, {
+			when: (context) =>
+				this.isAbandoning() ||
+				(this.isSpecialistGroup2() ? !isPassResult(context) : !this.secondaryCertificateNumberVisible()),
 		});
+		validate(testType.secondaryCertificateNumber, ({ value, valueOf }) =>
+			!value() &&
+			this.mode() !== Modes.ABANDON &&
+			!this.isAbandoning() &&
+			((this.isSpecialistGroup2() && valueOf(testType.testResult) === TestResults.PASS) ||
+				(this.isSpecialistGroup4() && this.isPass()))
+				? requiredError({ message: `${this.secondaryCertificateNumberLabel()} is required with Result` })
+				: undefined
+		);
+		validate(testType.secondaryCertificateNumber, ({ value }) =>
+			(value()?.length ?? 0) > 20
+				? maxLengthError(20, {
+						message: `${this.secondaryCertificateNumberLabel()} must be less than or equal to 20 characters`,
+					})
+				: undefined
+		);
 		validate(testType.secondaryCertificateNumber, ({ value }) => {
 			const number = value();
-			if (number && !ALPHANUMERIC.test(number)) {
-				return patternError(ALPHANUMERIC, { message: 'Secondary certificate number must be alphanumeric' });
-			}
-			return number && number.length > 20
-				? maxLengthError(20, { message: 'Secondary certificate number must be less than or equal to 20 characters' })
+			return number && !ALPHANUMERIC.test(number)
+				? patternError(ALPHANUMERIC, { message: `${this.secondaryCertificateNumberLabel()} must be alphanumeric` })
 				: undefined;
 		});
 
@@ -569,6 +600,20 @@ export class TestService {
 			}
 			return message ? { kind: 'invalidTestResult', message } : undefined;
 		});
+		validate(testType.testResult, ({ value, valueOf }) => {
+			if (!this.isSpecialistGroup2() || this.isAbandoning()) return undefined;
+			const hasDefects = !!valueOf(testType.customDefects)?.length;
+			const result = value();
+			let message: string | undefined;
+			if (result === TestResults.PASS && hasDefects) {
+				message = 'Cannot pass test when defects are present';
+			} else if (result === TestResults.FAIL && !hasDefects) {
+				message = 'Cannot fail test when no defects are present';
+			} else if (result === TestResults.PRS && !hasDefects) {
+				message = 'Cannot mark test as PRS when no defects are present';
+			}
+			return message ? { kind: 'invalidTestResult', message } : undefined;
+		});
 		hidden(testType.prohibitionIssued, { when: () => !this.showProhibitionIssued() });
 		validate(testType.prohibitionIssued, ({ value }) =>
 			value() == null ? requiredError({ message: 'Prohibition issued is required' }) : undefined
@@ -576,8 +621,15 @@ export class TestService {
 		hidden(testType.centralDocs.issueRequired, { when: () => !this.showCentralDocs() });
 
 		// Test dates
+		// COIF amend/view templates only show the test dates for a pass or an abandoned test, and require them when shown.
+		const coifTestDatesApply = () => this.isSpecialistGroup2() && !this.isCreateFlow();
+		const passOrAbandoned = ({ valueOf }: { valueOf: ValueOf }) => {
+			const result = valueOf(testType.testResult);
+			return result === TestResults.PASS || result === TestResults.ABANDONED;
+		};
 		hidden(testType.testExpiryDate, {
-			when: () => {
+			when: (context) => {
+				if (coifTestDatesApply()) return !passOrAbandoned(context);
 				const mode = this.mode();
 				if (mode === Modes.VIEW || (mode === Modes.SUMMARY && this.isAmendFlow())) {
 					return this.withoutTestDates();
@@ -589,10 +641,15 @@ export class TestService {
 		required(testType.testExpiryDate, {
 			when: ({ valueOf }) =>
 				(this.mode() === Modes.AMEND &&
+					!this.isSpecialistGroup2() &&
 					valueOf(testType.testResult) === TestResults.PASS &&
 					this.showAnniversaryDate()) ||
 				this.showExpiryDate(),
 			message: 'Expiry Date is required with Result',
+		});
+		required(testType.testExpiryDate, {
+			when: () => this.mode() === Modes.AMEND && coifTestDatesApply(),
+			message: 'Expiry Date is required',
 		});
 		validate(testType.testExpiryDate, ({ value, stateOf }) =>
 			dateAfterStartError(value(), 'Expiry Date', stateOf(testType.testTypeStartTimestamp))
@@ -604,7 +661,8 @@ export class TestService {
 		);
 
 		hidden(testType.testAnniversaryDate, {
-			when: () => {
+			when: (context) => {
+				if (coifTestDatesApply()) return !passOrAbandoned(context);
 				if (this.isGroup15And16()) return false;
 				const mode = this.mode();
 				if (mode === Modes.VIEW || (mode === Modes.SUMMARY && this.isAmendFlow())) {
@@ -615,12 +673,22 @@ export class TestService {
 		});
 		required(testType.testAnniversaryDate, {
 			when: ({ valueOf }) =>
-				this.mode() === Modes.AMEND && valueOf(testType.testResult) === TestResults.PASS && this.showAnniversaryDate(),
+				this.mode() === Modes.AMEND &&
+				(coifTestDatesApply() || (valueOf(testType.testResult) === TestResults.PASS && this.showAnniversaryDate())),
 			message: 'Anniversary date is required',
 		});
 		validate(testType.testAnniversaryDate, ({ value, stateOf }) =>
 			dateAfterStartError(value(), 'Anniversary date', stateOf(testType.testTypeStartTimestamp))
 		);
+		validate(testType.testAnniversaryDate, ({ value, valueOf }) => {
+			const anniversary = value();
+			const expiry = valueOf(testType.testExpiryDate);
+			if (!coifTestDatesApply() || !anniversary || !expiry) return undefined;
+			const maxDate = dayjs(expiry).add(14, 'month');
+			return maxDate.isValid() && dayjs(anniversary).isAfter(maxDate)
+				? { kind: 'dateNotExceed', message: 'Anniversary date must be less than 14 months after Expiry Date' }
+				: undefined;
+		});
 
 		hidden(testType.reapplicationDate, { when: () => !this.showReapplicationDate() });
 		required(testType.reapplicationDate, { message: 'Reapplication date is required' });
@@ -742,7 +810,7 @@ export class TestService {
 		// Defects
 		hidden(testType.defects, { when: () => this.showResult() });
 		hidden(testType.requiredStandards, { when: () => !this.isSpecialistGroup1() });
-		hidden(testType.customDefects, { when: () => !this.isSpecialistGroup1() && !this.isSpecialistGroup4() });
+		hidden(testType.customDefects, { when: () => !this.showCustomDefects() });
 		applyEach(testType.customDefects, this.customDefectSchema);
 	});
 
@@ -762,6 +830,8 @@ export class TestService {
 		required(path.testStationPNumber, { message: 'Test Station Details is required' });
 		validate(path.testStationPNumber, ({ value }) => invalidOptionError(value(), 'Test Station Details'));
 		disabled(path.testStationType, { when: () => true });
+		// Shown read-only as the "Test Date" where the test type start time can be amended (COIF tests); always mirrors it.
+		disabled(path.testStartTimestamp, { when: () => true });
 		required(path.testerStaffId, { message: 'Tester details is required' });
 		validate(path.testerStaffId, ({ value }) => invalidOptionError(value(), 'Tester details'));
 
@@ -933,15 +1003,16 @@ function textLimit<TPathKind extends PathKind>(
 	label: string | (() => string),
 	limit: number | (() => number)
 ): void {
-	const max = () => (typeof limit === 'number' ? limit : limit());
-	metadata(path, MAX_LENGTH, max);
-	validate(path, ({ value }) =>
-		(value()?.length ?? 0) > max()
-			? maxLengthError(max(), {
-					message: `${typeof label === 'string' ? label : label()} must be less than or equal to ${max()} characters`,
+	const limitOf = () => (typeof limit === 'number' ? limit : limit());
+	metadata(path, MAX_LENGTH, limitOf);
+	validate(path, ({ value }) => {
+		const max = limitOf();
+		return (value()?.length ?? 0) > max
+			? maxLengthError(max, {
+					message: `${typeof label === 'string' ? label : label()} must be less than or equal to ${max} characters`,
 				})
-			: undefined
-	);
+			: undefined;
+	});
 }
 
 function weightError(value: number | null, label: string) {

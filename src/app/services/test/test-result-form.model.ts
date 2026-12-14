@@ -29,10 +29,13 @@ export interface CodeAndDescriptionFormModel {
 	description: string | null;
 }
 
-/** A specialist defect being entered; its fields can be empty until the user types them. */
+/**
+ * An additional (or custom) defect being entered; its fields are empty until the user types them.
+ * Specialist custom defects record a reference number; additional defects leave it out.
+ */
 export interface CustomDefectFormModel
 	extends Partial<Omit<SpecialistCustomDefectsSchema, 'referenceNumber' | 'defectName' | 'defectNotes'>> {
-	referenceNumber: string | null;
+	referenceNumber?: string | null;
 	defectName: string | null;
 	defectNotes: string | null;
 }

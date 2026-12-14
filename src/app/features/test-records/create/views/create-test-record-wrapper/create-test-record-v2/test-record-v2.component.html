@@ -180,12 +180,13 @@
           }
           @if (!testService.testType.customDefects().hidden()) {
             <app-accordion
-              [id]="'additionalDefects'"
-              [title]="
+              [id]="
+                testService.isSpecialistGroup2() ||
                 testService.isSpecialistGroup4()
-                  ? 'Custom Defects'
-                  : 'Additional Defects'
+                  ? 'customDefects'
+                  : 'additionalDefects'
               "
+              [title]="testService.customDefectsLabel() + 's'"
               [description]="''"
             >
               <form ngNoForm>
