@@ -1,26 +1,27 @@
-import { Component } from '@angular/core';
+import { Component, Input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
 import { Modes } from '@models/modes.enum';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { FeatureToggleService } from '@services/feature-toggle-service/feature-toggle-service';
-import { TestService } from '@services/test/test.service';
 import { initialAppState } from '@store/index';
 import { toEditOrNotToEdit } from '@store/test-records';
 import { TestResultSummaryWrapperComponent } from '../test-result-summary-wrapper.component';
 
 @Component({ selector: 'app-test-record-v2', template: '' })
-class TestRecordV2StubComponent {}
+class TestRecordV2StubComponent {
+	@Input() initialMode?: Modes;
+}
 
 @Component({ selector: 'app-test-result-summary', template: '' })
 class TestResultSummaryStubComponent {}
 
 describe('TestResultSummaryWrapperComponent', () => {
 	let store: MockStore;
-	const featureToggleService = { isFeatureEnabled: vi.fn() };
+	const featureToggleService = { shouldUseV2TestResults: vi.fn<(testTypeId?: string) => boolean>() };
 
 	beforeEach(async () => {
-		featureToggleService.isFeatureEnabled.mockReturnValue(true);
+		featureToggleService.shouldUseV2TestResults.mockReturnValue(true);
 		await TestBed.configureTestingModule({
 			imports: [TestResultSummaryWrapperComponent],
 			providers: [
@@ -43,15 +44,16 @@ describe('TestResultSummaryWrapperComponent', () => {
 
 		expect(fixture.nativeElement.querySelector('app-test-record-v2')).toBeTruthy();
 		expect(fixture.nativeElement.querySelector('app-test-result-summary')).toBeNull();
-		expect(TestBed.inject(TestService).mode()).toBe(Modes.VIEW);
-		expect(TestBed.inject(TestService).initialMode()).toBe(Modes.VIEW);
+		expect(featureToggleService.shouldUseV2TestResults).toHaveBeenCalledWith(testTypeId);
 	});
 
 	it.each([
 		{ testTypeId: '39', enabled: false },
 		{ testTypeId: '1', enabled: true },
 	])('retains the V1 view for test type $testTypeId when enabled=$enabled', ({ testTypeId, enabled }) => {
-		featureToggleService.isFeatureEnabled.mockReturnValue(enabled);
+		featureToggleService.shouldUseV2TestResults.mockImplementation(
+			(selectedTestTypeId) => enabled && selectedTestTypeId === '39'
+		);
 		store.overrideSelector(toEditOrNotToEdit, { testTypes: [{ testTypeId }] } as TestResultSchema);
 		const fixture = TestBed.createComponent(TestResultSummaryWrapperComponent);
 
@@ -59,6 +61,6 @@ describe('TestResultSummaryWrapperComponent', () => {
 
 		expect(fixture.nativeElement.querySelector('app-test-record-v2')).toBeNull();
 		expect(fixture.nativeElement.querySelector('app-test-result-summary')).toBeTruthy();
-		expect(featureToggleService.isFeatureEnabled).toHaveBeenCalledWith('testresultamend');
+		expect(featureToggleService.shouldUseV2TestResults).toHaveBeenCalledWith(testTypeId);
 	});
 });
