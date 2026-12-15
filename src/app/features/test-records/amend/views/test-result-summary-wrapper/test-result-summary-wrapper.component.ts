@@ -9,6 +9,7 @@ import {
 	TEST_TYPES_GROUP1_SPEC_TEST,
 	TEST_TYPES_GROUP4_SPEC_TEST,
 	TEST_TYPES_GROUP9_10_CENTRAL_DOCS,
+	TEST_TYPES_GROUP15_16,
 } from '@models/testTypeId.enum';
 import { Store } from '@ngrx/store';
 
@@ -33,6 +34,7 @@ export class TestResultSummaryWrapperComponent implements OnInit {
 		...TEST_TYPES_GROUP9_10_CENTRAL_DOCS,
 		...TEST_TYPES_GROUP1_SPEC_TEST,
 		...TEST_TYPES_GROUP4_SPEC_TEST,
+		...TEST_TYPES_GROUP15_16,
 	];
 	readonly Modes = Modes;
 

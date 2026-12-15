@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
+import { ModTypeCode } from '@dvsa/cvs-type-definitions/types/enums/modTypeCode.enum.js';
 import { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
-import { TEST_TYPES_GROUP9_10_CENTRAL_DOCS } from '@models/testTypeId.enum';
+import { TEST_TYPES_GROUP9_10_CENTRAL_DOCS, TEST_TYPES_GROUP15_16 } from '@models/testTypeId.enum';
 import { FeatureToggleService } from '@services/feature-toggle-service/feature-toggle-service';
 
 @Injectable({
@@ -9,20 +10,66 @@ import { FeatureToggleService } from '@services/feature-toggle-service/feature-t
 export class DTOLayer {
 	featureToggleService = inject(FeatureToggleService);
 
-	transformPayload(editingTestResult: TestResultSchema) {
-		if (
-			!this.featureToggleService.isFeatureEnabled('testresultcreate') ||
-			!this.featureToggleService.isFeatureEnabled('testresultamend')
-		) {
+	transformCreatePayload(editingTestResult: TestResultSchema) {
+		if (!this.featureToggleService.isFeatureEnabled('testresultcreate')) {
 			return editingTestResult;
+		}
+		if (!this.featureToggleService.isFeatureEnabled('testresultamend')) {
+			return editingTestResult.testTypes.some((testType) => TEST_TYPES_GROUP15_16.includes(testType.testTypeId))
+				? this.transformModificationDetails(editingTestResult)
+				: editingTestResult;
 		}
 		const payload = this.stripCentralDocsForNonApplicableTestTypes(editingTestResult);
 
-		return this.stripTestAnniversaryDate(payload);
+		const withoutAnniversaryDate = this.stripTestAnniversaryDate(payload);
+		return this.transformModificationDetails(withoutAnniversaryDate);
+	}
+
+	transformAmendPayload(editingTestResult: TestResultSchema): TestResultSchema {
+		if (!this.featureToggleService.isFeatureEnabled('testresultcreate')) {
+			return editingTestResult;
+		}
+		if (
+			!this.featureToggleService.isFeatureEnabled('testresultamend') &&
+			!editingTestResult.testTypes.some((testType) => TEST_TYPES_GROUP15_16.includes(testType.testTypeId))
+		) {
+			return editingTestResult;
+		}
+		return this.transformModificationDetails(editingTestResult);
+	}
+
+	private transformModificationDetails(testResult: TestResultSchema): TestResultSchema {
+		return {
+			...testResult,
+			testTypes: testResult.testTypes.map((testType) => {
+				const modType = testType.modType;
+				// Copy each test type so cleanup does not change the stored form values.
+				let transformed = { ...testType };
+				// Omit unanswered descriptions rather than sending an invalid empty selection.
+				if (modType && typeof modType !== 'string' && (modType.description == null || modType.description === '')) {
+					const { description, ...withoutDescription } = modType;
+					// The API accepts the legacy code-only object, although the generated type requires a description.
+					transformed.modType = withoutDescription as typeof modType;
+				}
+				if (TEST_TYPES_GROUP15_16.includes(testType.testTypeId)) {
+					// Older records may store the modification code as a string rather than an object.
+					const code = typeof modType === 'string' ? modType : modType?.code;
+					// Omit hidden fields so stale values cannot fail backend validation.
+					if (code === ModTypeCode.P) {
+						const { modificationTypeUsed, ...remaining } = transformed;
+						transformed = remaining;
+					} else if (code === ModTypeCode.M || code === ModTypeCode.G) {
+						const { particulateTrapFitted, particulateTrapSerialNumber, ...remaining } = transformed;
+						transformed = remaining;
+					}
+				}
+				return transformed;
+			}),
+		};
 	}
 
 	private stripTestAnniversaryDate(editingTestResult: TestResultSchema): TestResultSchema {
-		// transformPayload is called for Creations only. When creating a record, there should be no testAnniversaryDate
+		// Creation records should not have a testAnniversaryDate.
 		return {
 			...editingTestResult,
 			testTypes: editingTestResult.testTypes.map(({ testAnniversaryDate, ...testType }) => testType),

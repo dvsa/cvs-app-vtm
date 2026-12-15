@@ -8,6 +8,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
 import { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
+import { createMockTestResult } from '@mocks/test-result.mock';
+import { createMockTestType } from '@mocks/test-type.mock';
 import { Modes } from '@models/modes.enum';
 import { StatusCodes } from '@models/vehicle-tech-record.model';
 import { Actions } from '@ngrx/effects';
@@ -61,6 +63,33 @@ describe('TestRecordV2Component', () => {
 
 	it('should create', () => {
 		expect(component).toBeTruthy();
+	});
+
+	it('submits V2 amendments without changing the stored result', () => {
+		const result = createMockTestResult({
+			testTypes: [
+				createMockTestType({
+					testTypeId: '39',
+					testAnniversaryDate: '2027-11-09',
+					modType: { code: 'p', description: '' },
+					modificationTypeUsed: 'stale',
+					particulateTrapFitted: 'filter',
+				}),
+			],
+		});
+		const original = structuredClone(result);
+		vi.spyOn(component as never, 'testResult').mockReturnValue(result as never);
+		const update = vi.spyOn(testRecordsService, 'updateTestResult').mockImplementation();
+
+		component.amendTestResult();
+
+		expect(update).toHaveBeenCalledOnce();
+		const submitted = update.mock.calls[0][0];
+		expect(submitted.testTypes[0].modType).toEqual({ code: 'p', description: '' });
+		expect(submitted.testTypes[0].modificationTypeUsed).toBe('stale');
+		expect(submitted.testTypes[0].particulateTrapFitted).toBe('filter');
+		expect(submitted.testTypes[0].testAnniversaryDate).toBe('2027-11-09');
+		expect(result).toEqual(original);
 	});
 
 	it('should initialise the selected test type when the create page opens', () => {
