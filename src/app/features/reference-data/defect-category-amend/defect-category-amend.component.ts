@@ -18,11 +18,18 @@ import {
 	populateAdditionalInfo,
 	serialiseAdditionalInfo,
 } from '../defect-category-additional-info/defect-category-additional-info.component';
+import {
+	DefectTaxonomySaveService,
+	categoryPayload,
+	mergeAdditionalInfo,
+	resourceId,
+} from '../defect-taxonomy-save.service';
 
 @Component({
 	selector: 'app-defect-category-amend',
 	templateUrl: './defect-category-amend.component.html',
 	styleUrls: ['./defect-category-amend.component.scss'],
+	providers: [DefectTaxonomySaveService],
 	imports: [
 		FormsModule,
 		ReactiveFormsModule,
@@ -41,6 +48,7 @@ export class DefectCategoryAmendComponent {
 	activatedRoute = inject(ActivatedRoute);
 	validators = inject(CommonValidatorsService);
 	errorService = inject(GlobalErrorService);
+	saveService = inject(DefectTaxonomySaveService);
 	defectCategory = this.store.selectSignal(selectDefectCategoryFromRoute);
 	vehicleTypes = this.fb.nonNullable.control<string[]>([]);
 
@@ -89,7 +97,21 @@ export class DefectCategoryAmendComponent {
 			return;
 		}
 
-		// Form is valid
+		const category = this.defectCategory();
+		const id = resourceId(category, 'categoryId');
+		if (!id) {
+			this.saveService.missing('The defect category ID is unavailable. Please reload and try again.');
+			return;
+		}
+		const body = categoryPayload(this.getFormValue());
+		if (!body) {
+			this.saveService.missing('Enter a valid IM number and description.');
+			return;
+		}
+		body.additionalInfo = mergeAdditionalInfo(category?.additionalInfo, body.additionalInfo);
+		this.saveService.save(this.saveService.category(body, id), () => {
+			void this.router.navigate(['/reference-data/defects']);
+		});
 	}
 
 	handleCancel() {

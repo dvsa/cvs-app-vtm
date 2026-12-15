@@ -12,12 +12,14 @@ import { Component, effect, inject } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
+import { DefectTaxonomySaveService, itemPayload, resourceId } from '../defect-taxonomy-save.service';
 import { DEFECT_VEHICLE_TYPE_OPTIONS } from '../defect-vehicle-types';
 
 @Component({
 	selector: 'app-defect-item-amend',
 	templateUrl: './defect-item-amend.component.html',
 	styleUrls: ['./defect-item-amend.component.scss'],
+	providers: [DefectTaxonomySaveService],
 	imports: [
 		FormsModule,
 		ReactiveFormsModule,
@@ -38,6 +40,7 @@ export class DefectItemAmendComponent {
 	defectItem = this.store.selectSignal(selectDefectItemFromRoute);
 	validators = inject(CommonValidatorsService);
 	errorService = inject(GlobalErrorService);
+	saveService = inject(DefectTaxonomySaveService);
 
 	form = this.fb.group({
 		itemNumber: this.fb.control<string | null>(null, [
@@ -79,7 +82,23 @@ export class DefectItemAmendComponent {
 			return;
 		}
 
-		// Form is valid
+		const category = this.defectCategory();
+		const categoryId = resourceId(category, 'categoryId');
+		const id = resourceId(this.defectItem(), 'itemId');
+		if (!category || !categoryId || !id) {
+			this.saveService.missing('The defect category or item ID is unavailable. Please reload and try again.');
+			return;
+		}
+		const body = itemPayload(this.form.getRawValue());
+		if (!body) {
+			this.saveService.missing('Enter a valid item number and description.');
+			return;
+		}
+		this.saveService.save(this.saveService.item(categoryId, body, id), () => {
+			void this.router.navigate(['/reference-data/defects', category.imNumber], {
+				queryParams: { categoryId, forVehicleType: category.forVehicleType.join(',') },
+			});
+		});
 	}
 
 	handleCancel() {

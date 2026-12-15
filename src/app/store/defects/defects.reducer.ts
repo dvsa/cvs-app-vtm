@@ -27,7 +27,10 @@ export const defectsFeatureState = createFeatureSelector<DefectsState>(STORE_FEA
 
 export const defectsAdapter: EntityAdapter<DefectCategoryReferenceDataSchema> =
 	createEntityAdapter<DefectCategoryReferenceDataSchema>({
-		selectId: (defect) => `${defect.imNumber}: ${defect.imDescription}`,
+		selectId: (defect) =>
+			'categoryId' in defect && typeof defect.categoryId === 'string' && defect.categoryId
+				? defect.categoryId
+				: `${defect.imNumber}: ${defect.imDescription}`,
 	});
 
 export const initialDefectsState: EntityState<DefectCategoryReferenceDataSchema> & Extras =
@@ -41,7 +44,7 @@ export const defectsReducer = createReducer(
 
 	on(deleteDefect, (state) => ({ ...state, loading: true, error: '' })),
 	on(deleteDefectSuccess, (state, { id }) => ({
-		...defectsAdapter.removeMany((category) => category.imNumber === id, state),
+		...defectsAdapter.removeMany((category) => 'categoryId' in category && category.categoryId === id, state),
 		loading: false,
 	})),
 	on(deleteDefectFailed, (state, { error }) => ({ ...state, loading: false, error })),

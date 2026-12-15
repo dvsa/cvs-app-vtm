@@ -1,6 +1,7 @@
 import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { HttpCacheManager } from '@ngneat/cashew';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { UserService } from '@services/user-service/user-service';
 import {
@@ -36,6 +37,7 @@ describe.each([
 				imports: [component],
 				providers: [
 					provideRouter([]),
+					{ provide: HttpCacheManager, useValue: { delete: vi.fn() } },
 					provideMockStore({
 						selectors: [
 							{ selector: selectDefectCategoryFromRoute, value: undefined },

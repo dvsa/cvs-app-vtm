@@ -13,18 +13,20 @@ import {
 import { DefectsState, defectsReducer, initialDefectsState } from '../defects.reducer';
 
 describe('Defects Reducer', () => {
-	const expectedDefects = [{ imNumber: 1, imDescription: 'some description' } as DefectCategoryReferenceDataSchema];
+	const expectedDefects = [
+		{ categoryId: 'category-1', imNumber: 1, imDescription: 'some description' } as DefectCategoryReferenceDataSchema,
+	];
 
 	it('removes only the deleted category and its nested data after success', () => {
-		const otherCategory = { ...expectedDefects[0], imNumber: 2 };
+		const otherCategory = { ...expectedDefects[0], categoryId: 'category-2' };
 		const loaded = defectsReducer(
 			initialDefectsState,
 			fetchDefectsSuccess({ payload: [...expectedDefects, otherCategory] })
 		);
-		const pending = defectsReducer(loaded, deleteDefect({ id: 1 }));
+		const pending = defectsReducer(loaded, deleteDefect({ id: 'category-1' }));
 		expect(pending.loading).toBe(true);
 		expect(pending.entities).toEqual(loaded.entities);
-		const deleted = defectsReducer(pending, deleteDefectSuccess({ id: 1 }));
+		const deleted = defectsReducer(pending, deleteDefectSuccess({ id: 'category-1' }));
 		expect(deleted.loading).toBe(false);
 		expect(Object.values(deleted.entities)).toEqual([otherCategory]);
 	});
@@ -32,7 +34,7 @@ describe('Defects Reducer', () => {
 	it('retains the category and enables retry when deletion fails', () => {
 		const loaded = defectsReducer(initialDefectsState, fetchDefectsSuccess({ payload: expectedDefects }));
 		const failed = defectsReducer(
-			defectsReducer(loaded, deleteDefect({ id: 1 })),
+			defectsReducer(loaded, deleteDefect({ id: 'category-1' })),
 			deleteDefectFailed({ error: 'Deletion failed' })
 		);
 		expect(failed.entities).toEqual(loaded.entities);
@@ -65,8 +67,8 @@ describe('Defects Reducer', () => {
 			it('should set all test result records', () => {
 				const newState: DefectsState = {
 					...initialDefectsState,
-					ids: ['1: some description'],
-					entities: { '1: some description': expectedDefects[0] },
+					ids: ['category-1'],
+					entities: { 'category-1': expectedDefects[0] },
 				};
 				const action = fetchDefectsSuccess({ payload: [...expectedDefects] });
 				const state = defectsReducer(initialDefectsState, action);
@@ -102,8 +104,8 @@ describe('Defects Reducer', () => {
 			it('should set all test result records', () => {
 				const newState: DefectsState = {
 					...initialDefectsState,
-					ids: ['1: some description'],
-					entities: { '1: some description': expectedDefects[0] },
+					ids: ['category-1'],
+					entities: { 'category-1': expectedDefects[0] },
 				};
 				const action = fetchDefectSuccess({ id: 1, payload: expectedDefects[0] });
 				const state = defectsReducer(initialDefectsState, action);

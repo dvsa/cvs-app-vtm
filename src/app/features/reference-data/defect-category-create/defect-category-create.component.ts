@@ -15,11 +15,13 @@ import {
 	createAdditionalInfoForm,
 	serialiseAdditionalInfo,
 } from '../defect-category-additional-info/defect-category-additional-info.component';
+import { DefectTaxonomySaveService, categoryPayload } from '../defect-taxonomy-save.service';
 
 @Component({
 	selector: 'app-defect-category-create',
 	templateUrl: './defect-category-create.component.html',
 	styleUrls: ['./defect-category-create.component.scss'],
+	providers: [DefectTaxonomySaveService],
 	imports: [
 		FormsModule,
 		ReactiveFormsModule,
@@ -38,6 +40,7 @@ export class DefectCategoryCreateComponent {
 	activatedRoute = inject(ActivatedRoute);
 	validators = inject(CommonValidatorsService);
 	errorService = inject(GlobalErrorService);
+	saveService = inject(DefectTaxonomySaveService);
 	vehicleTypes = this.fb.nonNullable.control<string[]>([]);
 
 	form = this.fb.group({
@@ -72,7 +75,14 @@ export class DefectCategoryCreateComponent {
 			return;
 		}
 
-		// Form is valid
+		const body = categoryPayload(this.getFormValue());
+		if (!body) {
+			this.saveService.missing('Enter a valid IM number and description.');
+			return;
+		}
+		this.saveService.save(this.saveService.category(body), () => {
+			void this.router.navigate(['/reference-data/defects']);
+		});
 	}
 
 	handleCancel() {

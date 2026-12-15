@@ -2,6 +2,7 @@ import { DefectGETRequiredStandards } from '@dvsa/cvs-type-definitions/types/req
 import { EntityState, createEntityAdapter } from '@ngrx/entity';
 import { createFeatureSelector, createReducer, on } from '@ngrx/store';
 import {
+	clearRequiredStandards,
 	getRequiredStandards,
 	getRequiredStandardsComplete,
 	getRequiredStandardsFailure,
@@ -31,6 +32,7 @@ export const initialRequiredStandardsState: RequiredStandardState = requiredStan
 export const requiredStandardsReducer = createReducer<RequiredStandardState>(
 	initialRequiredStandardsState,
 
+	on(clearRequiredStandards, (state) => requiredStandardsAdapter.removeAll({ ...state, loading: false, error: '' })),
 	on(getRequiredStandards, (state) => ({ ...state, loading: true })),
 	on(getRequiredStandardsSuccess, (state, action) => {
 		return requiredStandardsAdapter.upsertOne(orderRequiredStandards(action.requiredStandards), {

@@ -1,5 +1,6 @@
 import { DefectGETRequiredStandards } from '@dvsa/cvs-type-definitions/types/required-standards/defects/get';
 import {
+	clearRequiredStandards,
 	getRequiredStandards,
 	getRequiredStandardsFailure,
 	getRequiredStandardsSuccess,
@@ -29,6 +30,15 @@ describe('Required Standards Reducer', () => {
 	});
 
 	describe('requiredStandards actions', () => {
+		it('clears loaded manuals and loading when invalidated', () => {
+			const loaded = requiredStandardsReducer(
+				initialRequiredStandardsState,
+				getRequiredStandardsSuccess({ requiredStandards: expectedRequiredStandards as DefectGETRequiredStandards })
+			);
+			const pending = requiredStandardsReducer(loaded, getRequiredStandards({ euVehicleCategory: 'm1' }));
+			expect(requiredStandardsReducer(pending, clearRequiredStandards())).toEqual(initialRequiredStandardsState);
+		});
+
 		it('should set loading to true', () => {
 			const newState: RequiredStandardState = { ...initialRequiredStandardsState, loading: true };
 			const action = getRequiredStandards({ euVehicleCategory: 'm1' });

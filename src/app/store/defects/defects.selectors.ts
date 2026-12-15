@@ -82,11 +82,16 @@ export const defectsLoadingState = createSelector(defectsFeatureState, (state) =
 export const selectDefectCategoryFromRoute = createSelector(
 	selectRouteParam('imNumber'),
 	selectQueryParam('forVehicleType'),
+	selectQueryParam('categoryId'),
 	defects,
-	(imNumber, forVehicleType, defects) => {
-		if (typeof imNumber !== 'string' || typeof forVehicleType !== 'string') return undefined;
+	(imNumber, forVehicleType, categoryId, defects) => {
+		if (typeof imNumber !== 'string') return undefined;
+		if (typeof categoryId === 'string' && categoryId) {
+			return defects.find((defect) => 'categoryId' in defect && defect.categoryId === categoryId);
+		}
+		if (typeof forVehicleType !== 'string') return undefined;
 
-		return defects.find((defect) => {
+		const matches = defects.filter((defect) => {
 			const matchesImNumber = defect.imNumber === Number.parseInt(imNumber);
 			const matchesForVehicleType = forVehicleType
 				.split(',')
@@ -94,23 +99,36 @@ export const selectDefectCategoryFromRoute = createSelector(
 
 			return matchesImNumber && matchesForVehicleType;
 		});
+		return matches.length === 1 ? matches[0] : undefined;
 	}
 );
 
 export const selectDefectItemFromRoute = createSelector(
 	selectDefectCategoryFromRoute,
 	selectRouteParam('itemNumber'),
-	(defectCategory, itemNumber) => {
+	selectQueryParam('itemId'),
+	(defectCategory, itemNumber, itemId) => {
 		if (typeof itemNumber !== 'string') return undefined;
-		return defectCategory?.items.find((item) => item.itemNumber === Number.parseInt(itemNumber));
+		if (typeof itemId === 'string' && itemId) {
+			return defectCategory?.items.find((item) => 'itemId' in item && item.itemId === itemId);
+		}
+		const matches = defectCategory?.items.filter((item) => item.itemNumber === Number(itemNumber)) ?? [];
+		return matches.length === 1 ? matches[0] : undefined;
 	}
 );
 
 export const selectDefectDeficiencyFromRoute = createSelector(
 	selectDefectItemFromRoute,
 	selectRouteParam('ref'),
-	(item, deficiencyRef) => {
+	selectQueryParam('deficiencyResourceId'),
+	(item, deficiencyRef, deficiencyResourceId) => {
 		if (typeof deficiencyRef !== 'string') return undefined;
-		return item?.deficiencies?.find((deficiency) => deficiency.ref === deficiencyRef);
+		if (typeof deficiencyResourceId === 'string' && deficiencyResourceId) {
+			return item?.deficiencies?.find(
+				(deficiency) => 'deficiencyResourceId' in deficiency && deficiency.deficiencyResourceId === deficiencyResourceId
+			);
+		}
+		const matches = item?.deficiencies?.filter((deficiency) => deficiency.ref === deficiencyRef) ?? [];
+		return matches.length === 1 ? matches[0] : undefined;
 	}
 );

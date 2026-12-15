@@ -13,6 +13,7 @@ import { Observable, catchError, throwError } from 'rxjs';
 export const HTTP_RESPONSE_REDIRECT = new InjectionToken<HttpResponseRedirectConfig>('HttpResponseRedirectConfig');
 // Media downloads handle 404 and 500 responses themselves, including those from signed archive URLs.
 export const HANDLE_MEDIA_DOWNLOAD_ERRORS = new HttpContextToken(() => false);
+export const HANDLE_DEFECT_TAXONOMY_ERRORS = new HttpContextToken(() => false);
 
 export interface HttpResponseRedirectConfig {
 	/**
@@ -51,6 +52,7 @@ export class ErrorInterceptor implements HttpInterceptor {
 					if (
 						this.config.httpStatusRedirect.includes(error.status) &&
 						!request.context.get(HANDLE_MEDIA_DOWNLOAD_ERRORS) &&
+						!request.context.get(HANDLE_DEFECT_TAXONOMY_ERRORS) &&
 						!this.config.blacklist?.some((url) => request.url.includes(url))
 					) {
 						void this.router.navigateByUrl(this.config.redirectTo);

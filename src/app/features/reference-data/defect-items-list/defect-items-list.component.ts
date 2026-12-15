@@ -1,4 +1,3 @@
-import { AppRoutingModule } from '@/src/app/app-routing.module';
 import { ButtonComponent } from '@/src/app/components/button/button.component';
 import { RoleRequiredDirective } from '@/src/app/directives/app-role-required/app-role-required.directive';
 import { GovukFormGroupSelectComponent } from '@/src/app/forms/components/govuk-form-group-select/govuk-form-group-select.component';
@@ -10,19 +9,13 @@ import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DefectItemReferenceDataSchema } from '@dvsa/cvs-type-definitions/types/v1/defect-category-reference-data';
 import { Store } from '@ngrx/store';
+import { resourceId } from '../defect-taxonomy-save.service';
 
 @Component({
 	selector: 'app-defect-items-list',
 	templateUrl: './defect-items-list.component.html',
 	styleUrls: ['./defect-items-list.component.scss'],
-	imports: [
-		RoleRequiredDirective,
-		ButtonComponent,
-		FormsModule,
-		ReactiveFormsModule,
-		GovukFormGroupSelectComponent,
-		AppRoutingModule,
-	],
+	imports: [RoleRequiredDirective, ButtonComponent, FormsModule, ReactiveFormsModule, GovukFormGroupSelectComponent],
 })
 export class DefectItemsListComponent {
 	fb = inject(FormBuilder);
@@ -51,7 +44,8 @@ export class DefectItemsListComponent {
 	handleView(defectItem: DefectItemReferenceDataSchema) {
 		this.router.navigate([defectItem.itemNumber], {
 			relativeTo: this.activatedRoute,
-			queryParamsHandling: 'preserve',
+			queryParams: { itemId: resourceId(defectItem, 'itemId') ?? null, deficiencyResourceId: null },
+			queryParamsHandling: 'merge',
 		});
 	}
 
@@ -70,14 +64,16 @@ export class DefectItemsListComponent {
 	handleAmendDefectItem(defectItem: DefectItemReferenceDataSchema) {
 		this.router.navigate([defectItem.itemNumber, 'amend'], {
 			relativeTo: this.activatedRoute,
-			queryParamsHandling: 'preserve',
+			queryParams: { itemId: resourceId(defectItem, 'itemId') ?? null, deficiencyResourceId: null },
+			queryParamsHandling: 'merge',
 		});
 	}
 
 	handleDeleteDefectItem(defectItem: DefectItemReferenceDataSchema) {
 		this.router.navigate([defectItem.itemNumber, 'delete'], {
 			relativeTo: this.activatedRoute,
-			queryParamsHandling: 'preserve',
+			queryParams: { itemId: resourceId(defectItem, 'itemId') ?? null, deficiencyResourceId: null },
+			queryParamsHandling: 'merge',
 		});
 	}
 }

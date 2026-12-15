@@ -82,7 +82,7 @@
         </tr>
       </thead>
       <tbody class="govuk-table__body">
-        @for (defect of defects(); track defect.imNumber) {
+        @for (defect of defects(); track $index) {
           <tr class="govuk-table__row">
             <td class="govuk-table__cell">{{ defect.imNumber }}.</td>
             <td class="govuk-table__cell">

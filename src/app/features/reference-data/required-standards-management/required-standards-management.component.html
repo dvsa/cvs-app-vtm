@@ -47,6 +47,12 @@
         }
       </div>
     }
+    @if (formError()) {
+      <div class="govuk-error-summary" role="alert">
+        <h2 class="govuk-error-summary__title">There is a problem</h2>
+        <p class="govuk-body">{{ formError() }}</p>
+      </div>
+    }
 
     @if (
       mode === 'standards' && !loading() && !error() && section();
@@ -295,11 +301,6 @@
                 : 'Amend required standard section'
             }}
           </h1>
-          @if (saveUnavailable()) {
-            <p class="govuk-error-message" role="alert">
-              Changes cannot be saved because amendment is not yet available.
-            </p>
-          }
           <form [formGroup]="sectionForm">
             <govuk-form-group-input
               formControlName="sectionNumber"
@@ -321,16 +322,14 @@
                 id="submit-section"
                 type="button"
                 class="govuk-button"
-                [disabled]="mode === 'section-create'"
-                (click)="saveUnavailable.set(true)"
+                [disabled]="saving() || uncertain()"
+                (click)="saveSection()"
               >
                 {{ mode === 'section-create' ? 'Create' : 'Amend' }}
               </button>
-              <a
-                class="govuk-button govuk-button--secondary"
-                [routerLink]="[base]"
-                >Cancel</a
-              >
+              @if (!saving()) {
+                <a class="govuk-button govuk-button--secondary" [routerLink]="[base]">Cancel</a>
+              }
             </div>
           </form>
         </div>
@@ -348,11 +347,6 @@
                 : 'Amend required standard'
             }}
           </h1>
-          @if (saveUnavailable()) {
-            <p class="govuk-error-message" role="alert">
-              Changes cannot be saved because amendment is not yet available.
-            </p>
-          }
           <form [formGroup]="standardForm">
             <govuk-form-group-input
               formControlName="rsNumber"
@@ -404,17 +398,19 @@
                 id="submit-standard"
                 type="button"
                 class="govuk-button"
-                [disabled]="mode === 'standard-create'"
-                (click)="saveUnavailable.set(true)"
+                [disabled]="saving() || uncertain()"
+                (click)="saveStandard()"
               >
                 {{ mode === 'standard-create' ? 'Create' : 'Amend' }}
               </button>
-              <a
-                class="govuk-button govuk-button--secondary"
-                [routerLink]="sectionLink()"
-                [queryParams]="sectionQuery()"
-                >Cancel</a
-              >
+              @if (!saving()) {
+                <a
+                  class="govuk-button govuk-button--secondary"
+                  [routerLink]="sectionLink()"
+                  [queryParams]="sectionQuery()"
+                  >Cancel</a
+                >
+              }
             </div>
           </form>
         </div>
@@ -427,8 +423,7 @@
             {{ currentSection.sectionDescription }}
           </h1>
           <p class="govuk-hint">
-            Confirming deletion would also delete associated required standards.
-            Deletion is not yet available.
+            Delete all associated required standards before deleting this section.
           </p>
           <p class="govuk-body">
             EU vehicle categories: {{ categoryLabels(currentSection) }}.
@@ -469,13 +464,15 @@
             </tbody>
           </table>
           <app-button-group
-            ><app-button id="confirm-delete" design="warning" [disabled]="true"
+            ><app-button id="confirm-delete" design="warning"
+              [disabled]="saving() || uncertain() || !!currentSection.requiredStandards.length"
+              (clicked)="deleteSection()"
               >Confirm delete</app-button
-            ><a
+            >@if (!saving()) {<a
               class="govuk-button govuk-button--secondary"
               [routerLink]="[base]"
               >Cancel</a
-            ></app-button-group
+            >}</app-button-group
           >
         </div>
       }
@@ -484,21 +481,21 @@
           <h1 class="govuk-heading-xl">
             Confirm delete of required standard: {{ currentStandard.rsNumber }}
           </h1>
-          <p class="govuk-hint">Deletion is not yet available.</p>
           <p class="govuk-body">{{ currentStandard.requiredStandard }}</p>
           <p class="govuk-body">
             EU vehicle categories: {{ categoryLabels(currentStandard) }}. Type:
             {{ inspectionLabels(currentStandard) }}.
           </p>
           <app-button-group
-            ><app-button id="confirm-delete" design="warning" [disabled]="true"
+            ><app-button id="confirm-delete" design="warning"
+              [disabled]="saving() || uncertain()" (clicked)="deleteStandard()"
               >Confirm delete</app-button
-            ><a
+            >@if (!saving()) {<a
               class="govuk-button govuk-button--secondary"
               [routerLink]="sectionLink()"
               [queryParams]="sectionQuery()"
               >Cancel</a
-            ></app-button-group
+            >}</app-button-group
           >
         </div>
       }

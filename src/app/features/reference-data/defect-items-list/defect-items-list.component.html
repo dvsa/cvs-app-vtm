@@ -76,7 +76,7 @@
         </tr>
       </thead>
       <tbody class="govuk-table__body">
-        @for (defectItem of defectCategory()?.items; track defectItem.itemNumber) {
+        @for (defectItem of defectCategory()?.items; track $index) {
           <tr class="govuk-table__row">
             <td class="govuk-table__cell">
               {{ defectCategory()?.imNumber }}.{{ defectItem.itemNumber }}. 

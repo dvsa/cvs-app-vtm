@@ -1,4 +1,3 @@
-import { AppRoutingModule } from '@/src/app/app-routing.module';
 import { ButtonComponent } from '@/src/app/components/button/button.component';
 import { RoleRequiredDirective } from '@/src/app/directives/app-role-required/app-role-required.directive';
 import { GovukFormGroupSelectComponent } from '@/src/app/forms/components/govuk-form-group-select/govuk-form-group-select.component';
@@ -23,7 +22,6 @@ import { Store } from '@ngrx/store';
 		ReactiveFormsModule,
 		GovukFormGroupSelectComponent,
 		UpperCasePipe,
-		AppRoutingModule,
 	],
 })
 export class DefectsListComponent {
@@ -52,7 +50,7 @@ export class DefectsListComponent {
 
 	handleView(defect: DefectCategoryReferenceDataSchema) {
 		this.router.navigate([defect.imNumber], {
-			queryParams: { forVehicleType: defect.forVehicleType.join(',') },
+			queryParams: this.categoryQuery(defect),
 			queryParamsHandling: 'merge',
 			relativeTo: this.activatedRoute,
 		});
@@ -72,7 +70,7 @@ export class DefectsListComponent {
 
 	handleAmendDefect(defect: DefectCategoryReferenceDataSchema) {
 		this.router.navigate([defect.imNumber, 'amend'], {
-			queryParams: { forVehicleType: defect.forVehicleType.join(',') },
+			queryParams: this.categoryQuery(defect),
 			queryParamsHandling: 'merge',
 			relativeTo: this.activatedRoute,
 		});
@@ -80,9 +78,16 @@ export class DefectsListComponent {
 
 	handleDeleteDefect(defect: DefectCategoryReferenceDataSchema) {
 		this.router.navigate([defect.imNumber, 'delete'], {
-			queryParams: { forVehicleType: defect.forVehicleType.join(',') },
+			queryParams: this.categoryQuery(defect),
 			queryParamsHandling: 'merge',
 			relativeTo: this.activatedRoute,
 		});
+	}
+
+	private categoryQuery(defect: DefectCategoryReferenceDataSchema) {
+		return {
+			forVehicleType: defect.forVehicleType.join(','),
+			categoryId: 'categoryId' in defect && typeof defect.categoryId === 'string' ? defect.categoryId : null,
+		};
 	}
 }

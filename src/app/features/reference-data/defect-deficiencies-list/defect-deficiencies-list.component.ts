@@ -10,6 +10,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DefectDeficiencyReferenceDataSchema } from '@dvsa/cvs-type-definitions/types/v1/defect-category-reference-data';
 import { Store } from '@ngrx/store';
+import { resourceId } from '../defect-taxonomy-save.service';
 
 @Component({
 	selector: 'app-defect-deficiencies-list',
@@ -62,11 +63,19 @@ export class DefectDeficienciesListComponent {
 	}
 
 	handleAmendDeficiency(deficiency: DefectDeficiencyReferenceDataSchema) {
-		this.router.navigate([deficiency.ref, 'amend'], { relativeTo: this.activatedRoute, queryParamsHandling: 'merge' });
+		this.router.navigate([deficiency.ref, 'amend'], {
+			relativeTo: this.activatedRoute,
+			queryParams: { deficiencyResourceId: resourceId(deficiency, 'deficiencyResourceId') ?? null },
+			queryParamsHandling: 'merge',
+		});
 	}
 
 	handleDeleteDeficiency(deficiency: DefectDeficiencyReferenceDataSchema) {
-		this.router.navigate([deficiency.ref, 'delete'], { relativeTo: this.activatedRoute, queryParamsHandling: 'merge' });
+		this.router.navigate([deficiency.ref, 'delete'], {
+			relativeTo: this.activatedRoute,
+			queryParams: { deficiencyResourceId: resourceId(deficiency, 'deficiencyResourceId') ?? null },
+			queryParamsHandling: 'merge',
+		});
 	}
 
 	categoryColor(category: string): string {

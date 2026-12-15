@@ -14,3 +14,4 @@ export const getRequiredStandardsSuccess = createAction(
 );
 export const getRequiredStandardsFailure = createAction(`${prefix} getRequiredStandards Failure`, props<GlobalError>());
 export const getRequiredStandardsComplete = createAction(`${prefix} getRequiredStandards Complete`);
+export const clearRequiredStandards = createAction(`${prefix} clearRequiredStandards`);

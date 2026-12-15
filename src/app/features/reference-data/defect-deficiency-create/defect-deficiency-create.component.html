@@ -66,8 +66,15 @@
       ></govuk-checkbox-group>
 
       <app-button-group>
-        <app-button id="submit" (clicked)="handleSubmit()">Create</app-button>  
-        <app-button id="cancel" design="link" (clicked)="handleCancel()">Cancel</app-button>
+        <app-button
+          id="submit"
+          [disabled]="saveService.saving() || saveService.saved() || saveService.uncertain()"
+          (clicked)="handleSubmit()"
+          >Create</app-button
+        >
+        <app-button id="cancel" design="link" [disabled]="saveService.saving()" (clicked)="handleCancel()"
+          >Cancel</app-button
+        >
       </app-button-group>
     </form>
   </div>

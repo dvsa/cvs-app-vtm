@@ -19,12 +19,14 @@ import { Component, effect, inject } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
+import { DefectTaxonomySaveService, deficiencyPayload, resourceId } from '../defect-taxonomy-save.service';
 import { DEFECT_VEHICLE_TYPE_OPTIONS } from '../defect-vehicle-types';
 
 @Component({
 	selector: 'app-defect-deficiency-amend',
 	templateUrl: './defect-deficiency-amend.component.html',
 	styleUrls: ['./defect-deficiency-amend.component.scss'],
+	providers: [DefectTaxonomySaveService],
 	imports: [
 		FormsModule,
 		ReactiveFormsModule,
@@ -45,6 +47,7 @@ export class DefectDeficiencyAmendComponent {
 	activatedRoute = inject(ActivatedRoute);
 	validators = inject(CommonValidatorsService);
 	errorService = inject(GlobalErrorService);
+	saveService = inject(DefectTaxonomySaveService);
 
 	defectCategory = this.store.selectSignal(selectDefectCategoryFromRoute);
 	defectItem = this.store.selectSignal(selectDefectItemFromRoute);
@@ -65,7 +68,7 @@ export class DefectDeficiencyAmendComponent {
 			this.validators.required('Welsh description'),
 			this.validators.maxLength(4096, 'Welsh description'),
 		]),
-		deficiencyCategory: this.fb.control<string | null>(null),
+		deficiencyCategory: this.fb.control<string | null>(null, [this.validators.required('Category')]),
 		stdForProhibition: this.fb.control<boolean>(false),
 		forVehicleType: this.fb.nonNullable.control<string[]>([]),
 	});
@@ -101,7 +104,27 @@ export class DefectDeficiencyAmendComponent {
 			return;
 		}
 
-		// Form is valid
+		const category = this.defectCategory();
+		const item = this.defectItem();
+		const categoryId = resourceId(category, 'categoryId');
+		const itemId = resourceId(item, 'itemId');
+		const id = resourceId(this.defectDeficiency(), 'deficiencyResourceId');
+		if (!category || !item || item.itemNumber === undefined || !categoryId || !itemId || !id) {
+			this.saveService.missing(
+				'The defect category, item or deficiency ID is unavailable. Please reload and try again.'
+			);
+			return;
+		}
+		const body = deficiencyPayload(this.form.getRawValue());
+		if (!body) {
+			this.saveService.missing('Complete the required deficiency fields.');
+			return;
+		}
+		this.saveService.save(this.saveService.deficiency(categoryId, itemId, body, id), () => {
+			void this.router.navigate(['/reference-data/defects', category.imNumber, item.itemNumber], {
+				queryParams: { categoryId, itemId, forVehicleType: category.forVehicleType.join(',') },
+			});
+		});
 	}
 
 	handleCancel() {

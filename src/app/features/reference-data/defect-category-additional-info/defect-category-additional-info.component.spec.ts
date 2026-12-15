@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { AccordionComponent } from '@components/accordion/accordion.component';
 import { DefectCategoryReferenceDataSchema } from '@dvsa/cvs-type-definitions/types/v1/defect-category-reference-data';
+import { HttpCacheManager } from '@ngneat/cashew';
 import { provideMockActions } from '@ngrx/effects/testing';
 import { Action } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
@@ -141,6 +142,7 @@ describe.each(['create', 'amend'] as const)('Category %s additional information 
 			imports: [component],
 			providers: [
 				provideRouter([]),
+				{ provide: HttpCacheManager, useValue: { delete: vi.fn() } },
 				provideMockStore({ selectors: [{ selector: selectDefectCategoryFromRoute, value: category }] }),
 				provideMockActions(() => actions),
 				{ provide: UserService, useValue: { roles$: of(['CVSFullAccess']) } },
@@ -257,6 +259,7 @@ it('selects and preserves previously unselected vehicles with configured additio
 		imports: [DefectCategoryAmendComponent],
 		providers: [
 			provideRouter([]),
+			{ provide: HttpCacheManager, useValue: { delete: vi.fn() } },
 			provideMockStore({
 				selectors: [
 					{

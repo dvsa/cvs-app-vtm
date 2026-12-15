@@ -1,9 +1,9 @@
-import { HTTP_INTERCEPTORS, HttpClient } from '@angular/common/http';
+import { HTTP_INTERCEPTORS, HttpClient, HttpContext } from '@angular/common/http';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { ErrorInterceptor } from '../error-handling.interceptor';
+import { ErrorInterceptor, HANDLE_DEFECT_TAXONOMY_ERRORS } from '../error-handling.interceptor';
 
 @Component({
 	selector: 'app-dummy-component',
@@ -82,4 +82,20 @@ describe('ErrorInterceptor', () => {
 		tick();
 		expect(router.url).toBe('/');
 	}));
+
+	it('lets defect taxonomy forms handle server errors without redirecting', async () => {
+		await router.navigateByUrl('/');
+		const navigate = vi.spyOn(router, 'navigateByUrl');
+		http
+			.post(
+				'/defects/categories',
+				{},
+				{
+					context: new HttpContext().set(HANDLE_DEFECT_TAXONOMY_ERRORS, true),
+				}
+			)
+			.subscribe({ error: () => {} });
+		httpController.expectOne('/defects/categories').flush({}, { status: 500, statusText: 'Failure' });
+		expect(navigate).not.toHaveBeenCalled();
+	});
 });

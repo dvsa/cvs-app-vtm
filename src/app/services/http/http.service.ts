@@ -27,7 +27,10 @@ import { CacheBucket, withCache } from '@ngneat/cashew';
 import { FeatureConfig } from '@store/feature-flags/feature-flags.feature';
 import { cloneDeep } from 'lodash-es';
 import { EMPTY, defer, expand, last, lastValueFrom, map, switchMap, takeWhile, timeout, timer } from 'rxjs';
-import { HANDLE_MEDIA_DOWNLOAD_ERRORS } from '../../interceptors/error-handling/error-handling.interceptor';
+import {
+	HANDLE_DEFECT_TAXONOMY_ERRORS,
+	HANDLE_MEDIA_DOWNLOAD_ERRORS,
+} from '../../interceptors/error-handling/error-handling.interceptor';
 
 @Injectable({ providedIn: 'root' })
 export class HttpService {
@@ -111,10 +114,10 @@ export class HttpService {
 			.pipe(timeout(HttpService.TIMEOUT));
 	}
 
-	fetchDefects() {
+	fetchDefects(handleErrors = false) {
 		return this.http.get<DefectCategoryReferenceDataSchema[]>(`${environment.VTM_API_URI}/defects`, {
 			headers: HttpService.GetGzippedPayloadHeaders,
-			context: withCache({ key: CacheKeys.DEFECTS }),
+			context: withCache({ key: CacheKeys.DEFECTS }).set(HANDLE_DEFECT_TAXONOMY_ERRORS, handleErrors),
 		});
 	}
 
@@ -122,8 +125,10 @@ export class HttpService {
 		return this.http.get<DefectCategoryReferenceDataSchema>(`${environment.VTM_API_URI}/defects/${id}`);
 	}
 
-	deleteDefect(id: number) {
-		return this.http.delete<void>(`${environment.VTM_API_URI}/defects/${id}`).pipe(timeout(HttpService.TIMEOUT));
+	deleteDefect(id: string) {
+		return this.http
+			.delete<void>(`${environment.VTM_API_URI}/defects/categories/${encodeURIComponent(id)}`)
+			.pipe(timeout(HttpService.TIMEOUT));
 	}
 
 	fetchRequiredStandards(euVehicleCategory: string) {

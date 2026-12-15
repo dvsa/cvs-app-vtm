@@ -10,6 +10,7 @@ import { initialAppState } from '@store/index';
 import { Observable } from 'rxjs';
 import { TestScheduler } from 'rxjs/testing';
 import {
+	clearRequiredStandards,
 	getRequiredStandards,
 	getRequiredStandardsFailure,
 	getRequiredStandardsSuccess,
@@ -57,6 +58,18 @@ describe('RequiredStandardEffects', () => {
 	});
 
 	describe('getRequiredStandards$', () => {
+		it('cancels stale manual requests when management invalidates the taxonomy', () => {
+			testScheduler.run(({ hot, cold, expectObservable, expectSubscriptions }) => {
+				actions$ = hot('-a-b---', {
+					a: getRequiredStandards({ euVehicleCategory: 'm1' }),
+					b: clearRequiredStandards(),
+				});
+				const response = cold('----a|', { a: testCases[0].requiredStandards });
+				vi.spyOn(service, 'fetchRequiredStandards').mockReturnValue(response);
+				expectObservable(effects.getRequiredStandards$).toBe('-------');
+				expectSubscriptions(response.subscriptions).toBe('-^-!');
+			});
+		});
 		it.each(testCases)('should return requiredStandardsSuccess action on successful API call', (value) => {
 			testScheduler.run(({ hot, cold, expectObservable }) => {
 				const { requiredStandards } = value;

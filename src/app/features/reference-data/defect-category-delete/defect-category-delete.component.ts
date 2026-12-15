@@ -29,10 +29,18 @@ export class DefectCategoryDeleteComponent {
 			this.errorService.setErrors([{ error: 'The defect category could not be found.' }]);
 			return;
 		}
+		if (!('categoryId' in category) || typeof category.categoryId !== 'string' || !category.categoryId) {
+			this.errorService.setErrors([{ error: 'The defect category ID is unavailable. Please reload and try again.' }]);
+			return;
+		}
+		if (category.items.length) {
+			this.errorService.setErrors([{ error: 'Delete all defect items before deleting this category.' }]);
+			return;
+		}
 		if (this.loading()) return;
 
 		this.errorService.clearErrors();
-		this.store.dispatch(deleteDefect({ id: category.imNumber }));
+		this.store.dispatch(deleteDefect({ id: category.categoryId }));
 	}
 
 	handleCancel() {

@@ -90,19 +90,19 @@ describe('DefectsEffects', () => {
 			const request = vi.spyOn(service, 'deleteDefect').mockReturnValue(response);
 			const result = vi.fn();
 			const subscription = effects.deleteDefect$.subscribe(result);
-			actions.next(deleteDefect({ id: 1 }));
-			actions.next(deleteDefect({ id: 1 }));
-			expect(request).toHaveBeenCalledExactlyOnceWith(1);
+			actions.next(deleteDefect({ id: 'category-1' }));
+			actions.next(deleteDefect({ id: 'category-1' }));
+			expect(request).toHaveBeenCalledExactlyOnceWith('category-1');
 			expect(result).not.toHaveBeenCalled();
 			response.next();
 			response.complete();
-			expect(result).toHaveBeenCalledExactlyOnceWith(deleteDefectSuccess({ id: 1 }));
+			expect(result).toHaveBeenCalledExactlyOnceWith(deleteDefectSuccess({ id: 'category-1' }));
 			subscription.unsubscribe();
 		});
 
 		it('emits failure without navigating or clearing the cache on an API error', () => {
 			testScheduler.run(({ hot, cold, expectObservable }) => {
-				actions$ = hot('-a', { a: deleteDefect({ id: 1 }) });
+				actions$ = hot('-a', { a: deleteDefect({ id: 'category-1' }) });
 				vi.spyOn(service, 'deleteDefect').mockReturnValue(cold('-#', {}, new Error('Failure')));
 				expectObservable(effects.deleteDefect$).toBe('--b', {
 					b: deleteDefectFailed({ error: 'The defect category could not be deleted. Please try again.' }),
@@ -113,7 +113,7 @@ describe('DefectsEffects', () => {
 		});
 
 		it('invalidates cached defects and returns to the filtered category list after success', () => {
-			actions$ = of(deleteDefectSuccess({ id: 1 }));
+			actions$ = of(deleteDefectSuccess({ id: 'category-1' }));
 			effects.deleteDefectSuccess$.subscribe();
 			expect(TestBed.inject(HttpCacheManager).delete).toHaveBeenCalledWith(CacheKeys.DEFECTS);
 			expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['reference-data', 'defects'], {

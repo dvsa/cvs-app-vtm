@@ -1,23 +1,24 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonGroupComponent } from '@components/button-group/button-group.component';
 import { ButtonComponent } from '@components/button/button.component';
 import { RoleRequiredDirective } from '@directives/app-role-required/app-role-required.directive';
-import {
-	DefectGETRequiredStandards,
-	RequiredStandard,
-	RequiredStandardTaxonomySection,
-} from '@dvsa/cvs-type-definitions/types/required-standards/defects/get';
 import { EUVehicleCategory } from '@dvsa/cvs-type-definitions/types/v3/tech-record/enums/euVehicleCategory.enum.js';
 import { GovukCheckboxGroupComponent } from '@forms/components/govuk-checkbox-group/govuk-checkbox-group.component';
 import { GovukFormGroupCheckboxComponent } from '@forms/components/govuk-form-group-checkbox/govuk-form-group-checkbox.component';
 import { GovukFormGroupInputComponent } from '@forms/components/govuk-form-group-input/govuk-form-group-input.component';
 import { GovukFormGroupTextareaComponent } from '@forms/components/govuk-form-group-textarea/govuk-form-group-textarea.component';
 import { Roles } from '@models/roles.enum';
-import { HttpService } from '@services/http/http.service';
-import { Subscription, combineLatest, forkJoin, startWith } from 'rxjs';
+import { Observable, Subscription, TimeoutError, combineLatest, finalize, startWith } from 'rxjs';
+import {
+	ManagedSection,
+	ManagedStandard,
+	RequiredStandardsManagementService,
+	StandardPayload,
+} from './required-standards-management.service';
 
 type Mode =
 	| 'sections'
@@ -30,53 +31,6 @@ type Mode =
 	| 'standard-amend'
 	| 'standard-delete'
 	| 'standards-deleted';
-
-interface ManagedStandard extends RequiredStandard {
-	euVehicleCategories: string[];
-}
-
-interface ManagedSection extends RequiredStandardTaxonomySection {
-	euVehicleCategories: string[];
-	requiredStandards: ManagedStandard[];
-}
-
-function standardKey(standard: RequiredStandard) {
-	// References are not unique across manuals; the API does not provide a record ID.
-	return JSON.stringify([
-		standard.rsNumber,
-		standard.refCalculation,
-		standard.requiredStandard,
-		standard.additionalInfo,
-		[...standard.inspectionTypes].sort(),
-	]);
-}
-
-export function mergeRequiredStandardSections(data: DefectGETRequiredStandards[]): ManagedSection[] {
-	const sections: ManagedSection[] = [];
-	for (const manual of data) {
-		for (const section of [...manual.basic, ...manual.normal]) {
-			let target = sections.find(
-				(item) => item.sectionNumber === section.sectionNumber && item.sectionDescription === section.sectionDescription
-			);
-			if (!target) {
-				target = { ...section, euVehicleCategories: [], requiredStandards: [] };
-				sections.push(target);
-			}
-			target.euVehicleCategories = [...new Set([...target.euVehicleCategories, ...manual.euVehicleCategories])];
-			for (const standard of section.requiredStandards) {
-				const existing = target.requiredStandards.find((item) => standardKey(item) === standardKey(standard));
-				if (existing) {
-					existing.euVehicleCategories = [...new Set([...existing.euVehicleCategories, ...manual.euVehicleCategories])];
-				} else {
-					target.requiredStandards.push({ ...standard, euVehicleCategories: [...manual.euVehicleCategories] });
-				}
-			}
-		}
-	}
-	return sections.sort((current, next) =>
-		current.sectionNumber.localeCompare(next.sectionNumber, 'en', { numeric: true })
-	);
-}
 
 @Component({
 	selector: 'app-required-standards-management',
@@ -96,7 +50,8 @@ export function mergeRequiredStandardSections(data: DefectGETRequiredStandards[]
 })
 export class RequiredStandardsManagementComponent {
 	private readonly route = inject(ActivatedRoute);
-	private readonly http = inject(HttpService);
+	private readonly router = inject(Router);
+	private readonly api = inject(RequiredStandardsManagementService);
 	private readonly destroyRef = inject(DestroyRef);
 	private readonly fb = inject(FormBuilder);
 	private request?: Subscription;
@@ -113,7 +68,9 @@ export class RequiredStandardsManagementComponent {
 	readonly loading = signal(false);
 	readonly error = signal('');
 	readonly retryable = signal(false);
-	readonly saveUnavailable = signal(false);
+	readonly saving = signal(false);
+	readonly uncertain = signal(false);
+	readonly formError = signal('');
 	readonly section = signal<ManagedSection | undefined>(undefined);
 	readonly standard = signal<ManagedStandard | undefined>(undefined);
 	category = '';
@@ -142,7 +99,7 @@ export class RequiredStandardsManagementComponent {
 		])
 			.pipe(takeUntilDestroyed(this.destroyRef))
 			.subscribe(([params, rsNumber]) => {
-				const sectionNumber = params.get('sectionNumber');
+				const sectionNumber = this.section()?.sectionNumber ?? params.get('sectionNumber');
 				const number = rsNumber?.trim();
 				this.standardForm.controls.refCalculation.setValue(sectionNumber && number ? `${sectionNumber}.${number}` : '');
 			});
@@ -152,6 +109,8 @@ export class RequiredStandardsManagementComponent {
 				this.request?.unsubscribe();
 				this.loading.set(false);
 				this.error.set('');
+				this.formError.set('');
+				this.uncertain.set(false);
 				this.retryable.set(false);
 				this.category = params.get('category') ?? query.get('category') ?? '';
 				this.sectionNumber = params.get('sectionNumber') ?? '';
@@ -181,21 +140,25 @@ export class RequiredStandardsManagementComponent {
 		this.standard.set(undefined);
 		this.loading.set(true);
 		this.request?.unsubscribe();
-		this.request = forkJoin(this.categories.map(({ value }) => this.http.fetchRequiredStandards(value)))
+		this.request = this.api
+			.list()
 			.pipe(takeUntilDestroyed(this.destroyRef))
 			.subscribe({
 				next: (data) => {
 					this.loading.set(false);
-					const sections = mergeRequiredStandardSections(data);
+					const sections = [...data].sort((a, b) =>
+						a.sectionNumber.localeCompare(b.sectionNumber, 'en', { numeric: true })
+					);
 					this.sections.set(sections);
 					if (!this.sectionNumber) return;
 					const query = this.route.snapshot.queryParamMap;
-					const matches = sections.filter(
-						(item) =>
-							item.sectionNumber === this.sectionNumber &&
-							(query.has('description')
-								? item.sectionDescription === query.get('description')
-								: this.category === 'all' || item.euVehicleCategories.includes(this.category))
+					const matches = sections.filter((item) =>
+						query.has('sectionId')
+							? item.sectionId === query.get('sectionId')
+							: item.sectionNumber === this.sectionNumber &&
+								(query.has('description')
+									? item.sectionDescription === query.get('description')
+									: this.category === 'all' || item.euVehicleCategories.includes(this.category))
 					);
 					if (matches.length !== 1) {
 						this.error.set(
@@ -207,18 +170,18 @@ export class RequiredStandardsManagementComponent {
 					}
 					const section = matches[0];
 					this.section.set(section);
+					this.sectionNumber = section.sectionNumber;
 					this.sectionForm.setValue({
 						euVehicleCategories: section.euVehicleCategories,
 						sectionNumber: section.sectionNumber,
 						sectionDescription: section.sectionDescription,
 					});
 					if (!this.ref) return;
-					const standards = section.requiredStandards.filter(
-						(item) =>
-							item.refCalculation === this.ref &&
-							(query.has('standard')
-								? standardKey(item) === query.get('standard')
-								: this.category === 'all' || item.euVehicleCategories.includes(this.category))
+					const standards = section.requiredStandards.filter((item) =>
+						query.has('standardId')
+							? item.standardId === query.get('standardId')
+							: item.refCalculation === this.ref &&
+								(this.category === 'all' || item.euVehicleCategories.includes(this.category))
 					);
 					if (standards.length !== 1) {
 						this.error.set(
@@ -270,21 +233,166 @@ export class RequiredStandardsManagementComponent {
 		return item.euVehicleCategories.map((category) => category.toUpperCase()).join(', ');
 	}
 
-	inspectionLabels(standard: RequiredStandard) {
+	inspectionLabels(standard: ManagedStandard) {
 		const basic = standard.inspectionTypes.includes('basic');
 		const normal = standard.inspectionTypes.includes('normal');
 		return basic === normal ? 'Both' : basic ? 'Basic' : 'Normal';
 	}
 
 	sectionQuery(section = this.section()) {
-		return { description: section?.sectionDescription };
+		return { description: section?.sectionDescription, sectionId: section?.sectionId };
 	}
 
 	standardQuery(standard: ManagedStandard) {
-		return { ...this.sectionQuery(), standard: standardKey(standard) };
+		return { ...this.sectionQuery(), standardId: standard.standardId };
 	}
 
 	sectionLink(sectionNumber = this.sectionNumber) {
 		return [this.base, 'all', sectionNumber];
+	}
+
+	private validCategories(categories: string[]) {
+		return (
+			categories.length > 0 &&
+			new Set(categories).size === categories.length &&
+			categories.every((category) => this.categories.some(({ value }) => value === category))
+		);
+	}
+
+	saveSection() {
+		const body = this.sectionForm.getRawValue();
+		if (
+			!body.sectionNumber?.trim() ||
+			!body.sectionDescription?.trim() ||
+			!this.validCategories(body.euVehicleCategories)
+		) {
+			this.formError.set('Enter a section number and description, and select at least one EU vehicle category.');
+			return;
+		}
+		const section = this.section();
+		if (this.mode === 'section-amend' && !section?.sectionId) {
+			this.formError.set('The section ID is unavailable. Reload the page and try again.');
+			return;
+		}
+		const request =
+			this.mode === 'section-create' ? this.api.createSection(body) : this.api.updateSection(section!.sectionId, body);
+		this.mutate(request, () => this.router.navigate([this.base]));
+	}
+
+	saveStandard() {
+		const section = this.section();
+		const standard = this.standard();
+		if (!section?.sectionId || (this.mode === 'standard-amend' && !standard?.standardId)) {
+			this.formError.set('The section or standard ID is unavailable. Reload the page and try again.');
+			return;
+		}
+		const value = this.standardForm.getRawValue();
+		const number = String(value.rsNumber ?? '').trim();
+		const rsNumber = Number(number);
+		if (
+			!/^\d+$/.test(number) ||
+			!Number.isSafeInteger(rsNumber) ||
+			rsNumber < 1 ||
+			!value.requiredStandard?.trim() ||
+			!this.validCategories(value.euVehicleCategories)
+		) {
+			this.formError.set(
+				'Enter a positive whole reference number and required standard, and select at least one EU vehicle category.'
+			);
+			return;
+		}
+		const inspectionTypes: StandardPayload['inspectionTypes'] = [];
+		if (value.basicInspection) inspectionTypes.push('basic');
+		if (value.normalInspection) inspectionTypes.push('normal');
+		const body: StandardPayload = {
+			rsNumber,
+			refCalculation:
+				this.mode === 'standard-amend' && standard?.rsNumber === rsNumber
+					? standard.refCalculation
+					: `${section.sectionNumber}.${number}`,
+			requiredStandard: value.requiredStandard,
+			additionalInfo: value.additionalInfo,
+			inspectionTypes,
+			euVehicleCategories: value.euVehicleCategories,
+		};
+		const request =
+			this.mode === 'standard-create'
+				? this.api.createStandard(section.sectionId, body)
+				: this.api.updateStandard(section.sectionId, standard!.standardId, body);
+		this.mutate(request, () =>
+			this.router.navigate(this.sectionLink(section.sectionNumber), { queryParams: this.sectionQuery(section) })
+		);
+	}
+
+	deleteSection() {
+		const section = this.section();
+		if (!section?.sectionId) {
+			this.formError.set('The section ID is unavailable. Reload the page and try again.');
+			return;
+		}
+		if (section.requiredStandards.length) {
+			this.formError.set('Delete all required standards before deleting this section.');
+			return;
+		}
+		this.mutate(this.api.deleteSection(section.sectionId), () => this.router.navigate([this.base]));
+	}
+
+	deleteStandard() {
+		const section = this.section();
+		const standard = this.standard();
+		if (!section?.sectionId || !standard?.standardId) {
+			this.formError.set('The section or standard ID is unavailable. Reload the page and try again.');
+			return;
+		}
+		this.mutate(this.api.deleteStandard(section.sectionId, standard.standardId), () =>
+			this.router.navigate(this.sectionLink(section.sectionNumber), { queryParams: this.sectionQuery(section) })
+		);
+	}
+
+	private mutate(request: Observable<unknown>, onSuccess: () => Promise<boolean>) {
+		if (this.saving() || this.uncertain()) return;
+		this.formError.set('');
+		this.saving.set(true);
+		this.api.invalidate();
+		request
+			.pipe(
+				takeUntilDestroyed(this.destroyRef),
+				finalize(() => this.saving.set(false))
+			)
+			.subscribe({
+				next: () => {
+					this.api.invalidate();
+					this.uncertain.set(true);
+					void onSuccess()
+						.then((navigated) => {
+							if (!navigated) this.formError.set('The change was saved, but navigation failed. Reload the page.');
+						})
+						.catch(() => this.formError.set('The change was saved, but navigation failed. Reload the page.'));
+				},
+				error: (error: unknown) => {
+					this.api.invalidate();
+					if (
+						error instanceof TimeoutError ||
+						(error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500))
+					) {
+						this.uncertain.set(true);
+						this.formError.set('The change could not be confirmed. Reload the page to check before trying again.');
+					} else if (error instanceof HttpErrorResponse && error.status === 409) {
+						this.formError.set('The change conflicts with the current data. Reload the page and try again.');
+					} else if (error instanceof HttpErrorResponse && error.status === 400) {
+						const data: unknown = error.error;
+						let message = '';
+						if (data && typeof data === 'object') {
+							if ('errors' in data && Array.isArray(data.errors)) {
+								message = data.errors.filter((entry: unknown): entry is string => typeof entry === 'string').join(' ');
+							}
+							if (!message && 'error' in data && typeof data.error === 'string') message = data.error;
+						}
+						this.formError.set(message || 'The change could not be saved. Check the form and try again.');
+					} else {
+						this.formError.set('The change could not be saved. Please try again.');
+					}
+				},
+			});
 	}
 }

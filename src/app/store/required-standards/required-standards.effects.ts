@@ -4,8 +4,9 @@ import { HttpCacheManager } from '@ngneat/cashew';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { HttpService } from '@services/http/http.service';
-import { catchError, filter, map, mergeMap, of, tap } from 'rxjs';
+import { catchError, filter, map, mergeMap, of, takeUntil, tap } from 'rxjs';
 import {
+	clearRequiredStandards,
 	getRequiredStandards,
 	getRequiredStandardsComplete,
 	getRequiredStandardsFailure,
@@ -30,6 +31,7 @@ export class RequiredStandardsEffects {
 			filter(({ euVehicleCategory }) => !this.cacheManager.has(CacheKeys.REQUIRED_STANDARDS + euVehicleCategory)),
 			mergeMap(({ euVehicleCategory }) =>
 				this.httpService.fetchRequiredStandards(euVehicleCategory).pipe(
+					takeUntil(this.actions$.pipe(ofType(clearRequiredStandards))),
 					map((requiredStandards) => getRequiredStandardsSuccess({ requiredStandards })),
 					catchError((e) => of(getRequiredStandardsFailure({ error: e.message })))
 				)

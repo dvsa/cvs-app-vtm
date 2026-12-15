@@ -5,10 +5,10 @@
         Confirm delete of defect category: {{ category.imDescription }}
       </h1>
       <p class="govuk-hint">
-        Confirming deletion will also delete associated defect items and their related deficiences
+        Delete all associated defect items before deleting this category.
       </p>
       <table class="govuk-table">
-        <caption class="govuk-table__caption govuk-table__caption--m">Defect items to be deleted</caption>
+        <caption class="govuk-table__caption govuk-table__caption--m">Associated defect items</caption>
         <thead class="govuk-table__head">
           <tr class="govuk-table__row">
             <th scope="col" class="govuk-table__header preview-compact-column">No.</th>
@@ -33,7 +33,7 @@
       <p class="govuk-body">Return to the defect categories and select a category to delete.</p>
     }
     <app-button-group>
-      <app-button id="submit" design="warning" [disabled]="!defectCategory() || loading()" (clicked)="handleSubmit()">
+      <app-button id="submit" design="warning" [disabled]="!defectCategory() || !!defectCategory()?.items?.length || loading()" (clicked)="handleSubmit()">
         Confirm delete
       </app-button>
       <app-button id="cancel" design="secondary" [disabled]="loading()" (clicked)="handleCancel()">Cancel</app-button>
