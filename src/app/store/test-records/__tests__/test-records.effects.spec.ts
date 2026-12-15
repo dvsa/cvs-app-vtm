@@ -330,6 +330,52 @@ describe('TestResultsEffects', () => {
 	describe('updateTestResult$', () => {
 		const newTestResult = { testResultId: '1', testTypes: [{ testTypeId: '1' }] } as TestResultSchema;
 
+		it.each([
+			[false, false, false],
+			[false, true, false],
+			[true, false, true],
+			[true, true, true],
+		])('applies amendment cleanup with create=%s and amend=%s', (createEnabled, amendEnabled, shouldTransform) => {
+			vi.spyOn(featureToggleService, 'isFeatureEnabled').mockImplementation((...features) =>
+				features.some((feature) => (feature === 'testresultcreate' ? createEnabled : amendEnabled))
+			);
+			const value = createMockTestResult({
+				testTypes: [
+					createMockTestType({
+						testTypeId: '39',
+						testAnniversaryDate: '2027-11-09',
+						modType: { code: 'p', description: '' },
+						modificationTypeUsed: 'x'.repeat(101),
+						particulateTrapFitted: 'filter',
+					}),
+				],
+			});
+			const original = structuredClone(value);
+			testScheduler.run(({ hot, cold, expectObservable }) => {
+				actions$ = hot('-a-', { a: updateTestResult({ value }) });
+				const save = vi.spyOn(testResultsService, 'saveTestResult').mockReturnValue(cold('---b', { b: value }));
+
+				expectObservable(effects.updateTestResult$).toBe('----b', {
+					b: updateTestResultSuccess({ payload: { id: value.testResultId, changes: value } }),
+				});
+				testScheduler.flush();
+
+				expect(save).toHaveBeenCalledOnce();
+				const submitted = save.mock.calls[0][2];
+				expect(submitted.testTypes[0].modType).toEqual(
+					shouldTransform ? { code: 'p' } : { code: 'p', description: '' }
+				);
+				if (shouldTransform) {
+					expect(submitted.testTypes[0]).not.toHaveProperty('modificationTypeUsed');
+				} else {
+					expect(submitted.testTypes[0].modificationTypeUsed).toBe('x'.repeat(101));
+				}
+				expect(submitted.testTypes[0].particulateTrapFitted).toBe('filter');
+				expect(submitted.testTypes[0].testAnniversaryDate).toBe('2027-11-09');
+				expect(value).toEqual(original);
+			});
+		});
+
 		it('should dispatch updateTestResultSuccess with return payload', () => {
 			testScheduler.run(({ hot, cold, expectObservable }) => {
 				actions$ = hot('-a-', { a: updateTestResult({ value: newTestResult }) });
