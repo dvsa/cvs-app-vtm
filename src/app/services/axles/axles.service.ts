@@ -397,7 +397,7 @@ export class AxlesService {
 			const index = control.parent?.get('axleNumber')?.value || 0;
 			if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
 				return {
-					error: `Axle ${index} Kerb, Laden, GB Max, EEC, Design Weight must be less than or equal to 99999kg`,
+					error: `Axle ${index} Kerb, Laden, GB max, EEC, Design Weight must be less than or equal to 99999kg`,
 					anchorLink: `${id}-${index}`,
 					accordion: 'weights',
 				};

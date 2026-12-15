@@ -123,7 +123,7 @@ export const OldIVAContingencyTestSectionSpecialistGroup1: FormNode = {
 							type: FormNodeTypes.CONTROL,
 							viewType: FormNodeViewTypes.STRING,
 							editType: FormNodeEditTypes.TEXT,
-							validators: [{ name: ValidatorNames.Alphanumeric }],
+							validators: [{ name: ValidatorNames.MaxLength, args: 20 }, { name: ValidatorNames.Alphanumeric }],
 							required: true,
 							value: null,
 						},

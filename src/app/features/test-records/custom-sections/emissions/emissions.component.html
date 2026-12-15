@@ -1,0 +1,171 @@
+@let testType = form.testTypes[0];
+@if (testService.isEditing()) {
+  <!-- Emissions standard -->
+  <govuk-form-group-radio
+    label="Emissions standard"
+    [formField]="testType.emissionStandard"
+    [options]="emissionsStandard"
+  ></govuk-form-group-radio>
+
+  <!-- Smoke test K limit applied -->
+  <govuk-form-group-input
+    label="Smoke test K limit applied"
+    [formField]="testType.smokeTestKLimitApplied"
+    [type]="'decimal'"
+  ></govuk-form-group-input>
+
+  <!-- Fuel type -->
+  <govuk-form-group-radio
+    label="Fuel type"
+    [formField]="testType.fuelType"
+    [options]="fuelType"
+  ></govuk-form-group-radio>
+
+  <!-- Modification code -->
+  <govuk-form-group-radio
+    label="Modification code"
+    [formField]="modTypeCodeField"
+    [options]="modTypeCode"
+  ></govuk-form-group-radio>
+
+  <!-- Modification description -->
+  <govuk-form-group-radio
+    label="Modification description"
+    [formField]="modTypeDescriptionField"
+    [options]="modTypeDescription"
+  ></govuk-form-group-radio>
+
+  @if (!testType.modificationTypeUsed().hidden()) {
+    <govuk-form-group-input
+      label="Modification type used"
+      [formField]="testType.modificationTypeUsed"
+    ></govuk-form-group-input>
+  }
+  @if (!testType.particulateTrapFitted().hidden()) {
+    <govuk-form-group-input
+      label="Particulate trap fitted"
+      [formField]="testType.particulateTrapFitted"
+    ></govuk-form-group-input>
+    <govuk-form-group-input
+      label="Particulate trap serial number"
+      [formField]="testType.particulateTrapSerialNumber"
+    ></govuk-form-group-input>
+  }
+} @else {
+  @if (testService.testResult(); as testResult) {
+    @let modType = testResult.testTypes[0].modType;
+    @let code = typeof modType === 'string' ? modType : modType?.code;
+    <table class="govuk-table">
+      <tbody class="govuk-table__body">
+        <tr class="govuk-table__row">
+          <td class="govuk-table__header" style="width: 30%">
+            Emissions standard:
+          </td>
+          <td
+            class="govuk-table__cell whitespace-pre-line overflow-anywhere"
+            id="emissions-emissionStandard"
+          >
+            {{ testResult.testTypes[0].emissionStandard | defaultNullOrEmpty }}
+          </td>
+        </tr>
+        <tr class="govuk-table__row">
+          <td class="govuk-table__header" style="width: 30%">
+            Smoke test K limit applied:
+          </td>
+          <td
+            class="govuk-table__cell whitespace-pre-line overflow-anywhere"
+            id="emissions-smokeTestKLimitApplied"
+          >
+            {{
+              testResult.testTypes[0].smokeTestKLimitApplied
+                | defaultNullOrEmpty
+            }}
+          </td>
+        </tr>
+        <tr class="govuk-table__row">
+          <td class="govuk-table__header" style="width: 30%">Fuel type:</td>
+          <td
+            class="govuk-table__cell whitespace-pre-line overflow-anywhere"
+            id="emissions-fuelType"
+          >
+            {{ testResult.testTypes[0].fuelType | defaultNullOrEmpty }}
+          </td>
+        </tr>
+        <tr class="govuk-table__row">
+          <td class="govuk-table__header" style="width: 30%">
+            Modification code:
+          </td>
+          <td
+            class="govuk-table__cell whitespace-pre-line overflow-anywhere"
+            id="emissions-modTypeCode"
+          >
+            {{
+              (typeof modType === 'string' ? modType : modType?.code)
+                | defaultNullOrEmpty
+            }}
+          </td>
+        </tr>
+        <tr class="govuk-table__row">
+          <td class="govuk-table__header" style="width: 30%">
+            Modification description:
+          </td>
+          <td
+            class="govuk-table__cell whitespace-pre-line overflow-anywhere"
+            id="emissions-modTypeDescription"
+          >
+            {{
+              (typeof modType === 'string' ? null : modType?.description)
+                | defaultNullOrEmpty
+            }}
+          </td>
+        </tr>
+        @if (code === 'm' || code === 'g') {
+          <tr class="govuk-table__row">
+            <td class="govuk-table__header" style="width: 30%">
+              Modification type used:
+            </td>
+            <td
+              class="govuk-table__cell whitespace-pre-line overflow-anywhere"
+              id="emissions-modificationTypeUsed"
+            >
+              {{
+                testResult.testTypes[0].modificationTypeUsed
+                  | defaultNullOrEmpty
+              }}
+            </td>
+          </tr>
+        }
+        @if (code === 'p') {
+          <tr class="govuk-table__row">
+            <td class="govuk-table__header" style="width: 30%">
+              Particulate trap fitted:
+            </td>
+            <td
+              class="govuk-table__cell whitespace-pre-line overflow-anywhere"
+              id="emissions-particulateTrapFitted"
+            >
+              {{
+                testResult.testTypes[0].particulateTrapFitted
+                  | defaultNullOrEmpty
+              }}
+            </td>
+          </tr>
+          <tr class="govuk-table__row">
+            <td class="govuk-table__header" style="width: 30%">
+              Particulate trap serial number:
+            </td>
+            <td
+              class="govuk-table__cell whitespace-pre-line overflow-anywhere"
+              id="emissions-particulateTrapSerialNumber"
+            >
+              {{
+                testResult.testTypes[0].particulateTrapSerialNumber
+                  | defaultNullOrEmpty
+              }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+}

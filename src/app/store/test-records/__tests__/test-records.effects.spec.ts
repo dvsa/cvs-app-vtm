@@ -330,6 +330,52 @@ describe('TestResultsEffects', () => {
 	describe('updateTestResult$', () => {
 		const newTestResult = { testResultId: '1', testTypes: [{ testTypeId: '1' }] } as TestResultSchema;
 
+		it.each([
+			[false, false, false],
+			[false, true, false],
+			[true, false, true],
+			[true, true, true],
+		])('applies amendment cleanup with create=%s and amend=%s', (createEnabled, amendEnabled, shouldTransform) => {
+			vi.spyOn(featureToggleService, 'isFeatureEnabled').mockImplementation((...features) =>
+				features.some((feature) => (feature === 'testresultcreate' ? createEnabled : amendEnabled))
+			);
+			const value = createMockTestResult({
+				testTypes: [
+					createMockTestType({
+						testTypeId: '39',
+						testAnniversaryDate: '2027-11-09',
+						modType: { code: 'p', description: '' },
+						modificationTypeUsed: 'x'.repeat(101),
+						particulateTrapFitted: 'filter',
+					}),
+				],
+			});
+			const original = structuredClone(value);
+			testScheduler.run(({ hot, cold, expectObservable }) => {
+				actions$ = hot('-a-', { a: updateTestResult({ value }) });
+				const save = vi.spyOn(testResultsService, 'saveTestResult').mockReturnValue(cold('---b', { b: value }));
+
+				expectObservable(effects.updateTestResult$).toBe('----b', {
+					b: updateTestResultSuccess({ payload: { id: value.testResultId, changes: value } }),
+				});
+				testScheduler.flush();
+
+				expect(save).toHaveBeenCalledOnce();
+				const submitted = save.mock.calls[0][2];
+				expect(submitted.testTypes[0].modType).toEqual(
+					shouldTransform ? { code: 'p' } : { code: 'p', description: '' }
+				);
+				if (shouldTransform) {
+					expect(submitted.testTypes[0]).not.toHaveProperty('modificationTypeUsed');
+				} else {
+					expect(submitted.testTypes[0].modificationTypeUsed).toBe('x'.repeat(101));
+				}
+				expect(submitted.testTypes[0].particulateTrapFitted).toBe('filter');
+				expect(submitted.testTypes[0].testAnniversaryDate).toBe('2027-11-09');
+				expect(value).toEqual(original);
+			});
+		});
+
 		it('should dispatch updateTestResultSuccess with return payload', () => {
 			testScheduler.run(({ hot, cold, expectObservable }) => {
 				actions$ = hot('-a-', { a: updateTestResult({ value: newTestResult }) });
@@ -1011,7 +1057,6 @@ describe('TestResultsEffects', () => {
 
 		it('should keep the shared form in sync when recalls load in the background', () => {
 			const recalls: RecallsSchema = { hasRecall: true, manufacturer: 'Ford' };
-			const setValueSpy = vi.spyOn(effects['testService'].form.controls.recalls, 'setValue');
 
 			testScheduler.run(({ hot, flush }) => {
 				actions$ = hot('-a', { a: getRecallsSuccess({ vin: '12345678901234567', recalls }) });
@@ -1020,7 +1065,7 @@ describe('TestResultsEffects', () => {
 				flush();
 			});
 
-			expect(setValueSpy).toHaveBeenCalledWith(recalls, { emitEvent: false });
+			expect(effects['testService'].model().recalls).toEqual(recalls);
 		});
 
 		it('should patch recalls into a test result that is already being edited', () => {
@@ -1038,12 +1083,16 @@ describe('TestResultsEffects', () => {
 	});
 
 	describe('onEnterTestCreateOrAmend', () => {
-		it('should clear the shared test form without emitting, so the v2 form mirror cannot write blanks to the store', () => {
+		it('should clear the shared test form and its interaction state', () => {
 			const testService = TestBed.inject(TestService);
-			testService.form.controls.vin.setValue('VIN00000001');
-
-			const emissions: unknown[] = [];
-			const subscription = testService.form.valueChanges.subscribe((value) => emissions.push(value));
+			testService.patch({
+				vin: 'VIN00000001',
+				vrm: 'AB12CDE',
+				bodyType: { code: 'b', description: 'Box' },
+				vtg15: { vtg15Required: false, unNumber: '0123' },
+			});
+			testService.form.vin().markAsTouched();
+			testService.form.vin().markAsDirty();
 
 			testScheduler.run(({ hot, flush }) => {
 				actions$ = hot('-a', { a: testTypeIdChanged({ testTypeId: '65' }) });
@@ -1053,10 +1102,14 @@ describe('TestResultsEffects', () => {
 				flush();
 			});
 
-			subscription.unsubscribe();
-
-			expect(testService.form.controls.vin.value).toBe('');
-			expect(emissions).toEqual([]);
+			expect(testService.model()).toMatchObject({
+				vin: '',
+				vrm: null,
+				bodyType: { code: '', description: '' },
+				vtg15: { vtg15Required: null, unNumber: null },
+			});
+			expect(testService.form.vin().touched()).toBe(false);
+			expect(testService.form.vin().dirty()).toBe(false);
 		});
 	});
 

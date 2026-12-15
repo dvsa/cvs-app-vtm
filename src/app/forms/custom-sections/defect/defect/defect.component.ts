@@ -223,15 +223,16 @@ export class DefectComponent implements OnInit, OnDestroy {
 		return element ? (element as HTMLVideoElement) : null;
 	}
 
-	get isDangerous(): boolean {
-		return this.defect?.deficiencyCategory === 'dangerous';
+	get isDangerousCategory(): boolean {
+		return this.defect?.deficiencyCategory === DeficiencyCategoryEnum.Dangerous;
 	}
 
 	get isAdvisory(): boolean {
 		return this.defect?.deficiencyCategory === 'advisory';
 	}
 
-	get isDangerousAsterisk(): boolean {
+	// stdForProhibition is shown in the UI as a '*' after the deficiency reference.
+	get hasStdForProhibition(): boolean {
 		return this.defect?.stdForProhibition === true;
 	}
 
@@ -249,7 +250,7 @@ export class DefectComponent implements OnInit, OnDestroy {
 
 		if (this.index || this.index === 0) {
 			const defect = this.form.getCleanValue(this.form) as DefectDetailsSchema;
-			if (this.isDangerous || defect.imNumber === 29) {
+			if (this.isDangerousCategory || defect.imNumber === 29) {
 				defect.media =
 					Array.isArray(defect.media) && defect.media.length > 0
 						? defect.media
@@ -258,7 +259,7 @@ export class DefectComponent implements OnInit, OnDestroy {
 			this.store.dispatch(updateDefect({ defect: defect, index: this.index }));
 		} else {
 			const defect = this.form.getCleanValue(this.form) as DefectDetailsSchema;
-			if (this.isDangerous || defect.imNumber === 29) {
+			if (this.isDangerousCategory || defect.imNumber === 29) {
 				defect.media =
 					Array.isArray(defect.media) && defect.media.length > 0
 						? defect.media

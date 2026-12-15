@@ -154,6 +154,7 @@ export const ContingencyTestSectionSpecialistGroup1HgvAndTrl: FormNode = {
 							editType: FormNodeEditTypes.TEXT,
 							uppercase: true,
 							validators: [
+								{ name: ValidatorNames.MaxLength, args: 20 },
 								{ name: ValidatorNames.Alphanumeric },
 								{
 									name: ValidatorNames.RequiredIfEquals,

@@ -156,8 +156,7 @@ describe('NgRx selector edge cases', () => {
 				techRecord_adrDetails_dangerousGoods: true,
 				techRecord_adrDetails_approved: true,
 				techRecord_adrDetails_receivedDate: receivedDate,
-			},
-			{ 'hide-test-restriction-functionality': { enabled: false } }
+			}
 		);
 		expect(result.map((item) => item.id)).toEqual(available ? ['50'] : []);
 	});
@@ -167,18 +166,12 @@ describe('NgRx selector edge cases', () => {
 		{ approved: true, receivedDate: undefined },
 	])('blocks ADR tests without an approved, dated application (%j)', ({ approved, receivedDate }) => {
 		expect(
-			types.selectTestTypesByVehicleType.projector(
-				[{ id: '50' }],
-				{ vehicleType: VehicleTypes.HGV },
-				undefined,
-				{
-					techRecord_vehicleType: VehicleTypes.HGV,
-					techRecord_adrDetails_dangerousGoods: true,
-					techRecord_adrDetails_approved: approved,
-					techRecord_adrDetails_receivedDate: receivedDate,
-				},
-				{ 'hide-test-restriction-functionality': { enabled: false } }
-			)
+			types.selectTestTypesByVehicleType.projector([{ id: '50' }], { vehicleType: VehicleTypes.HGV }, undefined, {
+				techRecord_vehicleType: VehicleTypes.HGV,
+				techRecord_adrDetails_dangerousGoods: true,
+				techRecord_adrDetails_approved: approved,
+				techRecord_adrDetails_receivedDate: receivedDate,
+			})
 		).toEqual([]);
 	});
 });

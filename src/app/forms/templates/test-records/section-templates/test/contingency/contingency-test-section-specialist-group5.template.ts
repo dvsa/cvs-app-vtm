@@ -143,6 +143,7 @@ export const ContingencyTestSectionSpecialistGroup5: FormNode = {
 							viewType: FormNodeViewTypes.STRING,
 							editType: FormNodeEditTypes.TEXT,
 							validators: [
+								{ name: ValidatorNames.MaxLength, args: 20 },
 								{ name: ValidatorNames.Alphanumeric },
 								{
 									name: ValidatorNames.RequiredIfEquals,

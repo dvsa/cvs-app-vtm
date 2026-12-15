@@ -106,6 +106,7 @@ export const ContingencyTestSectionGroup3And4And8: FormNode = {
 						},
 						{
 							name: 'certificateNumber',
+							validators: [{ name: ValidatorNames.MaxLength, args: 20 }],
 							label: 'Certificate number',
 							value: '',
 							type: FormNodeTypes.CONTROL,

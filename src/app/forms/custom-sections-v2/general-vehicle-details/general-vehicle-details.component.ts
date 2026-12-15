@@ -61,7 +61,7 @@ import { FormNodeWidth } from '@services/dynamic-forms/dynamic-form.types';
 import { MultiOptionsService } from '@services/multi-options/multi-options.service';
 import { ReferenceDataService } from '@services/reference-data/reference-data.service';
 import { selectReferenceDataByResourceKey } from '@store/reference-data';
-import { combineLatest, map, of, skipWhile, switchMap, take } from 'rxjs';
+import { combineLatest, filter, map, of, skipWhile, switchMap, take } from 'rxjs';
 import { GovukCheckboxGroupComponent } from '../../components/govuk-checkbox-group/govuk-checkbox-group.component';
 
 @Component({
@@ -654,15 +654,32 @@ export class GeneralVehicleDetailsComponent extends EditBaseComponent implements
 	loadBodyMakes() {
 		switch (this.techRecord().techRecord_vehicleType) {
 			case VehicleTypes.HGV:
-				this.bodyMakes$ = this.optionsService.getOptions(ReferenceDataResourceType.HgvMake);
+				this.bodyMakes$ = this.getBodyMakeOptions(ReferenceDataResourceType.HgvMake);
 				break;
 			case VehicleTypes.PSV:
-				this.bodyMakes$ = this.optionsService.getOptions(ReferenceDataResourceType.PsvMake);
+				this.bodyMakes$ = this.getBodyMakeOptions(ReferenceDataResourceType.PsvMake);
 				break;
 			case VehicleTypes.TRL:
-				this.bodyMakes$ = this.optionsService.getOptions(ReferenceDataResourceType.TrlMake);
+				this.bodyMakes$ = this.getBodyMakeOptions(ReferenceDataResourceType.TrlMake);
 				break;
 		}
+	}
+
+	// Body makes are paginated; the autocomplete only enhances once, so wait until every page has loaded
+	private getBodyMakeOptions(resourceType: ReferenceDataResourceType) {
+		return combineLatest([
+			this.optionsService.getOptions(resourceType),
+			this.referenceDataService.getReferenceDataLoading$(resourceType),
+		]).pipe(
+			filter(([, loading]) => !loading),
+			map(([options]) =>
+				options
+					? [...options].sort((a, b) =>
+							String(a.label).localeCompare(String(b.label), undefined, { sensitivity: 'base' })
+						)
+					: options
+			)
+		);
 	}
 
 	handleVehicleConfigurationChange() {

@@ -90,7 +90,7 @@ export const DeskBasedTestSectionGroup4Psv: FormNode = {
 							viewType: FormNodeViewTypes.HIDDEN,
 							editType: FormNodeEditTypes.HIDDEN,
 							width: FormNodeWidth.L,
-							validators: [{ name: ValidatorNames.Alphanumeric }],
+							validators: [{ name: ValidatorNames.MaxLength, args: 20 }, { name: ValidatorNames.Alphanumeric }],
 							value: null,
 						},
 						{

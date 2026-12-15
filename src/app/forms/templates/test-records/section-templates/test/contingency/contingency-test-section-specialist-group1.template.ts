@@ -160,6 +160,7 @@ export const ContingencyTestSectionSpecialistGroup1: FormNode = {
 							editType: FormNodeEditTypes.TEXT,
 							uppercase: true,
 							validators: [
+								{ name: ValidatorNames.MaxLength, args: 20 },
 								{ name: ValidatorNames.Alphanumeric },
 								// Make required if test result is pass/prs, but issue documents centrally is false
 								{ name: ValidatorNames.IssueRequired },

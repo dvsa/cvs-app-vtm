@@ -13,7 +13,7 @@
           {{ defect.imNumber }}.{{ defect.itemNumber }}
           {{ defect.deficiencyId ? '(' + defect.deficiencyId + ')' : ''
           }}{{ defect.deficiencySubId ? '(' + defect.deficiencySubId + ')' : ''
-          }}{{ isDangerousAsterisk ? '*' : '' }} - {{ defect.itemDescription }}
+          }}{{ hasStdForProhibition ? '*' : '' }} - {{ defect.itemDescription }}
           {{ defect.deficiencyText }}
         </h2>
         <app-tag [type]="categoryColor(defect.deficiencyCategory)">{{
@@ -105,7 +105,7 @@
               data: !!defect.prs | defaultNullOrEmpty,
             }"
           ></ng-template>
-          @if (isDangerous) {
+          @if (isDangerousCategory) {
             <ng-template
               [ngTemplateOutlet]="viewDefectRow"
               [ngTemplateOutletContext]="{
@@ -117,7 +117,7 @@
         </dl>
       </div>
     </div>
-    @if (isDangerous || defect.imNumber) {
+    @if (isDangerousCategory || defect.imNumber) {
       <div>
         <h2 class="govuk-heading-m">Defect media</h2>
         @if (defectMediaService) {
@@ -295,7 +295,7 @@
           {{ defect.imNumber }}.{{ defect.itemNumber }}
           {{ defect.deficiencyId ? '(' + defect.deficiencyId + ')' : ''
           }}{{ defect.deficiencySubId ? '(' + defect.deficiencySubId + ')' : ''
-          }}{{ isDangerousAsterisk ? '*' : '' }} - {{ defect.itemDescription }}
+          }}{{ hasStdForProhibition ? '*' : '' }} - {{ defect.itemDescription }}
           {{ defect.deficiencyText }}
         </h2>
         <app-tag [type]="categoryColor(defect.deficiencyCategory)">{{
@@ -348,14 +348,14 @@
           formControlName="notes"
         />
       </ng-container>
-      @if (isDangerous) {
+      @if (isDangerousCategory) {
         <app-radio-group
           name="prohibitionIssued"
           label="Prohibition issued in mobile compliance"
           formControlName="prohibitionIssued"
           [options]="booleanOptions"
           hint="{{
-            isDangerousAsterisk
+            hasStdForProhibition
               ? ''
               : 'You must issue a prohibition notice in search before adding this defect'
           }}"

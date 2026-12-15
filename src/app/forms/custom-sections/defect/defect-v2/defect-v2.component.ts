@@ -136,11 +136,11 @@ export class DefectV2Component {
 		this.form.controls.prohibitionIssued.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
 			this.form.controls.additionalInformation.controls.notes.updateValueAndValidity();
 		});
-		const vehicleType = this.testService.form.controls.vehicleType.value;
+		const vehicleType = this.testService.model().vehicleType;
 
 		// If we're amending an existing defect, use the existing values
 		const index = Number(this.defectIndex());
-		const existingDefects = this.testService.form.controls.testTypes.at(0).controls.defects.value;
+		const existingDefects = this.testService.model().testTypes[0].defects;
 		const existingDefect = existingDefects[index];
 		const deficiencyRef = this.deficiencyRef();
 		if (existingDefect) this.form.patchValue(existingDefect);
@@ -241,7 +241,7 @@ export class DefectV2Component {
 	}
 
 	populateAdditionalInfoFromTaxonomy(defectCategory: DefectCategoryReferenceDataSchema) {
-		const vehicleType = this.testService.form.controls.vehicleType.value;
+		const vehicleType = this.testService.model().vehicleType;
 		if (vehicleType !== 'psv' && vehicleType !== 'trl' && vehicleType !== 'hgv') return;
 
 		const additionalInfo = defectCategory.additionalInfo;
@@ -282,11 +282,16 @@ export class DefectV2Component {
 		return !Number.isNaN(index);
 	}
 
-	isDangerous = computed(() => this.formValue().deficiencyCategory === 'dangerous');
+	// The defect the category predicates read from: the live form value when creating/amending,
+	// or the stored defect in view mode (where the form is never populated).
+	private activeDefect = computed(() => (this.isEditing() ? this.formValue() : this.defect()));
 
-	isDangerousAsterisk = computed(() => this.formValue().stdForProhibition === true);
+	isDangerousCategory = computed(() => this.activeDefect()?.deficiencyCategory === deficiencyCategory.Dangerous);
 
-	isAdvisory = computed(() => this.formValue().deficiencyCategory === 'advisory');
+	// stdForProhibition is shown in the UI as a '*' after the deficiency reference.
+	hasStdForProhibition = computed(() => this.activeDefect()?.stdForProhibition === true);
+
+	isAdvisory = computed(() => this.activeDefect()?.deficiencyCategory === deficiencyCategory.Advisory);
 
 	isNotesRequired(): boolean {
 		const defect = this.form.getRawValue();

@@ -62,6 +62,31 @@ describe('ReferenceDataService', () => {
 		expect(service).toBeTruthy();
 	});
 
+	it('emits loading changes for the requested resource independently of other resources', () => {
+		const resource = ReferenceDataResourceType.HgvMake;
+		const other = ReferenceDataResourceType.PsvMake;
+		const values: boolean[] = [];
+		const subscription = service.getReferenceDataLoading$(resource).subscribe((loading) => values.push(loading));
+		store.setState({
+			...initialAppState,
+			[STORE_FEATURE_REFERENCE_DATA_KEY]: {
+				...initialReferenceDataState,
+				[resource]: { ...initialReferenceDataState[resource], loading: true },
+				[other]: { ...initialReferenceDataState[other], loading: false },
+			},
+		});
+		store.setState({
+			...initialAppState,
+			[STORE_FEATURE_REFERENCE_DATA_KEY]: {
+				...initialReferenceDataState,
+				[resource]: { ...initialReferenceDataState[resource], loading: false },
+				[other]: { ...initialReferenceDataState[other], loading: true },
+			},
+		});
+		expect(values).toEqual([false, true, false]);
+		subscription.unsubscribe();
+	});
+
 	describe('API', () => {
 		describe('resourceTypes', () => {
 			it.each(testCases)('should return all data for a given resourceType', (value) => {

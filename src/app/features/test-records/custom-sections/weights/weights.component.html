@@ -1,0 +1,110 @@
+@let weights = form.weights;
+<div>
+  @if (testService.isEditing()) {
+    <!-- Design gross vehicle weight -->
+    <govuk-form-group-input
+      label="Design gross vehicle weight"
+      [formField]="weights.designGrossVehicleWeight"
+      type="number"
+      suffix="kg"
+      [width]="FormNodeWidth.M"
+    />
+
+    @if (testService.isHgv()) {
+      @if (weights.designGrossTrainWeight().disabled()) {
+        <!-- Design gross train weight -->
+        <govuk-form-group-input
+          label="Design gross train weight"
+          [formField]="weights.designGrossTrainWeight"
+          type="number"
+          suffix="kg"
+          [width]="FormNodeWidth.M"
+        />
+      } @else {
+        <h2 class="govuk-heading-m">Design train weight</h2>
+
+        <!-- Train weight not applicable -->
+        <govuk-form-group-checkbox
+          label="Train weight not applicable"
+          [value]="trainWeightNotApplicable()"
+          (valueChange)="setTrainWeightNotApplicable($event)"
+        />
+
+        @if (!weights.designGrossTrainWeight().hidden()) {
+          <!-- Design gross train weight -->
+          <govuk-form-group-input
+            [formField]="weights.designGrossTrainWeight"
+            type="number"
+            suffix="kg"
+            [width]="FormNodeWidth.M"
+          />
+        }
+      }
+    }
+
+    @if (!weights.designGrossAxleWeight().hidden()) {
+      <!-- Design total axle weight -->
+      <govuk-form-group-input
+        label="Design total axle weight"
+        [formField]="weights.designGrossAxleWeight"
+        type="number"
+        suffix="kg"
+        [width]="FormNodeWidth.M"
+      />
+    }
+  } @else {
+    @if (testResult(); as testResult) {
+      <table class="govuk-table">
+        <tbody class="govuk-table__body">
+          <tr class="govuk-table__row">
+            <td scope="row" class="govuk-table__header" style="width: 30%">
+              Design gross vehicle weight
+            </td>
+            <td class="govuk-table__cell" id="test-designGrossVehicleWeight">
+              {{
+                testResult.weights?.designGrossVehicleWeight
+                  ? `${testResult.weights?.designGrossVehicleWeight} kg`
+                  : '-'
+              }}
+            </td>
+          </tr>
+          @if (testService.isHgv()) {
+            <tr class="govuk-table__row">
+              <td scope="row" class="govuk-table__header" style="width: 30%">
+                Design gross train weight
+              </td>
+              <td class="govuk-table__cell" id="test-designGrossTrainWeight">
+                @if (
+                  testResult.weights?.designTrainWeightRequired ===
+                  NOT_APPLICABLE
+                ) {
+                  Not applicable
+                } @else {
+                  {{
+                    testResult.weights?.designGrossTrainWeight
+                      ? `${testResult.weights?.designGrossTrainWeight} kg`
+                      : '-'
+                  }}
+                }
+              </td>
+            </tr>
+          }
+          @if (testService.isTrl()) {
+            <tr class="govuk-table__row">
+              <td scope="row" class="govuk-table__header" style="width: 30%">
+                Design total axle weight
+              </td>
+              <td class="govuk-table__cell" id="test-designGrossAxleWeight">
+                {{
+                  testResult.weights?.designGrossAxleWeight
+                    ? `${testResult.weights?.designGrossAxleWeight} kg`
+                    : '-'
+                }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+</div>

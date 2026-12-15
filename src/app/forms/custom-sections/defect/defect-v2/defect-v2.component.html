@@ -9,7 +9,7 @@
         {{ defect.imNumber }}.{{ defect.itemNumber }}
         {{ defect.deficiencyId ? `(${defect.deficiencyId})` : '' }}
         {{ defect.deficiencySubId ? `(${defect.deficiencySubId})` : ''
-        }}{{ isDangerousAsterisk() ? '*' : '' }} - {{ defect.itemDescription }}
+        }}{{ hasStdForProhibition() ? '*' : '' }} - {{ defect.itemDescription }}
         {{ defect.deficiencyText }}
       </h2>
       <app-tag [type]="getCategoryColor(defect.deficiencyCategory)">
@@ -67,14 +67,14 @@
       />
     </ng-container>
 
-    @if (isDangerous()) {
+    @if (isDangerousCategory()) {
       <govuk-form-group-radio
         id="prohibitionIssued"
         label="Prohibition issued in mobile compliance"
         formControlName="prohibitionIssued"
         [options]="YES_NO_OPTIONS"
         [hint]="
-          isDangerousAsterisk()
+          hasStdForProhibition()
             ? ''
             : 'You must issue a prohibition notice in search before adding this defect'
         "
@@ -119,7 +119,8 @@
         {{ defect.imNumber }}.{{ defect.itemNumber }}
         {{ defect.deficiencyId ? `(${defect.deficiencyId})` : '' }}
         {{ defect.deficiencySubId ? `(${defect.deficiencySubId})` : ''
-        }}{{ isDangerousAsterisk() ? '*' : '' }} - {{ defect.itemDescription }}
+        }}{{ hasStdForProhibition() ? '*' : '' }} -
+        {{ defect.itemDescription }}
         {{ defect.deficiencyText }}
       </h2>
       <app-tag [type]="getCategoryColor(defect.deficiencyCategory)">{{
@@ -236,7 +237,7 @@
             {{ defect.prs | defaultNullOrEmpty }}
           </dd>
         </div>
-        @if (isDangerous()) {
+        @if (isDangerousCategory()) {
           <div class="govuk-summary-list__row">
             <dt class="govuk-summary-list__key">Prohibition Issued?</dt>
             <dd
@@ -251,7 +252,7 @@
     </div>
   </div>
   @if (testResult(); as testResult) {
-    @if (defect.deficiencyCategory === 'dangerous' || defect.imNumber === 29) {
+    @if (isDangerousCategory() || defect.imNumber === 29) {
       <div>
         <h2 class="govuk-heading-m">Defect media</h2>
         @if (defectMediaService) {

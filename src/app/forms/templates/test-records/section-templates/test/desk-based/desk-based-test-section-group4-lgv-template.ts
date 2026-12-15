@@ -72,7 +72,11 @@ export const DeskBasedTestSectionGroup4LgvCarMotorcycle: FormNode = {
 							type: FormNodeTypes.CONTROL,
 							editType: FormNodeEditTypes.TEXT,
 							width: FormNodeWidth.L,
-							validators: [{ name: ValidatorNames.Alphanumeric }, { name: ValidatorNames.Required }],
+							validators: [
+								{ name: ValidatorNames.MaxLength, args: 20 },
+								{ name: ValidatorNames.Alphanumeric },
+								{ name: ValidatorNames.Required },
+							],
 							value: null,
 						},
 						{

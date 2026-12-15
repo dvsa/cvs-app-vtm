@@ -24,6 +24,7 @@ import {
 	selectAllReferenceDataByResourceType,
 	selectReasonsForAbandoning,
 	selectReferenceDataByResourceKey,
+	selectReferenceDataLoadingByResourceType,
 	selectSearchReturn,
 	selectTyreSearchCriteria,
 } from '@store/reference-data';
@@ -193,6 +194,10 @@ export class ReferenceDataService {
 		return this.store.pipe(select(selectReasonsForAbandoning(vehicleType)), (source) =>
 			this.mapReferenceDataOptions(source)
 		);
+	}
+
+	getReferenceDataLoading$(resourceType: ReferenceDataResourceType): Observable<boolean> {
+		return this.store.pipe(select(selectReferenceDataLoadingByResourceType(resourceType)));
 	}
 
 	getReferencePsvMakeDataLoading$(): Observable<boolean> {

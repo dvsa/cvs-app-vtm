@@ -170,22 +170,22 @@ describe('DefectComponent', () => {
 		}));
 	});
 
-	describe('should get isDangerous', () => {
+	describe('should get isDangerousCategory', () => {
 		it('should return true when defect is dangerous', () => {
 			component.defect = { deficiencyCategory: deficiencyCategory.Dangerous } as DefectDetailsSchema;
-			expect(component.isDangerous).toBe(true);
+			expect(component.isDangerousCategory).toBe(true);
 		});
 		it('should return false when defect is advisory', () => {
 			component.defect = { deficiencyCategory: deficiencyCategory.Advisory } as DefectDetailsSchema;
-			expect(component.isDangerous).toBe(false);
+			expect(component.isDangerousCategory).toBe(false);
 		});
 		it('should return false when defect is major', () => {
 			component.defect = { deficiencyCategory: deficiencyCategory.Major } as DefectDetailsSchema;
-			expect(component.isDangerous).toBe(false);
+			expect(component.isDangerousCategory).toBe(false);
 		});
 		it('should return false when defect is minor', () => {
 			component.defect = { deficiencyCategory: deficiencyCategory.Minor } as DefectDetailsSchema;
-			expect(component.isDangerous).toBe(false);
+			expect(component.isDangerousCategory).toBe(false);
 		});
 	});
 

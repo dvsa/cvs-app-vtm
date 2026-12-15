@@ -1,87 +1,83 @@
-[![CI](https://github.com/dvsa/cvs-app-vtm/actions/workflows/pr-checks.yml/badge.svg)](https://github.com/dvsa/cvs-app-vtm/actions/workflows/pr-checks.yml)
+[![CI](https://github.com/dvsa/cvs-app-vtm/actions/workflows/ci.yml/badge.svg)](https://github.com/dvsa/cvs-app-vtm/actions/workflows/ci.yml)
 
-# cvs-vtm-app
+# cvs-app-vtm
 
-This is the angular code for the VTM frontend application.
+Vehicle Test Management (VTM): the Angular frontend DVSA staff use to create and amend technical records and test results.
 
-This is used by the DVSA staff to create and update technical records & test results.
+## Tech stack
+
+- [Angular](https://angular.dev) with [NgRx](https://ngrx.io) (store, effects, entity, router-store)
+- [GOV.UK Frontend](https://frontend.design-system.service.gov.uk/) for styling
+- Azure AD SSO via MSAL
+- [Vitest](https://vitest.dev) for unit tests, [Biome](https://biomejs.dev) for linting
+- [Bun](https://bun.sh) (installed as a dev dependency) runs the env and utility scripts
 
 ## Getting started
 
-Prerequisites:
+### Prerequisites
 
-- Node 18.18.0 or higher
-- NPM 9.8.1 or higher
-- Git Secrets
+- Node and npm versions from [`.nvmrc`](.nvmrc) / `engines` in [`package.json`](package.json)
+- [git-secrets](https://github.com/awslabs/git-secrets) (used by the pre-commit hook)
 
-### Using Node commands
+### Setup
 
-1. Run `npm install`
-2. Serve with `npm start`
-3. Find more commands with `npm run`
+1. `npm install`
+2. Copy [`.env.example`](.env.example) to `.env` and fill in the Azure SSO and API values
+3. `npm start`, then open http://localhost:4200
 
-### Testing
+`npm start` runs [`setenv.ts`](setenv.ts), which writes `.env` values to `src/environments/environment.deploy.ts`, then runs `ng serve`.
 
-The test coverage requirement for this project is 80% and automation tests can be found in a java project named `cvs-vtm-auto`
+Other env files (e.g. `.env.dev1`) can be used via `npm run start:dev1` / `start:dev2`. Run `npm run` for all scripts.
 
-The framework used is Vitest.
+## Common commands
 
-To run the test coverage run `npm run test`
+| Command                | Purpose                                       |
+| ---------------------- | --------------------------------------------- |
+| `npm start`            | Serve locally with live reload                |
+| `npm run build`        | Production-style build                        |
+| `npm test`             | Run tests once with coverage                  |
+| `npm run test:watch`   | Run tests in watch mode                       |
+| `npm run lint`         | Lint with Biome (`lint:fix` to auto-fix)      |
+| `npm run format:check` | Check HTML/SCSS formatting (`format` to fix)  |
 
-Test files share an environment (`isolate: false`) for faster execution.
-`test-providers.ts` refreshes each MockStore's state reference to invalidate
-downstream selector caches and resets selector overrides on test injector
-destruction, but this does not undo mutations to imported state fixtures.
-Never mutate exported initial state in tests: copy every nested object being
-changed, or use `cloneDeep` for a fresh mutable fixture in `beforeEach`.
+## Testing
 
-### Backend Requirements
+- End-to-end tests live in the `cvs-vtm-automation` (Playwright) repo and can be triggered from the CD workflow.
+- Test files share one environment (`isolate: false`) for speed. `test-providers.ts` refreshes each `MockStore` and resets selector overrides, but it does **not** undo mutations to imported state fixtures. Never mutate exported initial state: copy every nested object you change, or use `cloneDeep` in `beforeEach`.
 
-This talks to the following backends:
+## Debugging
 
-- cvs-svc-technical-records
-- cvs-svc-test-results
-- cvs-svc-test-stations
-- cvs-svc-test-types
+Use the `Launch Chrome` VS Code debug configuration. It runs `ng serve` and opens Chrome; the page refreshes once the build finishes. Breakpoints set in VS Code are hit in that instance.
 
-### Running Locally End-2-End
+## Architecture
 
-```
-cvs-app-vtm
-create .env with environment variables required by Azure SSO. These variables will be used to update `environment.deploy.ts` using `setenv.ts` script by npm start script.
-```
+Feature-based Angular app with Redux-style state (NgRx):
 
-```
-cvs-svc-technical-records
-1. npm install
-2. npm run tools-setup
-3. build & start
-
-Service is running on http://localhost:3005
-
-For viewing the seed test data in the local dynamodb - `npm i -G dynamodb-admin`
-
-DYNAMO_ENDPOINT=http://localhost:8003 npx dynamodb-admin
-which exposes a dynamo admin web front-end on http://localhost:8001
-```
+- **Feature slices, lazy loaded.** Each routed area in `features/` has its own `*.routes.ts` and is loaded on demand via `loadChildren` / `loadComponent`. Route guards (auth, role, feature flag) and resolvers sit on the routes.
+- **Standalone components.** Components declare their own `imports` and mostly use `inject()`, signals (`input()`/`output()`) and `OnPush`. `NgModule`s remain only for routing, interceptors and NgRx state registration.
+- **Smart / presentational split.** Feature components select state from the store and call services. Components in `components/` are generic and driven purely by inputs and outputs.
+- **NgRx per domain.** Each folder in `store/` holds actions, reducer, selectors and effects. Effects call HTTP services; components never call the API directly.
+- **Metadata-driven forms.** Forms are described as `FormNode` trees (`forms/templates`) and rendered by the dynamic form components in `forms/components`. Larger record sections live in `forms/custom-sections`, each with view, edit and summary variants.
 
 ```
-cvs-svc-test-results
-
+src/app/
+  components/   generic, reusable UI (button, tag, pagination, ...)
+  core/         app shell (header, footer, spinner, error pages)
+  features/     lazy-loaded routed areas (search, tech-record, test-records, ...)
+  forms/        form components, FormNode templates, validators, record sections
+  store/        NgRx state, one folder per domain
+  services/     HTTP and business logic
+  guards/ interceptors/ resolvers/ pipes/ directives/ utils/ models/
 ```
 
-# Debugging Locally
+## Contributing
 
-There is a `Launch Chrome` vscode debug configuration that will run `ng serve` and launch an instance of chrome. Initially you will get `This site can’t be reached`, but this will automatically refresh once the backgraound processes have finished starting up. Break points set within vscode will be hit while using this instance of chrome.
+- Branch from `develop` and open PRs against it. CI also runs on `release/**` branches.
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org) (enforced by commitlint). Include the Jira ticket, e.g. `fix(CB2-12345): ...`.
+- Pre-commit hooks (Husky) run lint-staged and git-secrets.
+- CI (`ci.yml`) runs lint, format check, tests with coverage and a production build. Run these locally before pushing.
+- Pushes to `develop` deploy automatically; other environments are deployed manually via the CD workflow (`cd.yml`).
 
-# Atomic Design
+## Licence
 
-This project aims to follow atomic design principles and is structured as follows:
-
-Atoms - atoms make up everything these are the smallest core components e.g. Label
-
-Molecules - molecules are made up of atoms and provide a more complex component e.g. Nav-Bar
-
-Organisms - organisms are made up of molecules are showcase complex ideas/logic e.g. Calendar with Search logic
-
-More information can be found here: https://bradfrost.com/blog/post/atomic-web-design/
+[MIT](LICENSE)

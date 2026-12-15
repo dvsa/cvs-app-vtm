@@ -4,7 +4,7 @@ import { DefectMediaService } from '@/src/app/services/defect-media-service/defe
 import { TestService } from '@/src/app/services/test/test.service';
 import { defects } from '@/src/app/store/defects';
 import { initialAppState } from '@/src/app/store/index';
-import { selectRouteParams } from '@/src/app/store/router/router.selectors';
+import { selectRouteData, selectRouteParams } from '@/src/app/store/router/router.selectors';
 import {
 	createDefect,
 	removeDefect,
@@ -68,12 +68,13 @@ describe('DefectV2Component', () => {
 		TestBed.overrideComponent(DefectV2Component, { set: { template: '' } });
 		store = TestBed.inject(MockStore);
 		store.overrideSelector(selectRouteParams, {});
+		store.overrideSelector(selectRouteData, { isEditing: true });
 		store.overrideSelector(toEditOrNotToEdit, undefined);
 		store.overrideSelector(defects, [taxonomy]);
 		fixture = TestBed.createComponent(DefectV2Component);
 		component = fixture.componentInstance;
 		testService = TestBed.inject(TestService);
-		testService.form.controls.vehicleType.setValue('hgv');
+		testService.form.vehicleType().value.set('hgv');
 		router = TestBed.inject(Router);
 		vi.spyOn(router, 'navigate').mockResolvedValue(true);
 	});
@@ -141,7 +142,7 @@ describe('DefectV2Component', () => {
 				additionalInformation: { notes: 'Existing notes', location: { axleNumber: 2 } },
 				media: [],
 			} as DefectDetailsSchema;
-			testService.form.controls.testTypes.at(0).controls.defects.setValue([defect]);
+			testService.testType.defects().value.set([defect]);
 			setRoute({ defectIndex: '0', ref: '1.2.advisory' });
 
 			await component.ngOnInit();
@@ -151,7 +152,7 @@ describe('DefectV2Component', () => {
 		});
 
 		it('revalidates notes after all sibling values have been patched', async () => {
-			testService.form.controls.testTypes.at(0).controls.defects.setValue([
+			testService.testType.defects().value.set([
 				{
 					deficiencyCategory: 'dangerous',
 					stdForProhibition: true,
@@ -193,13 +194,13 @@ describe('DefectV2Component', () => {
 		});
 
 		it.each(['car', 'lgv', 'motorcycle'] as const)('does not build location options for %s', (vehicleType) => {
-			testService.form.controls.vehicleType.setValue(vehicleType);
+			testService.form.vehicleType().value.set(vehicleType);
 			component.populateAdditionalInfoFromTaxonomy(taxonomy);
 			expect(component.additionalInfoMultiOptions).toEqual({});
 		});
 
 		it.each(['psv', 'trl'] as const)('handles missing %s location taxonomy', (vehicleType) => {
-			testService.form.controls.vehicleType.setValue(vehicleType);
+			testService.form.vehicleType().value.set(vehicleType);
 			component.populateAdditionalInfoFromTaxonomy(taxonomy);
 			expect(component.additionalInfoMultiOptions).toEqual({});
 		});
@@ -241,16 +242,28 @@ describe('DefectV2Component', () => {
 		});
 
 		it('updates category predicates when form values change', () => {
-			expect(component.isDangerous()).toBe(false);
+			expect(component.isDangerousCategory()).toBe(false);
 			expect(component.isAdvisory()).toBe(false);
-			expect(component.isDangerousAsterisk()).toBe(false);
+			expect(component.hasStdForProhibition()).toBe(false);
 			component.form.patchValue({ deficiencyCategory: 'dangerous', stdForProhibition: true });
-			expect(component.isDangerous()).toBe(true);
-			expect(component.isDangerousAsterisk()).toBe(true);
+			expect(component.isDangerousCategory()).toBe(true);
+			expect(component.hasStdForProhibition()).toBe(true);
 			component.form.patchValue({ deficiencyCategory: 'advisory', stdForProhibition: false });
-			expect(component.isDangerous()).toBe(false);
-			expect(component.isDangerousAsterisk()).toBe(false);
+			expect(component.isDangerousCategory()).toBe(false);
+			expect(component.hasStdForProhibition()).toBe(false);
 			expect(component.isAdvisory()).toBe(true);
+		});
+
+		it('reads category predicates from the stored defect in view mode', () => {
+			store.overrideSelector(selectRouteData, { isEditing: false });
+			store.overrideSelector(toEditOrNotToEdit, {
+				testTypes: [{ defects: [{ deficiencyCategory: 'dangerous', stdForProhibition: true }] }],
+			} as unknown as TestResultSchema);
+			setRoute({ defectIndex: '0' });
+
+			expect(component.isDangerousCategory()).toBe(true);
+			expect(component.hasStdForProhibition()).toBe(true);
+			expect(component.isAdvisory()).toBe(false);
 		});
 	});
 

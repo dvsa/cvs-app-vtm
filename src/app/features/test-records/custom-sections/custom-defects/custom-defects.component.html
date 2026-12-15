@@ -1,12 +1,10 @@
-@if (isEditing()) {
-  @if (customDefectsForm.length) {
-    <h2 class="govuk-heading-m">Additional Defects</h2>
+@let defectLabel = testService.customDefectsLabel();
+@if (testService.isEditing()) {
+  @let customDefects = form.testTypes[0].customDefects;
+  @if (customDefects().value().length) {
+    <h2 class="govuk-heading-m">{{ defectLabel }}s</h2>
   }
-  @for (
-    customDefectForm of customDefectsForm.controls;
-    track customDefectForm;
-    let i = $index
-  ) {
+  @for (customDefect of customDefects; track customDefect; let i = $index) {
     <div class="govuk-grid-row">
       <div class="govuk-grid-column-two-thirds">
         <h3 class="govuk-heading-m">Defect {{ i + 1 }}</h3>
@@ -22,29 +20,47 @@
         </app-button>
       </div>
     </div>
-    <ng-container [formGroup]="customDefectForm">
+    <!-- Only custom defects (COIF tests) hold a reference number field; additional defects have none. -->
+    @let referenceNumber = customDefect.referenceNumber;
+    @if (testService.isSpecialistGroup2() && referenceNumber) {
       <govuk-form-group-input
-        label="Defect Name"
-        formControlName="defectName"
-        [id]="`defectName-${i}`"
+        label="Reference Number"
+        [formField]="referenceNumber"
+        [id]="`referenceNumber-${i}`"
         [width]="FormNodeWidth.XXL"
       ></govuk-form-group-input>
-      <govuk-form-group-textarea
-        label="Defect Notes"
-        formControlName="defectNotes"
-        [id]="`defectNotes-${i}`"
-        [maxLength]="500"
-      ></govuk-form-group-textarea>
-    </ng-container>
+    }
+    <govuk-form-group-input
+      label="Defect Name"
+      [formField]="customDefect.defectName"
+      [id]="`defectName-${i}`"
+      [width]="FormNodeWidth.XXL"
+    ></govuk-form-group-input>
+    <govuk-form-group-textarea
+      label="Defect Notes"
+      [formField]="customDefect.defectNotes"
+      [id]="`defectNotes-${i}`"
+    ></govuk-form-group-textarea>
   }
   <app-button id="add-custom-defect" (clicked)="onAddCustomDefect()"
-    >Add Additional Defect</app-button
+    >Add {{ defectLabel }}</app-button
   >
 } @else {
-  <h2 class="govuk-heading-m">Additional Defects</h2>
-  @for (customDefect of customDefects(); track $index) {
+  <h2 class="govuk-heading-m">{{ defectLabel }}s</h2>
+  @for (customDefect of savedCustomDefects(); track $index) {
     <h3 class="govuk-heading-m">Defect {{ $index + 1 }}</h3>
     <dl class="govuk-summary-list">
+      @if (testService.isSpecialistGroup2()) {
+        <div class="govuk-summary-list__row">
+          <dt class="govuk-summary-list__key">Reference number</dt>
+          <dd
+            class="govuk-summary-list__value"
+            [id]="`referenceNumber-${$index}`"
+          >
+            {{ customDefect.referenceNumber | defaultNullOrEmpty }}
+          </dd>
+        </div>
+      }
       <div class="govuk-summary-list__row">
         <dt class="govuk-summary-list__key">Defect name</dt>
         <dd class="govuk-summary-list__value" [id]="`defectName-${$index}`">
@@ -59,6 +75,6 @@
       </div>
     </dl>
   } @empty {
-    <p class="govuk-body">No Additional Defects</p>
+    <p class="govuk-body">No {{ defectLabel }}s</p>
   }
 }

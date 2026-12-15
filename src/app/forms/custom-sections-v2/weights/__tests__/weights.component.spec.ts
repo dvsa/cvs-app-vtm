@@ -6,6 +6,7 @@ import { ComponentRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
 	ControlContainer,
+	FormArray,
 	FormControl,
 	FormGroup,
 	FormGroupDirective,
@@ -109,6 +110,57 @@ describe('WeightsComponent', () => {
 			const returnValue = component.shouldDisplayFormControl('techRecord_reasonForCreation');
 			expect(formSpy).toHaveBeenCalled();
 			expect(returnValue).toEqual(false);
+		});
+	});
+
+	describe('PSV weight validation', () => {
+		it.each([
+			['techRecord_grossKerbWeight', 'Gross Kerb, Laden, GB max, Design Weight'],
+			['techRecord_grossLadenWeight', 'Gross Kerb, Laden, GB max, Design Weight'],
+			['techRecord_grossGbWeight', 'Gross Kerb, Laden, GB max, Design Weight'],
+			['techRecord_grossDesignWeight', 'Gross Kerb, Laden, GB max, Design Weight'],
+			['techRecord_maxTrainGbWeight', 'Train GB max, Design Weight'],
+			['techRecord_trainDesignWeight', 'Train GB max, Design Weight'],
+		] as const)('uses GB max in the validation error for %s', (field, label) => {
+			const control = component.psvControls[field];
+			control.setValue(99999);
+			expect(control.errors).toBeNull();
+
+			control.setValue(100000);
+			expect(control.errors?.max).toEqual({
+				error: `${label} must be less than or equal to 99999kg`,
+				anchorLink: field,
+				accordion: 'weights',
+			});
+		});
+
+		it('displays GB max in axle, gross and train inline errors', () => {
+			fixture.destroy();
+			const axle = component.axlesService.generatePSVAxleForm({ axleNumber: 1 });
+			formGroupDirective.form.setControl('techRecord_axles', new FormArray([axle]));
+			fixture = TestBed.createComponent(WeightsComponent);
+			component = fixture.componentInstance;
+			componentRef = fixture.componentRef;
+			componentRef.setInput('mode', Modes.EDIT);
+			componentRef.setInput('techRecord', { ...mockVehicleTechnicalRecord('psv'), techRecord_axles: [] });
+			fixture.detectChanges();
+
+			axle.controls.weights_gbWeight.setValue(100000);
+			component.form.get('techRecord_grossGbWeight')?.setValue(100000);
+			component.form.get('techRecord_maxTrainGbWeight')?.setValue(100000);
+
+			fixture.detectChanges();
+
+			const element: HTMLElement = fixture.nativeElement;
+			expect(element.querySelector('#Axle-1-weights-error')?.textContent).toContain(
+				'Axle 1 Kerb, Laden, GB max, Design Weight must be less than or equal to 99999kg'
+			);
+			expect(element.querySelector('#gross-weight-error')?.textContent).toContain(
+				'Gross Kerb, Laden, GB max, Design Weight must be less than or equal to 99999kg'
+			);
+			expect(element.querySelector('#train-weight-error')?.textContent).toContain(
+				'Train GB max, Design Weight must be less than or equal to 99999kg'
+			);
 		});
 	});
 

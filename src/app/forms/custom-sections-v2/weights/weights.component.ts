@@ -153,7 +153,7 @@ export class WeightsComponent extends EditBaseComponent implements OnInit, OnDes
 			techRecord_grossKerbWeight: this.fb.control<number | null>(null, [
 				this.commonValidators.max(
 					99999,
-					'Gross Kerb, Laden, GB Max, Design Weight',
+					'Gross Kerb, Laden, GB max, Design Weight',
 					'kg',
 					'weights',
 					'techRecord_grossKerbWeight'
@@ -162,7 +162,7 @@ export class WeightsComponent extends EditBaseComponent implements OnInit, OnDes
 			techRecord_grossLadenWeight: this.fb.control<number | null>(null, [
 				this.commonValidators.max(
 					99999,
-					'Gross Kerb, Laden, GB Max, Design Weight',
+					'Gross Kerb, Laden, GB max, Design Weight',
 					'kg',
 					'weights',
 					'techRecord_grossLadenWeight'
@@ -171,7 +171,7 @@ export class WeightsComponent extends EditBaseComponent implements OnInit, OnDes
 			techRecord_grossGbWeight: this.fb.control<number | null>(null, [
 				this.commonValidators.max(
 					99999,
-					'Gross Kerb, Laden, GB Max, Design Weight',
+					'Gross Kerb, Laden, GB max, Design Weight',
 					'kg',
 					'weights',
 					'techRecord_grossGbWeight'
@@ -180,19 +180,19 @@ export class WeightsComponent extends EditBaseComponent implements OnInit, OnDes
 			techRecord_grossDesignWeight: this.fb.control<number | null>(null, [
 				this.commonValidators.max(
 					99999,
-					'Gross Kerb, Laden, GB Max, Design Weight',
+					'Gross Kerb, Laden, GB max, Design Weight',
 					'kg',
 					'weights',
 					'techRecord_grossDesignWeight'
 				),
 			]),
 			techRecord_maxTrainGbWeight: this.fb.control<number | null>(null, [
-				this.commonValidators.max(99999, 'Train GB Max, Design Weight', 'kg', 'weights', 'techRecord_maxTrainGbWeight'),
+				this.commonValidators.max(99999, 'Train GB max, Design Weight', 'kg', 'weights', 'techRecord_maxTrainGbWeight'),
 			]),
 			techRecord_trainDesignWeight: this.fb.control<number | null>(null, [
 				this.commonValidators.max(
 					99999,
-					'Train GB Max, Design Weight',
+					'Train GB max, Design Weight',
 					'kg',
 					'weights',
 					'techRecord_trainDesignWeight'
