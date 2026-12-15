@@ -22,6 +22,7 @@ import { Action } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { DynamicFormService } from '@services/dynamic-forms/dynamic-form.service';
 import { FormNode, FormNodeTypes } from '@services/dynamic-forms/dynamic-form.types';
+import { DTOLayer } from '@services/dto/dto.service';
 import { FeatureToggleService } from '@services/feature-toggle-service/feature-toggle-service';
 import { HttpService } from '@services/http/http.service';
 import { RouterService } from '@services/router/router.service';
@@ -203,6 +204,13 @@ describe('TestResultsEffects', () => {
 				DynamicFormService,
 				FeatureToggleService,
 				{
+					provide: DTOLayer,
+					useValue: {
+						transformCreatePayload: vi.fn((value: TestResultSchema) => value),
+						transformAmendPayload: vi.fn((value: TestResultSchema) => value),
+					},
+				},
+				{
 					provide: HttpService,
 					useValue: {
 						getRecalls: vi.fn(),
@@ -335,9 +343,22 @@ describe('TestResultsEffects', () => {
 			[false, true, false],
 			[true, false, true],
 			[true, true, true],
-		])('applies amendment cleanup with create=%s and amend=%s', (createEnabled, amendEnabled, shouldTransform) => {
-			vi.spyOn(featureToggleService, 'isFeatureEnabled').mockImplementation((...features) =>
-				features.some((feature) => (feature === 'testresultcreate' ? createEnabled : amendEnabled))
+		])('applies amendment cleanup with create=%s and amend=%s', (_createEnabled, _amendEnabled, shouldTransform) => {
+			vi.spyOn(featureToggleService, 'shouldUseV2TestResults').mockReturnValue(shouldTransform);
+			const dtoLayer = TestBed.inject(DTOLayer);
+			vi.mocked(dtoLayer.transformAmendPayload).mockImplementation((testResult) =>
+				shouldTransform
+					? {
+							...testResult,
+							testTypes: testResult.testTypes.map((testType) => {
+								const { modificationTypeUsed, modType, ...rest } = testType;
+								return {
+									...rest,
+									modType: modType && typeof modType !== 'string' ? { code: modType.code } : modType,
+								};
+							}),
+						}
+					: testResult
 			);
 			const value = createMockTestResult({
 				testTypes: [
