@@ -20,9 +20,12 @@
         </app-button>
       </div>
     </div>
-    <!-- Only custom defects (COIF tests) hold a reference number field; additional defects have none. -->
+    <!-- Specialist custom defects hold a reference number field; additional defects have none. -->
     @let referenceNumber = customDefect.referenceNumber;
-    @if (testService.isSpecialistGroup2() && referenceNumber) {
+    @if (
+      (testService.isSpecialistGroup2() || testService.isSpecialistGroup4()) &&
+      referenceNumber
+    ) {
       <govuk-form-group-input
         label="Reference Number"
         [formField]="referenceNumber"
@@ -50,7 +53,9 @@
   @for (customDefect of savedCustomDefects(); track $index) {
     <h3 class="govuk-heading-m">Defect {{ $index + 1 }}</h3>
     <dl class="govuk-summary-list">
-      @if (testService.isSpecialistGroup2()) {
+      @if (
+        testService.isSpecialistGroup2() || testService.isSpecialistGroup4()
+      ) {
         <div class="govuk-summary-list__row">
           <dt class="govuk-summary-list__key">Reference number</dt>
           <dd

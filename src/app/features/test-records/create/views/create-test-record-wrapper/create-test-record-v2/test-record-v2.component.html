@@ -181,7 +181,8 @@
           @if (!testService.testType.customDefects().hidden()) {
             <app-accordion
               [id]="
-                testService.isSpecialistGroup2()
+                testService.isSpecialistGroup2() ||
+                testService.isSpecialistGroup4()
                   ? 'customDefects'
                   : 'additionalDefects'
               "

@@ -26,6 +26,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, u
 import { FormField } from '@angular/forms/signals';
 import { ApprovalMediaDownloadComponent } from '@components/approval-media-download/approval-media-download.component';
 import { ReasonForNotLoading } from '@dvsa/cvs-type-definitions/types/v1/enums/reasonForNotLoading.enum.js';
+import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
 import { UnladenBodyType } from '@dvsa/cvs-type-definitions/types/v1/enums/unladenBodyType.enum.js';
 import { VehicleLoadStatusType } from '@dvsa/cvs-type-definitions/types/v1/enums/vehicleLoadStatus.enum.js';
 import { RadioComponent } from '@forms/components/govuk-form-group-radio/radio/radio.component';
@@ -34,6 +35,7 @@ import { GovukFormGroupTextareaComponent } from '@forms/components/govuk-form-gr
 import { getOptionsFromEnum } from '@forms/utils/enum-map';
 import { DocumentType } from '@models/document-type.enum';
 import { Modes } from '@models/modes.enum';
+import { TEST_TYPES_GROUP4_SPEC_TEST } from '@models/testTypeId.enum';
 import { Store } from '@ngrx/store';
 import { TechnicalRecordService } from '@services/technical-record/technical-record.service';
 import { GenerateAdrCertificateComponent } from './generate-adr-certificate/generate-adr-certificate.component';
@@ -80,6 +82,22 @@ export class TestComponent implements OnInit {
 	readonly UNLADEN_BODY_TYPES_OPTIONS = getOptionsFromEnum(UnladenBodyType);
 	readonly REASON_FOR_NOT_LOADING_OPTIONS = getOptionsFromEnum(ReasonForNotLoading);
 	constructor() {
+		let previousResult: TestResults | null = null;
+		let previousTestTypeId: string | null = null;
+		effect(() => {
+			const { testTypeId, testResult } = this.testService.model().testTypes[0];
+			const shouldClear =
+				this.testService.isEditing() &&
+				testTypeId === previousTestTypeId &&
+				TEST_TYPES_GROUP4_SPEC_TEST.includes(testTypeId ?? '') &&
+				previousResult === TestResults.PASS &&
+				(testResult === TestResults.FAIL || testResult === TestResults.PRS);
+			previousTestTypeId = testTypeId;
+			previousResult = testResult;
+			if (shouldClear) {
+				untracked(() => this.testService.testType.secondaryCertificateNumber().value.set(null));
+			}
+		});
 		// Like the dynamic form's CopyValueToRootControl, amending a COIF test copies the start time into the
 		// read-only "Test Date" as it changes. The payload takes the root timestamps from the test type regardless.
 		effect(() => {
@@ -96,6 +114,9 @@ export class TestComponent implements OnInit {
 				: RESULT_OPTIONS;
 		}
 		if (this.testService.isSpecialistGroup1() || this.testService.isSpecialistGroup2()) {
+			return PASS_FAIL_PRS_OPTIONS;
+		}
+		if (this.testService.isSpecialistGroup4()) {
 			return PASS_FAIL_PRS_OPTIONS;
 		}
 		return PASS_FAIL_OPTIONS;

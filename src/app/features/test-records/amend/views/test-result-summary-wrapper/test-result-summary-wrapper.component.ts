@@ -7,6 +7,7 @@ import { TestRecordV2Component } from '@features/test-records/create/views/creat
 import { Modes } from '@models/modes.enum';
 import {
 	TEST_TYPES_GROUP1_SPEC_TEST,
+	TEST_TYPES_GROUP4_SPEC_TEST,
 	TEST_TYPES_GROUP9_10_CENTRAL_DOCS,
 	TEST_TYPES_GROUP15_16,
 } from '@models/testTypeId.enum';
@@ -32,6 +33,7 @@ export class TestResultSummaryWrapperComponent implements OnInit {
 	readonly testTypeIdAllowList = [
 		...TEST_TYPES_GROUP9_10_CENTRAL_DOCS,
 		...TEST_TYPES_GROUP1_SPEC_TEST,
+		...TEST_TYPES_GROUP4_SPEC_TEST,
 		...TEST_TYPES_GROUP15_16,
 	];
 	readonly Modes = Modes;

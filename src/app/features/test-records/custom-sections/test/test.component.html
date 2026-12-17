@@ -29,12 +29,23 @@
     <ng-template #secondaryCertificateNumberField>
       @if (!testType.secondaryCertificateNumber().hidden()) {
         <!-- Secondary certificate number -->
-        <govuk-form-group-input
-          [label]="testService.secondaryCertificateNumberLabel()"
-          [hint]="testService.isCreateFlow() ? 'COIF Certificate number' : ''"
-          [formField]="testType.secondaryCertificateNumber"
-          [width]="testService.isCreateFlow() ? undefined : FormNodeWidth.XL"
-        ></govuk-form-group-input>
+        @if (testService.isSpecialistGroup2()) {
+          <govuk-form-group-input
+            [label]="testService.secondaryCertificateNumberLabel()"
+            [hint]="testService.isCreateFlow() ? 'COIF Certificate number' : ''"
+            [formField]="testType.secondaryCertificateNumber"
+            [width]="testService.isCreateFlow() ? undefined : FormNodeWidth.XL"
+          ></govuk-form-group-input>
+        } @else {
+          <govuk-form-group-input
+            [label]="testService.secondaryCertificateNumberLabel()"
+            [formField]="testType.secondaryCertificateNumber"
+            [width]="FormNodeWidth.XL"
+            appToUppercase
+            appNoSpace
+            appTrimWhitespace
+          ></govuk-form-group-input>
+        }
       }
     </ng-template>
 
@@ -68,6 +79,7 @@
       <govuk-form-group-date
         mode="iso-date"
         label="Test Date"
+        [id]="'testDate'"
         [formField]="
           testService.isSpecialistGroup2()
             ? form.testStartTimestamp
@@ -93,7 +105,10 @@
         [options]="resultOptions()"
       ></govuk-form-group-radio>
     }
-    @if (testService.isGroup15And16()) {
+    @if (
+      testService.isGroup15And16() ||
+      (testService.isSpecialistGroup4() && testService.mode() === Modes.AMEND)
+    ) {
       <ng-container [ngTemplateOutlet]="abandonFields" />
     }
 
@@ -127,7 +142,14 @@
       <ng-container [ngTemplateOutlet]="certificateNumberField" />
     }
 
-    @if (testService.mode() === Modes.EDIT) {
+    @if (
+      !testType.secondaryCertificateNumber().hidden() &&
+      !(
+        (testService.isSpecialistGroup2() ||
+          testService.isSpecialistGroup4()) &&
+        testService.mode() === Modes.AMEND
+      )
+    ) {
       <ng-container [ngTemplateOutlet]="secondaryCertificateNumberField" />
     }
 
@@ -198,6 +220,13 @@
           [formField]="testType.testTypeName"
         ></govuk-form-group-input>
 
+        @if (
+          testService.isSpecialistGroup4() &&
+          !testType.secondaryCertificateNumber().hidden()
+        ) {
+          <ng-container [ngTemplateOutlet]="secondaryCertificateNumberField" />
+        }
+
         @if (testService.isGroup15And16()) {
           @if (!testType.certificateNumber().hidden()) {
             <ng-container [ngTemplateOutlet]="certificateNumberField" />
@@ -242,12 +271,16 @@
             ></govuk-form-group-date>
           }
 
-          <ng-container [ngTemplateOutlet]="abandonFields" />
+          @if (!testService.isSpecialistGroup4()) {
+            <ng-container [ngTemplateOutlet]="abandonFields" />
+          }
         }
       }
 
       @if (
-        testService.isSpecialistGroup1() || testService.isSpecialistGroup2()
+        testService.isSpecialistGroup1() ||
+        testService.isSpecialistGroup2() ||
+        testService.isSpecialistGroup4()
       ) {
         <!-- Test start date and time -->
         <govuk-form-group-date

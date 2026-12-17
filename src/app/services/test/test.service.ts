@@ -144,6 +144,7 @@ export class TestService {
 		() =>
 			this.isGroup7() ||
 			this.isSpecialistGroup1() ||
+			this.isSpecialistGroup4() ||
 			this.isSpecialistGroup2() ||
 			this.isGroup5or13() ||
 			this.isGroup3And4And8() ||
@@ -154,21 +155,31 @@ export class TestService {
 		() =>
 			this.isGroup7() ||
 			this.isSpecialistGroup1() ||
+			this.isSpecialistGroup4() ||
 			this.isSpecialistGroup2() ||
 			this.isGroup5or13() ||
 			this.isGroup3And4And8() ||
 			this.isGroup15And16()
 	);
-	// COIF tests record custom defects (with a reference number) rather than IVA/MSVA additional defects.
-	readonly showCustomDefects = computed(() => this.isSpecialistGroup1() || this.isSpecialistGroup2());
-	readonly customDefectsLabel = computed(() => (this.isSpecialistGroup2() ? 'Custom Defect' : 'Additional Defect'));
+	// Specialist custom-defect tests record reference numbers; IVA/MSVA additional defects do not.
+	readonly showCustomDefects = computed(
+		() => this.isSpecialistGroup1() || this.isSpecialistGroup2() || this.isSpecialistGroup4()
+	);
+	readonly customDefectsLabel = computed(() =>
+		this.isSpecialistGroup2() || this.isSpecialistGroup4() ? 'Custom Defect' : 'Additional Defect'
+	);
 	// The contingency template capitalises "Certificate", the amend template does not.
 	readonly secondaryCertificateNumberLabel = computed(() =>
-		this.isCreateFlow() ? 'Secondary Certificate number' : 'Secondary certificate number'
+		this.isSpecialistGroup2() && this.isCreateFlow() ? 'Secondary Certificate number' : 'Secondary certificate number'
 	);
 	// These templates record no expiry or anniversary date in any mode.
 	readonly withoutTestDates = computed(
-		() => this.isSpecialistGroup1() || this.isGroup5or13() || this.isGroup3And4And8() || this.isGroup6And11()
+		() =>
+			this.isSpecialistGroup1() ||
+			this.isSpecialistGroup4() ||
+			this.isGroup5or13() ||
+			this.isGroup3And4And8() ||
+			this.isGroup6And11()
 	);
 	readonly additionalNotesLabel = computed(() =>
 		this.isGroup7() ? 'Additional Notes' : 'Additional Notes (optional)'
@@ -261,12 +272,17 @@ export class TestService {
 		return this.isSpecialistGroup1() && this.isPassOrPrs() && this.certificateNumberRules().visible;
 	});
 
+	readonly secondaryCertificateNumberVisible = computed(() => {
+		if (!this.isSpecialistGroup4()) return false;
+		return this.isPass() || this.isAbandon();
+	});
+
 	readonly hasOdometer = computed(() => {
 		return !this.isTrl();
 	});
 
 	readonly timestampsReadOnly = computed(() => {
-		return this.isAmendFlow() && !this.isSpecialistGroup1() && !this.isSpecialistGroup2();
+		return this.isAmendFlow() && !this.isSpecialistGroup1() && !this.isSpecialistGroup2() && !this.isSpecialistGroup4();
 	});
 
 	readonly fixedEuVehicleCategory = computed(() => {
@@ -335,6 +351,7 @@ export class TestService {
 					...TEST_TYPES_GROUP2,
 					...TEST_TYPES_GROUP3_4_8,
 					...TEST_TYPES_GROUP1_SPEC_TEST,
+					...TEST_TYPES_GROUP4_SPEC_TEST,
 					...TEST_TYPES_GROUP2_SPEC_TEST,
 					...TEST_TYPES_GROUP15_16,
 				].includes(testTypeId);
@@ -406,13 +423,17 @@ export class TestService {
 
 	readonly customDefectSchema = schema<CustomDefectFormModel>((defect) => {
 		const referenceNumber = defect.referenceNumber as SchemaPath<string | null>;
-		hidden(referenceNumber, { when: () => !this.isSpecialistGroup2() });
-		required(referenceNumber, { message: 'Reference Number is required' });
+		const specialistCustomDefect = () => this.isSpecialistGroup2() || this.isSpecialistGroup4();
+		hidden(referenceNumber, { when: () => !specialistCustomDefect() });
+		required(referenceNumber, {
+			when: specialistCustomDefect,
+			message: 'Reference Number is required',
+		});
 		textLimit(referenceNumber, 'Reference Number', 10);
 		required(defect.defectName, { message: 'Defect Name is required' });
 		textLimit(defect.defectName, 'Defect Name', 200);
 		required(defect.defectNotes, { message: 'Defect Notes is required' });
-		textLimit(defect.defectNotes, 'Defect Notes', () => (this.isSpecialistGroup2() ? 200 : 500));
+		textLimit(defect.defectNotes, 'Defect Notes', () => (specialistCustomDefect() ? 200 : 500));
 	});
 
 	readonly testTypeSchema = schema<TestTypeFormModel>((testType) => {
@@ -509,13 +530,18 @@ export class TestService {
 				: undefined;
 		});
 
-		// Secondary certificate number (COIF tests only, captured on a pass)
 		const isPassResult = ({ valueOf }: { valueOf: ValueOf }) => valueOf(testType.testResult) === TestResults.PASS;
 		hidden(testType.secondaryCertificateNumber, {
-			when: (context) => this.isAbandoning() || !this.isSpecialistGroup2() || !isPassResult(context),
+			when: (context) =>
+				this.isAbandoning() ||
+				(this.isSpecialistGroup2() ? !isPassResult(context) : !this.secondaryCertificateNumberVisible()),
 		});
-		validate(testType.secondaryCertificateNumber, ({ value }) =>
-			this.mode() !== Modes.ABANDON && !value()
+		validate(testType.secondaryCertificateNumber, ({ value, valueOf }) =>
+			!value() &&
+			this.mode() !== Modes.ABANDON &&
+			!this.isAbandoning() &&
+			((this.isSpecialistGroup2() && valueOf(testType.testResult) === TestResults.PASS) ||
+				(this.isSpecialistGroup4() && this.isPass()))
 				? requiredError({ message: `${this.secondaryCertificateNumberLabel()} is required with Result` })
 				: undefined
 		);
@@ -558,16 +584,19 @@ export class TestService {
 		// Result
 		hidden(testType.testResult, { when: () => !this.showResult() });
 		validate(testType.testResult, ({ value, valueOf }) => {
-			if (!this.isSpecialistGroup1()) return undefined;
-			const standards = valueOf(testType.requiredStandards);
+			const group1 = this.isSpecialistGroup1();
+			if (!group1 && !this.isSpecialistGroup4()) return undefined;
+			if (!group1 && this.isAbandoning()) return undefined;
+			const items = group1 ? valueOf(testType.requiredStandards) : valueOf(testType.customDefects);
+			const itemName = group1 ? 'required standards' : 'defects';
 			const result = value();
 			let message: string | undefined;
-			if (result === TestResults.PASS && standards?.length) {
-				message = 'Cannot pass test when required standards are present';
-			} else if (result === TestResults.FAIL && !standards?.length) {
-				message = 'Cannot fail test when no required standards are present';
-			} else if (result === TestResults.PRS && !standards?.length) {
-				message = 'Cannot mark test as PRS when no required standards are present';
+			if (result === TestResults.PASS && items?.length) {
+				message = `Cannot pass test when ${itemName} are present`;
+			} else if (result === TestResults.FAIL && !items?.length) {
+				message = `Cannot fail test when no ${itemName} are present`;
+			} else if (result === TestResults.PRS && !items?.length) {
+				message = `Cannot mark test as PRS when no ${itemName} are present`;
 			}
 			return message ? { kind: 'invalidTestResult', message } : undefined;
 		});

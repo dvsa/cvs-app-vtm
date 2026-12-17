@@ -37,10 +37,11 @@ export class CustomDefectsComponent {
 	readonly FormNodeWidth = FormNodeWidth;
 
 	onAddCustomDefect(): void {
-		// Only custom defects (COIF tests) record a reference number, so additional defects leave it out of the payload.
-		const defect: CustomDefectFormModel = this.testService.isSpecialistGroup2()
-			? { referenceNumber: null, defectName: null, defectNotes: null }
-			: { defectName: null, defectNotes: null };
+		// Specialist custom defects record a reference number; additional defects leave it out of the payload.
+		const defect: CustomDefectFormModel =
+			this.testService.isSpecialistGroup2() || this.testService.isSpecialistGroup4()
+				? { referenceNumber: null, defectName: null, defectNotes: null }
+				: { defectName: null, defectNotes: null };
 		this.updateCustomDefects((customDefects) => [...customDefects, defect]);
 	}
 
