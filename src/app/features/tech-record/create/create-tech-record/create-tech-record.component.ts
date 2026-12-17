@@ -18,9 +18,8 @@ import { GovukFormGroupInputComponent } from '@forms/components/govuk-form-group
 import { CommonValidatorsService } from '@forms/validators/common-validators.service';
 import { StatusCodes, VehicleTypes, VehiclesOtherThan } from '@models/vehicle-tech-record.model';
 import { Store } from '@ngrx/store';
-import { BatchTechnicalRecordService } from '@services/batch-technical-record/batch-technical-record.service';
 import { TechnicalRecordService } from '@services/technical-record/technical-record.service';
-import { editingTechRecord } from '@store/technical-records';
+import { clearBatch, editingTechRecord } from '@store/technical-records';
 import { firstValueFrom } from 'rxjs';
 
 @Component({
@@ -44,7 +43,6 @@ import { firstValueFrom } from 'rxjs';
 export class CreateTechRecordComponent implements OnInit, OnChanges {
 	globalErrorService = inject(GlobalErrorService);
 	technicalRecordService = inject(TechnicalRecordService);
-	batchTechRecordService = inject(BatchTechnicalRecordService);
 	route = inject(ActivatedRoute);
 	router = inject(Router);
 	store = inject(Store);
@@ -114,7 +112,7 @@ export class CreateTechRecordComponent implements OnInit, OnChanges {
 	});
 
 	constructor() {
-		this.batchTechRecordService.clearBatch();
+		this.store.dispatch(clearBatch());
 		this.technicalRecordService.clearSectionTemplateStates();
 	}
 

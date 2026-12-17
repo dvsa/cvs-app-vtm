@@ -11,17 +11,6 @@ import { VehicleTypes } from '@models/vehicle-tech-record.model';
 import { createFeatureSelector, createReducer, on } from '@ngrx/store';
 import { cloneDeep } from 'lodash-es';
 import {
-	clearBatch,
-	setApplicationId,
-	setBatchDetails,
-	setGenerateNumberFlag,
-	setTrailerFormType,
-	setVehicleStatus,
-	setVehicleType,
-	upsertVehicleBatch,
-} from './batch-create.actions';
-import { BatchRecords, initialBatchState, vehicleBatchCreateReducer } from './batch-create.reducer';
-import {
 	addSectionState,
 	addSectionStateFromGlobalError,
 	amendVin,
@@ -37,6 +26,7 @@ import {
 	cannotGeneratePlate,
 	clearADRDetailsBeforeUpdate,
 	clearAllSectionStates,
+	clearBatch,
 	clearScrollPosition,
 	createVehicleRecord,
 	createVehicleRecordFailure,
@@ -86,7 +76,7 @@ export interface TechnicalRecordServiceState {
 	editingTechRecord?: TechRecordType<'put'>;
 	error?: unknown;
 	techRecordHistory?: TechRecordSearchSchema[];
-	batchVehicles: BatchRecords;
+	batchApplicationId?: string;
 	sectionState?: (string | number)[];
 	canGeneratePlate: boolean;
 	scrollPosition: [number, number];
@@ -94,7 +84,6 @@ export interface TechnicalRecordServiceState {
 
 export const initialState: TechnicalRecordServiceState = {
 	vehicleTechRecord: undefined,
-	batchVehicles: initialBatchState,
 	loading: false,
 	sectionState: [],
 	canGeneratePlate: false,
@@ -187,26 +176,7 @@ export const vehicleTechRecordReducer = createReducer(
 	on(removeSectionState, (state, action) => handleRemoveSection(state, action)),
 	on(clearAllSectionStates, (state) => ({ ...state, sectionState: [] })),
 
-	on(
-		createVehicleRecord,
-		updateTechRecord,
-		upsertVehicleBatch,
-		createVehicleRecordSuccess,
-		updateTechRecordSuccess,
-		createVehicleRecordFailure,
-		updateTechRecordFailure,
-		setApplicationId,
-		setVehicleStatus,
-		setVehicleType,
-		setTrailerFormType,
-		setBatchDetails,
-		setGenerateNumberFlag,
-		clearBatch,
-		(state, action) => ({
-			...state,
-			batchVehicles: vehicleBatchCreateReducer(state.batchVehicles, action),
-		})
-	),
+	on(clearBatch, (state) => ({ ...state, batchApplicationId: '' })),
 
 	on(updateScrollPosition, (state, action) => ({ ...state, scrollPosition: action.position })),
 	on(clearScrollPosition, (state) => ({ ...state, scrollPosition: [0, 0] as [number, number] })),

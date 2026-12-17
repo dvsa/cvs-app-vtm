@@ -15,6 +15,13 @@ describe('Technical record reducer behaviour', () => {
 	const clean = (fields: object) =>
 		vehicleTechRecordReducer(stateFor(record(fields)), actions.clearADRDetailsBeforeUpdate()).editingTechRecord as any;
 
+	it('starts with no batch application ID and sets it to an empty string on clearBatch', () => {
+		expect(initialState.batchApplicationId).toBeUndefined();
+		const state = vehicleTechRecordReducer(stateFor(record()), actions.clearBatch());
+		expect(state.batchApplicationId).toBe('');
+		expect(state.editingTechRecord?.vin).toBe('VIN-1');
+	});
+
 	it.each([
 		actions.generatePlateSuccess(),
 		actions.generateLetterSuccess(),

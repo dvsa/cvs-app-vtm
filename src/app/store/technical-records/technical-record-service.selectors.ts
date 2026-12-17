@@ -5,6 +5,8 @@ import { selectRouteDataProperty } from '@store/router/router.selectors';
 import { detailedDiff } from 'deep-object-diff';
 import { getTechRecordState } from './technical-record-service.reducer';
 
+export const selectBatchApplicationId = createSelector(getTechRecordState, (state) => state.batchApplicationId);
+
 export const techRecord = createSelector(getTechRecordState, (state) => state.vehicleTechRecord);
 
 export const getSingleVehicleType = createSelector(

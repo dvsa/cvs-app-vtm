@@ -12,6 +12,7 @@ import { TechnicalRecordService } from '@services/technical-record/technical-rec
 import { TechRecordType } from '@dvsa/cvs-type-definitions/types/v3/tech-record/tech-record-vehicle-type';
 import { TechRecordType as V3TechRecordType } from '@dvsa/cvs-type-definitions/types/v3/tech-record/tech-record-verb-vehicle-type';
 import { initialAppState } from '@store/index';
+import { clearBatch } from '@store/technical-records';
 import { Subject, of } from 'rxjs';
 import { CreateTechRecordComponent } from '../create-tech-record.component';
 
@@ -70,6 +71,12 @@ describe('CreateTechRecordComponent', () => {
 
 	it('should create', () => {
 		expect(component).toBeTruthy();
+	});
+
+	it('should clear the batch application ID on creation', () => {
+		const dispatchSpy = vi.spyOn(store, 'dispatch');
+		TestBed.createComponent(CreateTechRecordComponent);
+		expect(dispatchSpy).toHaveBeenCalledWith(clearBatch());
 	});
 
 	describe('navigateBack', () => {
