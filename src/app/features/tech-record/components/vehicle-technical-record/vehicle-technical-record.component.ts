@@ -9,14 +9,14 @@ import { selectQueryParam } from '@/src/app/store/router/router.selectors';
 import { ChangeDetectionStrategy, Component, inject, input, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { EditTechRecordButtonComponent } from '../../edit-tech-record-button/edit-tech-record-button.component';
-import { TechRecordSummaryCardComponent } from '../../tech-record-summary-card/tech-record-summary-card.component';
-import { TechRecordComponent } from '../../tech-record/tech-record.component';
+import { EditTechRecordButtonComponent } from '../edit-tech-record-button/edit-tech-record-button.component';
+import { TechRecordSummaryCardComponent } from '../tech-record-summary-card/tech-record-summary-card.component';
+import { TechRecordComponent } from '../tech-record/tech-record.component';
 
 @Component({
-	selector: 'app-vehicle-technical-record-v2',
-	templateUrl: './vehicle-technical-record-v2.component.html',
-	styleUrls: ['./vehicle-technical-record-v2.component.scss'],
+	selector: 'app-vehicle-technical-record',
+	templateUrl: './vehicle-technical-record.component.html',
+	styleUrls: ['./vehicle-technical-record.component.scss'],
 	imports: [
 		RoleRequiredDirective,
 		EditTechRecordButtonComponent,
@@ -26,7 +26,7 @@ import { TechRecordComponent } from '../../tech-record/tech-record.component';
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class VehicleTechnicalRecordV2Component {
+export class VehicleTechnicalRecordComponent {
 	readonly store = inject(Store);
 	readonly route = inject(ActivatedRoute);
 	readonly router = inject(Router);

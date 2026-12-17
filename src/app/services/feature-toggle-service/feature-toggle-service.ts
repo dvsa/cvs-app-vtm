@@ -57,7 +57,6 @@ export enum FeatureFlags {
 	BETAS = 'betas',
 	TECH_RECORD_REDESIGN = 'techrecordredesign',
 	TECH_RECORD_REDESIGN_CREATE = 'techrecordredesigncreate',
-	TECH_RECORD_REDESIGN_CREATE_DETAILS = 'techrecordredesigncreatedetails',
 	TEST_RESULT_CREATE = 'testresultcreate',
 	TEST_RESULT_AMEND = 'testresultamend',
 	ADAS_IMAGES_ON_DEFECTS = 'adas-images-on-defects',

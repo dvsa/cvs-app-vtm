@@ -2,7 +2,6 @@
   "betas": { "enabled": false },
   "techrecordredesign": { "enabled": false },
   "techrecordredesigncreate": { "enabled": true },
-  "techrecordredesigncreatedetails": { "enabled": false },
   "testresultcreate": { "enabled": false },
   "testresultamend": { "enabled": false },
   "adas-images-on-defects": { "enabled": true },

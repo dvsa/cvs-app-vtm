@@ -2,14 +2,12 @@ import { initialAppState } from '@/src/app/store';
 import { TestBed } from '@angular/core/testing';
 import { VehicleTypes } from '@models/vehicle-tech-record.model';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { FeatureToggleService } from '@services/feature-toggle-service/feature-toggle-service';
 import { editingTechRecord, techRecord } from '@store/technical-records';
 import { TechnicalRecordChangesService } from '../technical-record-change.service';
 
 describe('TechnicalRecordChangesService', () => {
 	let service: TechnicalRecordChangesService;
 	let store: MockStore;
-	let featureToggleService: FeatureToggleService;
 
 	const setRecords = (current: unknown, amended: unknown) => {
 		store.overrideSelector(techRecord, current as never);
@@ -23,7 +21,6 @@ describe('TechnicalRecordChangesService', () => {
 		});
 		store = TestBed.inject(MockStore);
 		service = TestBed.inject(TechnicalRecordChangesService);
-		featureToggleService = TestBed.inject(FeatureToggleService);
 	});
 
 	describe('change cache', () => {
@@ -521,22 +518,13 @@ describe('TechnicalRecordChangesService', () => {
 	});
 
 	describe('hasTyresSectionChanged', () => {
-		it('should use techRecord_speedRestriction when feature flag is disabled', () => {
-			vi.spyOn(featureToggleService, 'isFeatureEnabled').mockReturnValue(false);
-			setRecords({ techRecord_speedRestriction: 'A' }, { techRecord_speedRestriction: 'B' });
-			TestBed.tick();
-			expect(service.hasTyresSectionChanged()).toBe(true);
-		});
-
-		it('should not consider techRecord_speedRestriction when feature flag is enabled', () => {
-			vi.spyOn(featureToggleService, 'isFeatureEnabled').mockReturnValue(true);
+		it('should not consider techRecord_speedRestriction', () => {
 			setRecords({ techRecord_speedRestriction: 'A' }, { techRecord_speedRestriction: 'B' });
 			TestBed.tick();
 			expect(service.hasTyresSectionChanged()).toBe(false);
 		});
 
-		it('should detect a change in techRecord_tyreUseCode regardless of flag state', () => {
-			vi.spyOn(featureToggleService, 'isFeatureEnabled').mockReturnValue(true);
+		it('should detect a change in techRecord_tyreUseCode', () => {
 			setRecords({ techRecord_tyreUseCode: 'A' }, { techRecord_tyreUseCode: 'B' });
 			TestBed.tick();
 			expect(service.hasTyresSectionChanged()).toBe(true);

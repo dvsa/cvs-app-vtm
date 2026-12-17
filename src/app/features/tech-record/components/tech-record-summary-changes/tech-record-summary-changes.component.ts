@@ -47,12 +47,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { ReplaySubject, combineLatest, skipWhile, take, takeUntil } from 'rxjs';
-import { TechRecordSummaryCardComponent } from '../../tech-record-summary-card/tech-record-summary-card.component';
+import { TechRecordSummaryCardComponent } from '../tech-record-summary-card/tech-record-summary-card.component';
 
 @Component({
-	selector: 'app-tech-record-summary-changes-v2',
-	templateUrl: './tech-record-summary-changes-v2.component.html',
-	styleUrls: ['./tech-record-summary-changes-v2.component.scss'],
+	selector: 'app-tech-record-summary-changes',
+	templateUrl: './tech-record-summary-changes.component.html',
+	styleUrls: ['./tech-record-summary-changes.component.scss'],
 	imports: [
 		TechRecordSummaryCardComponent,
 		AccordionComponent,
@@ -86,7 +86,7 @@ import { TechRecordSummaryCardComponent } from '../../tech-record-summary-card/t
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TechRecordSummaryChangesV2Component implements OnInit, AfterViewInit, OnDestroy {
+export class TechRecordSummaryChangesComponent implements OnInit, AfterViewInit, OnDestroy {
 	store = inject(Store);
 	fb = inject(FormBuilder);
 	axlesService = inject(AxlesService);

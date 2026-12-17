@@ -3,7 +3,6 @@ import { ActivatedRouteSnapshot, ResolveFn, RouterStateSnapshot } from '@angular
 import { provideMockActions } from '@ngrx/effects/testing';
 import { Action } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { FeatureToggleService } from '@services/feature-toggle-service/feature-toggle-service';
 import { State, initialAppState } from '@store/index';
 import { selectRouteNestedParams, selectRouteParam } from '@store/router/router.selectors';
 import { getTechRecordV3, getTechRecordV3Failure, getTechRecordV3Success, techRecord } from '@store/technical-records';
@@ -22,19 +21,16 @@ describe('TechRecordViewResolver', () => {
 	let testScheduler: TestScheduler;
 	const mockSnapshot = vi.fn;
 	let store: MockStore<State>;
-	const featureToggleService = { isFeatureEnabled: vi.fn().mockReturnValue(false) };
 
 	beforeEach(() => {
 		TestBed.configureTestingModule({
 			providers: [
 				provideMockStore({ initialState: initialAppState }),
 				provideMockActions(() => actions$),
-				{ provide: FeatureToggleService, useValue: featureToggleService },
 				{ provide: RouterStateSnapshot, useValue: mockSnapshot },
 			],
 		});
 		store = TestBed.inject(MockStore);
-		featureToggleService.isFeatureEnabled.mockReturnValue(false);
 		resolver = (...resolverParameters) =>
 			TestBed.runInInjectionContext(() => techRecordViewResolver(...resolverParameters));
 	});
@@ -50,10 +46,9 @@ describe('TechRecordViewResolver', () => {
 	});
 
 	describe('fetch tech record result', () => {
-		it('reuses the matching loaded record when entering the redesigned edit flow', async () => {
+		it('reuses the matching loaded record when entering the edit flow', async () => {
 			const systemNumber = '12345';
 			const createdTimestamp = '2026-08-19T12:00:00.000Z';
-			featureToggleService.isFeatureEnabled.mockReturnValue(true);
 			store.overrideSelector(techRecord, { systemNumber, createdTimestamp } as never);
 			const dispatchSpy = vi.spyOn(store, 'dispatch');
 
@@ -71,10 +66,9 @@ describe('TechRecordViewResolver', () => {
 			await expect(firstValueFrom(result)).resolves.toBe(true);
 		});
 
-		it('fetches the record when a redesigned edit route does not have a matching record loaded', () => {
+		it('fetches the record when an edit route does not have a matching record loaded', () => {
 			const systemNumber = '12345';
 			const createdTimestamp = '2026-08-19T12:00:00.000Z';
-			featureToggleService.isFeatureEnabled.mockReturnValue(true);
 			store.overrideSelector(techRecord, {
 				systemNumber: 'another-record',
 				createdTimestamp,
@@ -99,7 +93,7 @@ describe('TechRecordViewResolver', () => {
 		it('should resolved to true when both success actions are triggered', () => {
 			const dispatchSpy = vi.spyOn(store, 'dispatch');
 			const result = TestBed.runInInjectionContext(() =>
-				resolver({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot)
+				resolver({ data: {}, params: {} } as unknown as ActivatedRouteSnapshot, {} as RouterStateSnapshot)
 			) as Observable<boolean>;
 			store.overrideSelector(selectRouteParam('systemNumber'), undefined);
 			store.overrideSelector(selectRouteParam('createdTimestamp'), undefined);
@@ -116,7 +110,7 @@ describe('TechRecordViewResolver', () => {
 		it("should resolve to false if 'getTechRecordV3Failure' action if dispatched", () => {
 			const dispatchSpy = vi.spyOn(store, 'dispatch');
 			const result = TestBed.runInInjectionContext(() =>
-				resolver({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot)
+				resolver({ data: {}, params: {} } as unknown as ActivatedRouteSnapshot, {} as RouterStateSnapshot)
 			) as Observable<boolean>;
 			store.overrideSelector(selectRouteParam('systemNumber'), undefined);
 			store.overrideSelector(selectRouteParam('createdTimestamp'), undefined);
@@ -133,7 +127,7 @@ describe('TechRecordViewResolver', () => {
 		it("should resolved to false if 'fetchTestResultsBySystemNumberFailed' action is dipatched", () => {
 			const dispatchSpy = vi.spyOn(store, 'dispatch');
 			const result = TestBed.runInInjectionContext(() =>
-				resolver({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot)
+				resolver({ data: {}, params: {} } as unknown as ActivatedRouteSnapshot, {} as RouterStateSnapshot)
 			) as Observable<boolean>;
 			store.overrideSelector(selectRouteParam('systemNumber'), undefined);
 			store.overrideSelector(selectRouteParam('createdTimestamp'), undefined);

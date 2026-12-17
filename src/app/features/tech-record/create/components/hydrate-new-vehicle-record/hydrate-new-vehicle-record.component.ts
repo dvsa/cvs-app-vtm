@@ -43,13 +43,13 @@ import { AxlesService } from '@services/axles/axles.service';
 import { RouterService } from '@services/router/router.service';
 import { name } from '@store/user/user-service.reducer';
 import { ReplaySubject, debounceTime, map, skipWhile, take, takeUntil } from 'rxjs';
-import { TechRecordFiltersComponent } from '../../../../components/tech-record-filters/tech-record-filters.component';
-import { TechRecordSummaryCardComponent } from '../../../../components/tech-record-summary-card/tech-record-summary-card.component';
+import { TechRecordFiltersComponent } from '../../../components/tech-record-filters/tech-record-filters.component';
+import { TechRecordSummaryCardComponent } from '../../../components/tech-record-summary-card/tech-record-summary-card.component';
 
 @Component({
-	selector: 'app-hydrate-new-vehicle-record-v2',
-	templateUrl: './hydrate-new-vehicle-record-v2.component.html',
-	styleUrls: ['./hydrate-new-vehicle-record-v2.component.scss'],
+	selector: 'app-hydrate-new-vehicle-record',
+	templateUrl: './hydrate-new-vehicle-record.component.html',
+	styleUrls: ['./hydrate-new-vehicle-record.component.scss'],
 	imports: [
 		AccordionControlComponent,
 		AccordionComponent,
@@ -82,7 +82,7 @@ import { TechRecordSummaryCardComponent } from '../../../../components/tech-reco
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class HydrateNewVehicleRecordV2Component implements OnInit, OnDestroy {
+export class HydrateNewVehicleRecordComponent implements OnInit, OnDestroy {
 	store = inject(Store);
 	router = inject(Router);
 	fb = inject(FormBuilder);

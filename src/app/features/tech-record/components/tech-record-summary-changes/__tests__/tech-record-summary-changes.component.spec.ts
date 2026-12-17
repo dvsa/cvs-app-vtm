@@ -1,39 +1,32 @@
+import { AxlesService } from '@/src/app/services/axles/axles.service';
+import { RouterService } from '@/src/app/services/router/router.service';
+import { UserService } from '@/src/app/services/user-service/user-service';
+import { initialAppState } from '@/src/app/store';
+import { updateTechRecord, updateTechRecordSuccess } from '@/src/app/store/technical-records';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { TechRecordType } from '@dvsa/cvs-type-definitions/types/v3/tech-record/tech-record-verb';
-import { V3TechRecordModel } from '@models/vehicle-tech-record.model';
 import { provideMockActions } from '@ngrx/effects/testing';
 import { Action } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { RouterService } from '@services/router/router.service';
-import { UserService } from '@services/user-service/user-service';
-
-import { initialAppState } from '@store/index';
-import {
-	amendVrmSuccess,
-	editingTechRecord,
-	selectTechRecordChanges,
-	selectTechRecordDeletions,
-	techRecord,
-	updateTechRecord,
-} from '@store/technical-records';
 import { ReplaySubject, of } from 'rxjs';
 import { TechRecordSummaryChangesComponent } from '../tech-record-summary-changes.component';
 
-let actions$: ReplaySubject<Action>;
-let store: MockStore;
 describe('TechRecordSummaryChangesComponent', () => {
 	let component: TechRecordSummaryChangesComponent;
 	let fixture: ComponentFixture<TechRecordSummaryChangesComponent>;
 	let router: Router;
+	let actions$: ReplaySubject<Action>;
+	let store: MockStore;
 
 	beforeEach(async () => {
 		actions$ = new ReplaySubject<Action>();
 		await TestBed.configureTestingModule({
 			imports: [TechRecordSummaryChangesComponent],
 			providers: [
+				AxlesService,
 				provideRouter([]),
 				provideHttpClient(),
 				provideHttpClientTesting(),
@@ -58,6 +51,7 @@ describe('TechRecordSummaryChangesComponent', () => {
 				},
 			],
 		}).compileComponents();
+
 		router = TestBed.inject(Router);
 		fixture = TestBed.createComponent(TechRecordSummaryChangesComponent);
 		store = TestBed.inject(MockStore);
@@ -69,34 +63,20 @@ describe('TechRecordSummaryChangesComponent', () => {
 		expect(component).toBeTruthy();
 	});
 
-	describe('navigateUponSuccess', () => {
-		it('should handle state management', () => {
-			const spy = vi.spyOn(component.actions$, 'pipe');
-			component.navigateUponSuccess();
-			expect(spy).toHaveBeenCalled();
-		});
-	});
-
 	describe('ngOnInit', () => {
-		it('should call navigateOnSuccess and initSubscriptions', () => {
-			const navigateOnSuccessSpy = vi.spyOn(component, 'navigateUponSuccess');
-			const initSubscriptionsSpy = vi.spyOn(component, 'initSubscriptions');
-			component.ngOnInit();
-			expect(navigateOnSuccessSpy).toHaveBeenCalled();
-			expect(initSubscriptionsSpy).toHaveBeenCalled();
-		});
-		it('should navigate when updateRecordSuccess dispatched', () => {
+		it('should navigate when updateTechRecordSuccess is dispatched', () => {
 			const navigateSpy = vi.spyOn(router, 'navigate').mockImplementation(() => Promise.resolve(true));
 
 			component.ngOnInit();
 
 			actions$.next(
-				amendVrmSuccess({
+				updateTechRecordSuccess({
 					vehicleTechRecord: {
 						createdTimestamp: 'now',
 						vin: 'testVin',
 						systemNumber: 'testNumber',
 					} as TechRecordType<'get'>,
+					groupType: 'single',
 				})
 			);
 
@@ -104,31 +84,10 @@ describe('TechRecordSummaryChangesComponent', () => {
 		});
 	});
 
-	describe('initSubscriptions', () => {
-		let spy: unknown;
-
-		beforeEach(() => {
-			spy = vi.spyOn(store, 'select');
-			component.ngOnInit();
-		});
-		it('should grab techRecord from the store', () => {
-			expect(spy).toHaveBeenCalledWith(techRecord);
-		});
-		it('should grab editingTechRecord from the store', () => {
-			expect(spy).toHaveBeenCalledWith(editingTechRecord);
-		});
-		it('should grab selectTechRecordChanges from the store', () => {
-			expect(spy).toHaveBeenCalledWith(selectTechRecordChanges);
-		});
-		it('should grab selectTechRecordDeletions from the store', () => {
-			expect(spy).toHaveBeenCalledWith(selectTechRecordDeletions);
-		});
-	});
-
 	describe('ngOnDestroy', () => {
 		it('should call the destroy.next and destroy.complete', () => {
-			const nextSpy = vi.spyOn(component.destroy$, 'next');
-			const completeSpy = vi.spyOn(component.destroy$, 'complete');
+			const nextSpy = vi.spyOn(component.destroy, 'next');
+			const completeSpy = vi.spyOn(component.destroy, 'complete');
 			component.ngOnDestroy();
 			expect(nextSpy).toHaveBeenCalled();
 			expect(completeSpy).toHaveBeenCalled();
@@ -166,32 +125,3 @@ describe('TechRecordSummaryChangesComponent', () => {
 		});
 	});
 });
-
-function getEmptyTechRecord(): V3TechRecordModel {
-	return {
-		techRecord_createdAt: '',
-		techRecord_createdById: null,
-		techRecord_createdByName: null,
-		techRecord_euVehicleCategory: null,
-		techRecord_lastUpdatedAt: null,
-		techRecord_lastUpdatedById: null,
-		techRecord_lastUpdatedByName: null,
-		techRecord_manufactureYear: null,
-		techRecord_noOfAxles: 2,
-		techRecord_notes: undefined,
-		techRecord_applicantDetails_address1: null,
-		techRecord_applicantDetails_address2: null,
-		techRecord_applicantDetails_address3: null,
-		techRecord_applicantDetails_emailAddress: null,
-		techRecord_applicantDetails_name: null,
-		techRecord_applicantDetails_postCode: null,
-		techRecord_applicantDetails_postTown: null,
-		techRecord_applicantDetails_telephoneNumber: null,
-		techRecord_reasonForCreation: '',
-		techRecord_regnDate: null,
-		techRecord_statusCode: '',
-		techRecord_vehicleConfiguration: 'other',
-		techRecord_vehicleSubclass: undefined,
-		techRecord_vehicleType: 'hgv',
-	} as unknown as V3TechRecordModel;
-}

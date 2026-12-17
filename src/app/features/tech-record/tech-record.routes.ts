@@ -9,7 +9,6 @@ import { techRecordCleanResolver } from '@resolvers/tech-record-clean/tech-recor
 import { techRecordDataResolver } from '@resolvers/tech-record-data/tech-record-data.resolver';
 import { techRecordValidateResolver } from '@resolvers/tech-record-validate/tech-record-validate.resolver';
 import { techRecordViewResolver } from '@resolvers/tech-record-view/tech-record-view.resolver';
-import { FeatureFlags } from '../../services/feature-toggle-service/feature-toggle-service';
 
 export const routes: Routes = [
 	{
@@ -18,7 +17,6 @@ export const routes: Routes = [
 		data: {
 			title: 'View technical record',
 			roles: Roles.TechRecordView,
-			isCustomLayout: [FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS],
 		},
 		canActivateChild: [MsalGuard, RoleGuard],
 		canActivate: [CancelEditTechGuard],
@@ -34,7 +32,6 @@ export const routes: Routes = [
 			roles: Roles.TechRecordAmend,
 			isEditing: true,
 			reason: ReasonForEditing.CORRECTING_AN_ERROR,
-			isCustomLayout: [FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS],
 			title: 'Amend technical record',
 		},
 		canActivate: [MsalGuard, RoleGuard],
@@ -51,7 +48,6 @@ export const routes: Routes = [
 			roles: Roles.TechRecordAmend,
 			isEditing: true,
 			reason: ReasonForEditing.NOTIFIABLE_ALTERATION_NEEDED,
-			isCustomLayout: [FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS],
 			title: 'Amend technical record',
 		},
 		canActivate: [MsalGuard, RoleGuard],
@@ -172,15 +168,13 @@ export const routes: Routes = [
 	{
 		path: TechRecordRoutes.CORRECT_ERROR_CHANGE_SUMMARY,
 		loadComponent: () =>
-			import('./components/tech-record-summary-changes-wrapper/tech-record-summary-changes-wrapper.component').then(
-				(m) => m.TechRecordSummaryChangesWrapperComponent
+			import('./components/tech-record-summary-changes/tech-record-summary-changes.component').then(
+				(m) => m.TechRecordSummaryChangesComponent
 			),
 		data: {
 			roles: Roles.TechRecordAmend,
 			isEditing: true,
-			backlink: {
-				featureFlags: [FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS],
-			},
+			backlink: {},
 			title: 'Review technical record',
 		},
 		canActivate: [MsalGuard, RoleGuard],
@@ -203,15 +197,13 @@ export const routes: Routes = [
 	{
 		path: TechRecordRoutes.NOTIFIABLE_ALTERATION_NEEDED_CHANGE_SUMMARY,
 		loadComponent: () =>
-			import('./components/tech-record-summary-changes-wrapper/tech-record-summary-changes-wrapper.component').then(
-				(m) => m.TechRecordSummaryChangesWrapperComponent
+			import('./components/tech-record-summary-changes/tech-record-summary-changes.component').then(
+				(m) => m.TechRecordSummaryChangesComponent
 			),
 		data: {
 			roles: Roles.TechRecordAmend,
 			isEditing: true,
-			backlink: {
-				featureFlags: [FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS],
-			},
+			backlink: {},
 			title: 'Review technical record',
 		},
 		canActivate: [MsalGuard, RoleGuard],
