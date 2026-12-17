@@ -60,5 +60,4 @@ export enum FeatureFlags {
 	TEST_RESULT_CREATE = 'testresultcreate',
 	TEST_RESULT_AMEND = 'testresultamend',
 	ADAS_IMAGES_ON_DEFECTS = 'adas-images-on-defects',
-	BATCH_REDESIGN = 'batch-redesign',
 }
