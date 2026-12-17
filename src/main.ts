@@ -28,10 +28,10 @@ import {
 	PublicClientApplication,
 } from '@azure/msal-browser';
 import { ResponseLoggerInterceptor } from '@interceptors/response-logger/response-logger.interceptor';
-import { provideHttpCache, withHttpCacheInterceptor } from '@ngneat/cashew';
 import { Store } from '@ngrx/store';
 import * as Sentry from '@sentry/angular';
 import { GoogleTagManagerModule } from 'angular-google-tag-manager';
+import { provideHttpCache, withHttpCacheInterceptor } from 'ng-http-caching/cashew';
 import { AppRoutingModule } from './app/app-routing.module';
 import { AppComponent } from './app/app.component';
 import { InterceptorModule } from './app/interceptors/interceptor.module';

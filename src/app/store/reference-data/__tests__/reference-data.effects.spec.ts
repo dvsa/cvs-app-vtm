@@ -4,7 +4,6 @@ import { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-resul
 import { ReferenceDataModelBase, ReferenceDataResourceType } from '@models/reference-data.model';
 import { DeleteItem, ReferenceDataItem } from '@models/reference-data/reference-data.model';
 import { VehicleTypes } from '@models/vehicle-tech-record.model';
-import { HttpCacheManager } from '@ngneat/cashew';
 import { provideMockActions } from '@ngrx/effects/testing';
 import { Action } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
@@ -12,6 +11,7 @@ import { ReferenceDataService } from '@services/reference-data/reference-data.se
 import { UserService } from '@services/user-service/user-service';
 import { State, initialAppState } from '@store/index';
 import { testResultInEdit } from '@store/test-records';
+import { HttpCacheManager } from 'ng-http-caching/cashew';
 import { Observable } from 'rxjs';
 import { TestScheduler } from 'rxjs/testing';
 import {
