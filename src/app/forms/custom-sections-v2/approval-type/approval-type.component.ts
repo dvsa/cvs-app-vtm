@@ -27,11 +27,11 @@ import { GovukFormGroupDateComponent } from '@forms/components/govuk-form-group-
 import { GovukFormGroupInputComponent } from '@forms/components/govuk-form-group-input/govuk-form-group-input.component';
 import { GovukFormGroupSelectComponent } from '@forms/components/govuk-form-group-select/govuk-form-group-select.component';
 import { EditBaseComponent } from '@forms/custom-sections/edit-base-component/edit-base-component';
-import { ApprovalTypeNumber } from '@forms/custom-sections/type-approval-section/type-approval-section-edit/components/approval-type-number/approval-type-number';
 import { getOptionsFromEnum } from '@forms/utils/enum-map';
 import { V3TechRecordModel, VehicleTypes } from '@models/vehicle-tech-record.model';
 import { FormNodeWidth } from '@services/dynamic-forms/dynamic-form.types';
 import { isEqual } from 'lodash-es';
+import { ApprovalTypeNumber } from './approval-type-number/approval-type-number';
 
 @Component({
 	selector: 'app-approval-type',

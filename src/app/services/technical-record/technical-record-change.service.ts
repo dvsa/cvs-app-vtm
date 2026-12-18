@@ -4,14 +4,12 @@ import { Store } from '@ngrx/store';
 import { editingTechRecord, techRecord } from '@store/technical-records';
 import { get, isEqual } from 'lodash-es';
 import { VehicleTypes } from '../../models/vehicle-tech-record.model';
-import { FeatureFlags, FeatureToggleService } from '../feature-toggle-service/feature-toggle-service';
 
 @Injectable({
 	providedIn: 'root',
 })
 export class TechnicalRecordChangesService {
 	store = inject(Store);
-	featureToggleService = inject(FeatureToggleService);
 	currentTechRecord = this.store.selectSignal(techRecord);
 	amendedTechRecord = this.store.selectSignal(editingTechRecord);
 
@@ -299,9 +297,7 @@ export class TechnicalRecordChangesService {
 		// Edge case 1: Only detect tyre changes when axles are modified
 		if (this.hasAxleTyresChanged()) return true;
 
-		return this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-			? this.hasChanged('techRecord_tyreUseCode')
-			: this.hasChanged('techRecord_tyreUseCode', 'techRecord_speedRestriction');
+		return this.hasChanged('techRecord_tyreUseCode');
 	}
 
 	hasWeightSectionChanged(): boolean {

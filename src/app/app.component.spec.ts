@@ -101,13 +101,6 @@ describe('AppComponent', () => {
 			expect(navigateSpy).toHaveBeenCalledWith('/create');
 		});
 
-		it('should navigate to create-batch page', () => {
-			const navigateSpy = vi.spyOn(router, 'navigateByUrl');
-			void router.navigateByUrl('/create-batch');
-
-			expect(navigateSpy).toHaveBeenCalledWith('/create-batch');
-		});
-
 		it('should navigate to test-records/:systemNumber/test-result/:testResultId/:testNumber', () => {
 			const navigateSpy = vi.spyOn(router, 'navigateByUrl');
 			const systemNumber = '123';

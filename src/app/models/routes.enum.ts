@@ -3,7 +3,6 @@ export enum RootRoutes {
 	SEARCH_TECHNICAL_RECORD = 'search',
 	CREATE_TECHNICAL_RECORD = 'create',
 	BATCH = 'batch',
-	BATCH_CREATE_TECHNICAL_RECORD = 'create-batch',
 	CURRENT_TEST_RESULT = 'test-records/:systemNumber/test-result/:testResultId/:testNumber',
 	CURRENT_TECH_RECORD = 'tech-records/:systemNumber/:createdTimestamp',
 	REFERENCE_DATA = 'reference-data',
@@ -47,13 +46,6 @@ export enum TechRecordCreateRoutes {
 	NEW_RECORD_DETAILS_CANCEL = 'cancel',
 	TYRE_SEARCH = 'tyre-search/:axleNumber',
 	DUPLICATE_VIN = 'duplicate-vin',
-}
-
-export enum TechRecordCreateBatchRoutes {
-	RECORD = ':vehicleType',
-	DETAILS = 'details',
-	BATCH_RESULT = 'batch-results',
-	TYRE_SEARCH = 'tyre-search/:axleNumber',
 }
 
 export enum BatchRoutes {

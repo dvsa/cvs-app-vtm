@@ -40,17 +40,15 @@ export const routes: Routes = [
 					{
 						path: '',
 						loadComponent: () =>
-							import(
-								'./components/hydrate-new-vehicle-record-wrapper/hydrate-new-vehicle-record-wrapper.component'
-							).then((m) => m.HydrateNewVehicleRecordWrapperComponent),
+							import('./components/hydrate-new-vehicle-record/hydrate-new-vehicle-record.component').then(
+								(m) => m.HydrateNewVehicleRecordComponent
+							),
 						data: {
 							title: 'New technical record details',
 							roles: Roles.TechRecordCreate,
-							isCustomLayout: [FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS],
 							isEditing: true,
 							backlink: {
 								url: RootRoutes.CREATE_TECHNICAL_RECORD,
-								featureFlags: [FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS],
 							},
 						},
 					},
@@ -66,7 +64,6 @@ export const routes: Routes = [
 							title: 'Cancel technical record reason',
 							backlink: {
 								url: TechRecordCreateRoutes.NEW_RECORD_DETAILS,
-								featureFlags: [FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS],
 							},
 						},
 					},

@@ -3,28 +3,17 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
 import { TechRecordType } from '@dvsa/cvs-type-definitions/types/v3/tech-record/tech-record-vehicle-type';
-import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { FeatureFlags, FeatureToggleService } from '@services/feature-toggle-service/feature-toggle-service';
-import { selectFeatureFlags } from '@store/feature-flags/feature-flags.selectors';
+import { provideMockStore } from '@ngrx/store/testing';
 import { State, initialAppState } from '@store/index';
 import { AxlesService } from '../axles.service';
 
 describe('AxlesService', () => {
 	let service: AxlesService;
 	let fb: FormBuilder;
-	let store: MockStore<State>;
-
-	const enableRedesignFlag = () => {
-		store.overrideSelector(selectFeatureFlags, {
-			[FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS]: { enabled: true },
-		});
-		store.refreshState();
-	};
 
 	beforeEach(() => {
 		TestBed.configureTestingModule({
 			providers: [
-				FeatureToggleService,
 				provideMockStore<State>({ initialState: initialAppState }),
 				provideHttpClient(),
 				provideHttpClientTesting(),
@@ -33,7 +22,6 @@ describe('AxlesService', () => {
 		});
 		service = TestBed.inject(AxlesService);
 		fb = TestBed.inject(FormBuilder);
-		store = TestBed.inject(MockStore);
 	});
 
 	it('should be created', () => {
@@ -152,14 +140,7 @@ describe('AxlesService', () => {
 	});
 
 	describe('refDataValidator', () => {
-		it('should always return null when the feature flag is disabled', () => {
-			const validator = service.refDataValidator();
-			const control = fb.control('12345');
-			expect(validator(control)).toBeNull();
-		});
-
-		it('should return a noAxleData error when the feature flag is enabled and the ref data is not found', () => {
-			enableRedesignFlag();
+		it('should return a noAxleData error when the ref data is not found', () => {
 			const parent = fb.group({ axleNumber: 1, tyres_tyreCode: '12345' });
 			const validator = service.refDataValidator();
 			const control = parent.get('tyres_tyreCode');
@@ -174,8 +155,7 @@ describe('AxlesService', () => {
 			});
 		});
 
-		it('should return null when the control has no value, even when the feature flag is enabled', () => {
-			enableRedesignFlag();
+		it('should return null when the control has no value, even', () => {
 			const parent = fb.group({ axleNumber: 1, tyres_tyreCode: null });
 			const validator = service.refDataValidator();
 			const control = parent.get('tyres_tyreCode');
@@ -191,14 +171,13 @@ describe('AxlesService', () => {
 				expect.objectContaining({
 					axleNumber: null,
 					tyres_tyreCode: null,
-					tyres_fitmentCode: null,
+					tyres_fitmentCode: 'single',
 				})
 			);
 			expect(form.get('tyres_tyreSize')?.disabled).toBe(true);
 		});
 
-		it('should default tyres_fitmentCode to "single" when the feature flag is enabled', () => {
-			enableRedesignFlag();
+		it('should default tyres_fitmentCode to "single"', () => {
 			const form = service.generateHGVAxleForm();
 			expect(form.value.tyres_fitmentCode).toBe('single');
 		});
@@ -214,18 +193,7 @@ describe('AxlesService', () => {
 			expect(form.value.weights_gbWeight).toBe(500);
 		});
 
-		it('should error on tyres_tyreCode above the max of 99999 (feature flag disabled)', () => {
-			const form = service.generateHGVAxleForm({ axleNumber: 2, tyres_tyreCode: 100000 } as never);
-			const control = form.get('tyres_tyreCode');
-			control?.updateValueAndValidity();
-			expect(control?.errors?.max).toEqual({
-				error: 'Axle 2 tyre code must be less than or equal to 99999',
-				anchorLink: 'tyres_tyreCode-2',
-			});
-		});
-
-		it('should error on tyres_tyreCode above the max of 99999 (feature flag enabled)', () => {
-			enableRedesignFlag();
+		it('should error on tyres_tyreCode above the max of 99999', () => {
 			const form = service.generateHGVAxleForm({ axleNumber: 2, tyres_tyreCode: 100000 } as never);
 			const control = form.get('tyres_tyreCode');
 			control?.updateValueAndValidity();
@@ -237,17 +205,6 @@ describe('AxlesService', () => {
 		});
 
 		it('should error on tyres_tyreCode below the min of 0', () => {
-			const form = service.generateHGVAxleForm({ axleNumber: 3, tyres_tyreCode: -1 } as never);
-			const control = form.get('tyres_tyreCode');
-			control?.updateValueAndValidity();
-			expect(control?.errors?.min).toEqual({
-				error: 'Axle 3 tyre code must be greater than or equal to 0',
-				anchorLink: 'tyres_tyreCode-3',
-			});
-		});
-
-		it('should error on tyres_tyreCode below the min of 0 (feature flag enabled)', () => {
-			enableRedesignFlag();
 			const form = service.generateHGVAxleForm({ axleNumber: 3, tyres_tyreCode: -1 } as never);
 			const control = form.get('tyres_tyreCode');
 			control?.updateValueAndValidity();
@@ -261,7 +218,7 @@ describe('AxlesService', () => {
 		it('should error on weights_gbWeight above the max of 99999', () => {
 			const form = service.generateHGVAxleForm({ axleNumber: 4, weights_gbWeight: 100000 } as never);
 			const errors = form.get('weights_gbWeight')?.errors;
-			expect(errors?.max.error).toContain('GB Weight must be less than or equal to 99999');
+			expect(errors?.max.error).toContain('GB, EEC, Design Weight must be less than or equal to 99999kg');
 		});
 	});
 
@@ -269,11 +226,10 @@ describe('AxlesService', () => {
 		it('should generate a form with default values when no axle is provided', () => {
 			const form = service.generatePSVAxleForm();
 			expect(form.value.parkingBrakeMrk).toBe(false);
-			expect(form.value.tyres_fitmentCode).toBeNull();
+			expect(form.value.tyres_fitmentCode).toBe('single');
 		});
 
-		it('should default tyres_fitmentCode to "single" when the feature flag is enabled', () => {
-			enableRedesignFlag();
+		it('should default tyres_fitmentCode to "single"', () => {
 			const form = service.generatePSVAxleForm();
 			expect(form.value.tyres_fitmentCode).toBe('single');
 		});
@@ -285,8 +241,7 @@ describe('AxlesService', () => {
 			expect(control?.errors?.max.error).toBe('Axle 1 tyre code must be less than or equal to 99999');
 		});
 
-		it('should include an accordion on the tyres_tyreCode max error when the feature flag is enabled', () => {
-			enableRedesignFlag();
+		it('should include an accordion on the tyres_tyreCode max error', () => {
 			const form = service.generatePSVAxleForm({ axleNumber: 1, tyres_tyreCode: 100000 } as never);
 			const control = form.get('tyres_tyreCode');
 			control?.updateValueAndValidity();
@@ -297,15 +252,7 @@ describe('AxlesService', () => {
 			});
 		});
 
-		it('should error on tyres_tyreCode below the min of 0', () => {
-			const form = service.generatePSVAxleForm({ axleNumber: 1, tyres_tyreCode: -1 } as never);
-			const control = form.get('tyres_tyreCode');
-			control?.updateValueAndValidity();
-			expect(control?.errors?.min.error).toBe('Axle 1 tyre code must be greater than or equal to 0');
-		});
-
-		it('should include an accordion on the tyres_tyreCode min error when the feature flag is enabled', () => {
-			enableRedesignFlag();
+		it('should include an accordion on the tyres_tyreCode min error', () => {
 			const form = service.generatePSVAxleForm({ axleNumber: 1, tyres_tyreCode: -1 } as never);
 			const control = form.get('tyres_tyreCode');
 			control?.updateValueAndValidity();
@@ -319,7 +266,9 @@ describe('AxlesService', () => {
 		it('should error on weights_kerbWeight above the max of 99999', () => {
 			const form = service.generatePSVAxleForm({ axleNumber: 1, weights_kerbWeight: 100000 } as never);
 			const errors = form.get('weights_kerbWeight')?.errors;
-			expect(errors?.max.error).toContain('Kerb Weight must be less than or equal to 99999');
+			expect(errors?.max.error).toContain(
+				'Kerb, Laden, GB max, EEC, Design Weight must be less than or equal to 99999kg'
+			);
 		});
 	});
 
@@ -340,14 +289,7 @@ describe('AxlesService', () => {
 			expect(form.value.brakes_springBrakeParking).toBe(false);
 		});
 
-		it('should error on brakes_brakeActuator above the max of 999 (feature flag disabled)', () => {
-			const form = service.generateTRLAxleForm({ axleNumber: 1, brakes_brakeActuator: 1000 } as never);
-			const errors = form.get('brakes_brakeActuator')?.errors;
-			expect(errors?.max.error).toBe('This field must be less than or equal to 999');
-		});
-
-		it('should error on brakes_brakeActuator above the max of 999 (feature flag enabled)', () => {
-			enableRedesignFlag();
+		it('should error on brakes_brakeActuator above the max of 999', () => {
 			const form = service.generateTRLAxleForm({ axleNumber: 1, brakes_brakeActuator: 1000 } as never);
 			const errors = form.get('brakes_brakeActuator')?.errors;
 			expect(errors?.max.error).toBe('Brake actuator and Lever length must be less than or equal to 999mm');
@@ -356,28 +298,10 @@ describe('AxlesService', () => {
 		it('should error on brakes_leverLength above the max of 999', () => {
 			const form = service.generateTRLAxleForm({ axleNumber: 1, brakes_leverLength: 1000 } as never);
 			const errors = form.get('brakes_leverLength')?.errors;
-			expect(errors?.max.error).toBe('This field must be less than or equal to 999');
-		});
-
-		it('should error on brakes_leverLength above the max of 999 (feature flag enabled)', () => {
-			enableRedesignFlag();
-			const form = service.generateTRLAxleForm({ axleNumber: 1, brakes_leverLength: 1000 } as never);
-			const errors = form.get('brakes_leverLength')?.errors;
 			expect(errors?.max.error).toBe('Brake actuator and Lever length must be less than or equal to 999mm');
 		});
 
-		it('should error on tyres_tyreCode above the max of 99999 (feature flag disabled)', () => {
-			const form = service.generateTRLAxleForm({ axleNumber: 1, tyres_tyreCode: 100000 } as never);
-			const control = form.get('tyres_tyreCode');
-			control?.updateValueAndValidity();
-			expect(control?.errors?.max).toEqual({
-				error: 'Axle 1 tyre code must be less than or equal to 99999',
-				anchorLink: 'tyres_tyreCode-1',
-			});
-		});
-
-		it('should error on tyres_tyreCode above the max of 99999 (feature flag enabled)', () => {
-			enableRedesignFlag();
+		it('should error on tyres_tyreCode above the max of 99999', () => {
 			const form = service.generateTRLAxleForm({ axleNumber: 1, tyres_tyreCode: 100000 } as never);
 			const control = form.get('tyres_tyreCode');
 			control?.updateValueAndValidity();
@@ -388,18 +312,7 @@ describe('AxlesService', () => {
 			});
 		});
 
-		it('should error on tyres_tyreCode below the min of 0 (feature flag disabled)', () => {
-			const form = service.generateTRLAxleForm({ axleNumber: 1, tyres_tyreCode: -1 } as never);
-			const control = form.get('tyres_tyreCode');
-			control?.updateValueAndValidity();
-			expect(control?.errors?.min).toEqual({
-				error: 'Axle 1 tyre code must be greater than or equal to 0',
-				anchorLink: 'tyres_tyreCode-1',
-			});
-		});
-
-		it('should error on tyres_tyreCode below the min of 0 (feature flag enabled)', () => {
-			enableRedesignFlag();
+		it('should error on tyres_tyreCode below the min of 0', () => {
 			const form = service.generateTRLAxleForm({ axleNumber: 1, tyres_tyreCode: -1 } as never);
 			const control = form.get('tyres_tyreCode');
 			control?.updateValueAndValidity();
@@ -410,26 +323,14 @@ describe('AxlesService', () => {
 			});
 		});
 
-		it('should default tyres_fitmentCode to "single" when the feature flag is enabled', () => {
-			enableRedesignFlag();
+		it('should default tyres_fitmentCode to "single"', () => {
 			const form = service.generateTRLAxleForm();
 			expect(form.value.tyres_fitmentCode).toBe('single');
 		});
 	});
 
 	describe('maxWeightHGV', () => {
-		it('should return the non-redesign error message when the feature flag is disabled', () => {
-			const validator = service.maxWeightHGV('GB Weight', 'weights_gbWeight');
-			const control = fb.group({ axleNumber: 1, weights_gbWeight: 100000 }).get('weights_gbWeight');
-			const result = control ? validator(control) : null;
-			expect(result?.max).toEqual({
-				error: 'Axle 1 GB Weight must be less than or equal to 99999',
-				anchorLink: 'weights_gbWeight-1',
-			});
-		});
-
-		it('should return the redesign error message when the feature flag is enabled', () => {
-			enableRedesignFlag();
+		it('should return the error message with an accordion', () => {
 			const validator = service.maxWeightHGV('GB Weight', 'weights_gbWeight');
 			const control = fb.group({ axleNumber: 1, weights_gbWeight: 100000 }).get('weights_gbWeight');
 			const result = control ? validator(control) : null;
@@ -442,18 +343,7 @@ describe('AxlesService', () => {
 	});
 
 	describe('maxWeightPSV', () => {
-		it('should return the non-redesign error message when the feature flag is disabled', () => {
-			const validator = service.maxWeightPSV('Kerb Weight', 'weights_kerbWeight');
-			const control = fb.group({ axleNumber: 1, weights_kerbWeight: 100000 }).get('weights_kerbWeight');
-			const result = control ? validator(control) : null;
-			expect(result?.max).toEqual({
-				error: 'Axle 1 Kerb Weight must be less than or equal to 99999',
-				anchorLink: 'weights_kerbWeight-1',
-			});
-		});
-
-		it('should return the redesign error message when the feature flag is enabled', () => {
-			enableRedesignFlag();
+		it('should return the error message with an accordion', () => {
 			const validator = service.maxWeightPSV('Kerb Weight', 'weights_kerbWeight');
 			const control = fb.group({ axleNumber: 1, weights_kerbWeight: 100000 }).get('weights_kerbWeight');
 			const result = control ? validator(control) : null;
@@ -464,8 +354,7 @@ describe('AxlesService', () => {
 			});
 		});
 
-		it('should validate the PSV GB weight in the redesign flow', () => {
-			enableRedesignFlag();
+		it('should validate the PSV GB weight', () => {
 			const form = service.generatePSVAxleForm({ axleNumber: 2 });
 			const control = form.controls.weights_gbWeight;
 
@@ -477,17 +366,6 @@ describe('AxlesService', () => {
 				error: 'Axle 2 Kerb, Laden, GB max, EEC, Design Weight must be less than or equal to 99999kg',
 				anchorLink: 'weights_gbWeight-2',
 				accordion: 'weights',
-			});
-		});
-
-		it('should preserve the legacy PSV GB weight error', () => {
-			const form = service.generatePSVAxleForm({ axleNumber: 2 });
-			const control = form.controls.weights_gbWeight;
-			control.setValue(100000);
-
-			expect(control.errors?.max).toEqual({
-				error: 'Axle 2 GB Weight must be less than or equal to 99999',
-				anchorLink: 'weights_gbWeight-2',
 			});
 		});
 	});
@@ -516,17 +394,7 @@ describe('AxlesService', () => {
 			expect(form.value.axles).toBe('');
 		});
 
-		it('should error on value above the max of 99999 (feature flag disabled)', () => {
-			const form = service.generateAxleSpacingForm({ axles: '1-2', value: 100000 }, 2);
-			const errors = form.get('value')?.errors;
-			expect(errors?.max).toEqual({
-				error: 'Axle 1 to 2 spacing must be less than or equal to 99999mm',
-				anchorLink: 'techRecord_dimensions_axleSpacing_0_value',
-			});
-		});
-
-		it('should error on value above the max of 99999 (feature flag enabled)', () => {
-			enableRedesignFlag();
+		it('should error on value above the max of 99999', () => {
 			const form = service.generateAxleSpacingForm({ axles: '1-2', value: 100000 }, 2);
 			const errors = form.get('value')?.errors;
 			expect(errors?.max).toEqual({
@@ -710,15 +578,13 @@ describe('AxlesService', () => {
 			expect(service.axleDistancesWithValues).toBe(false);
 		});
 
-		it('should patch techRecord_frontAxleToRearAxle to null when the feature flag is enabled', () => {
-			enableRedesignFlag();
+		it('should patch techRecord_frontAxleToRearAxle to null', () => {
 			const parent = buildHgvParent(3);
 			service.removeAxle(parent, 'hgv', 0);
 			expect(parent.get('techRecord_frontAxleToRearAxle')?.value).toBeNull();
 		});
 
-		it('should reset the HGV 5th wheel coupling fields when the feature flag is enabled', () => {
-			enableRedesignFlag();
+		it('should reset the HGV 5th wheel coupling fields', () => {
 			const parent = buildHgvParent(3);
 			service.removeAxle(parent, 'hgv', 0);
 			expect(parent.get('techRecord_frontVehicleTo5thWheelCouplingMin')?.value).toBeNull();
@@ -762,8 +628,7 @@ describe('AxlesService', () => {
 			expect(axlesForm.errors).toEqual({ length: 'Cannot have less than 1 axles' });
 		});
 
-		it('should reset the TRL coupling fields when the feature flag is enabled', () => {
-			enableRedesignFlag();
+		it('should reset the TRL coupling fields', () => {
 			const parent = buildTrlParent(3);
 			service.removeAxle(parent, 'trl', 0);
 			expect(parent.get('techRecord_rearAxleToRearTrl')?.value).toBeNull();

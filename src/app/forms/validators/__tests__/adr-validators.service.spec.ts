@@ -83,7 +83,9 @@ describe('AdrValidatorsService', () => {
 				techRecord_adrDetails_dangerousGoods: true,
 				techRecord_adrDetails_applicantDetails_name: null,
 			});
-			expect(validator(control)).toEqual({ required: 'message is required with Able to carry dangerous goods' });
+			expect(validator(control)).toEqual({
+				required: { error: 'message is required with Approved to carry dangerous goods', accordion: 'adr' },
+			});
 		});
 	});
 
@@ -118,7 +120,9 @@ describe('AdrValidatorsService', () => {
 				techRecord_adrDetails_permittedDangerousGoods: [ADRDangerousGood.EXPLOSIVES_TYPE_2],
 				techRecord_adrDetails_compatibilityGroupJ: null,
 			});
-			expect(validator(control)).toEqual({ required: 'message is required with Permitted dangerous goods' });
+			expect(validator(control)).toEqual({
+				required: { error: 'message is required with Permitted dangerous goods', accordion: 'adr' },
+			});
 		});
 	});
 
@@ -152,7 +156,9 @@ describe('AdrValidatorsService', () => {
 				techRecord_adrDetails_vehicleDetails_type: ADRBodyType.CENTRE_AXLE_BATTERY,
 				techRecord_adrDetails_listStatementApplicable: null,
 			});
-			expect(validator(control)).toEqual({ required: 'message is required with ADR body type' });
+			expect(validator(control)).toEqual({
+				required: { error: 'message is required with ADR body type', accordion: 'adr' },
+			});
 		});
 	});
 
@@ -186,7 +192,9 @@ describe('AdrValidatorsService', () => {
 				techRecord_adrDetails_vehicleDetails_type: ADRBodyType.CENTRE_AXLE_TANK,
 				techRecord_adrDetails_tank_tankDetails_tankManufacturer: null,
 			});
-			expect(validator(control)).toEqual({ required: 'message is required with ADR body type' });
+			expect(validator(control)).toEqual({
+				required: { error: 'message is required with ADR body type', accordion: 'adr' },
+			});
 		});
 	});
 
@@ -222,7 +230,9 @@ describe('AdrValidatorsService', () => {
 					ADRTankStatementSubstancePermitted.UNDER_UN_NUMBER,
 				techRecord_adrDetails_tank_tankDetails_tankStatement_select: null,
 			});
-			expect(validator(control)).toEqual({ required: 'message is required with Substances permitted' });
+			expect(validator(control)).toEqual({
+				required: { error: 'message is required with Substances permitted', accordion: 'adr' },
+			});
 		});
 	});
 
@@ -257,7 +267,7 @@ describe('AdrValidatorsService', () => {
 				techRecord_adrDetails_brakeEndurance: true,
 				techRecord_adrDetails_weight: null,
 			});
-			expect(validator(control)).toEqual({ required: 'message is required' });
+			expect(validator(control)).toEqual({ required: { error: 'message is required', accordion: 'adr' } });
 		});
 	});
 
@@ -295,7 +305,9 @@ describe('AdrValidatorsService', () => {
 				techRecord_adrDetails_listStatementApplicable: true,
 				techRecord_adrDetails_batteryListNumber: null,
 			});
-			expect(validator(control)).toEqual({ required: 'message is required with Battery list applicable' });
+			expect(validator(control)).toEqual({
+				required: { error: 'message is required with Battery list applicable', accordion: 'adr' },
+			});
 		});
 	});
 
@@ -334,6 +346,7 @@ describe('AdrValidatorsService', () => {
 				required: {
 					anchorLink: 'techRecord_adrDetails_tank_tankDetails_tc3Details_0_tc3Type',
 					error: 'message',
+					accordion: 'adr',
 				},
 			});
 		});
@@ -379,6 +392,7 @@ describe('AdrValidatorsService', () => {
 				required: {
 					error: 'UN number 2 is required or remove UN number 2',
 					anchorLink: 'techRecord_adrDetails_tank_tankDetails_tankStatement_productListUnNo-2',
+					accordion: 'adr',
 				},
 			});
 		});
@@ -439,8 +453,8 @@ describe('AdrValidatorsService', () => {
 				techRecord_adrDetails_tank_tankDetails_tankStatement_productListRefNo: null,
 				techRecord_adrDetails_tank_tankDetails_tankStatement_productListUnNo: [null, null, null],
 			});
-			expect(validator(control1)).toEqual({ required: 'message' });
-			expect(validator(control2)).toEqual({ required: 'message' });
+			expect(validator(control1)).toEqual({ required: { error: 'message', accordion: 'adr' } });
+			expect(validator(control2)).toEqual({ required: { error: 'message', accordion: 'adr' } });
 		});
 
 		it('should return an error when the first un number control is validated', () => {
