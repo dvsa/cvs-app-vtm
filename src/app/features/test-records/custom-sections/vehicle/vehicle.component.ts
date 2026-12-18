@@ -58,6 +58,7 @@ export class VehicleComponent implements OnInit {
 	ngOnInit(): void {
 		this.prepopulateHazardClassificationOptions();
 		this.handlePrepopulateEuVehicleCategory();
+		this.handlePrepopulateCountryOfRegistration();
 
 		// Load reference data
 		this.optionsService.loadOptions(ReferenceDataResourceType.CountryOfRegistration);
@@ -78,10 +79,19 @@ export class VehicleComponent implements OnInit {
 		if (category !== null) this.form.euVehicleCategory().value.set(category);
 	}
 
+	// Defaults to Great Britain when creating a test; an existing selection is kept so the user's choice survives revisits.
+	handlePrepopulateCountryOfRegistration(): void {
+		if (!this.testService.isCreateFlow()) return;
+		const field = this.form.countryOfRegistration();
+		if (!field.value()) field.value.set(VehicleComponent.DEFAULT_COUNTRY_OF_REGISTRATION);
+	}
+
 	toHazardClassificationOption(value?: HazardClassification | null): HazardClassification | null {
 		if (!value) return null;
 		return Object.values(HazardClassification).find((option) => option.code === value.code) ?? value;
 	}
+
+	static readonly DEFAULT_COUNTRY_OF_REGISTRATION = 'gb';
 
 	protected readonly Modes = Modes;
 	protected readonly FORM_NODE_WIDTH = FormNodeWidth;

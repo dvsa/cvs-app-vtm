@@ -15,4 +15,9 @@ ignore:
         reason: Remediation not yet available
         expires: 2027-01-06T09:01:15.119Z
         created: 2026-12-09T09:01:15.122Z
+  SNYK-JS-JSZIP-24427184:
+    - '*':
+        reason: Remediation not yet available
+        expires: 2027-01-18T09:00:00.000Z
+        created: 2026-12-18T09:00:00.000Z
 patch: {}
