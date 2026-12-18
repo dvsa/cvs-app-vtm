@@ -1,9 +1,158 @@
-.list__item {
-  white-space: normal;
+$tree-line: #b1b4b6;
+$tree-divider: #b1b4b6;
+$filter-background: #f3f2f1;
+$focus-colour: #ffdd00;
+$text-colour: #0b0c0c;
+
+:host {
+  display: block;
 }
-.list_container--shrink {
-  flex: 1 1 0;
+
+@media (min-width: 40.0625em) {
+  :host {
+    width: 66.6667%;
+  }
 }
-.list_container--small .list__item {
-  min-width: 0;
+
+/* Search */
+.rs-search {
+  margin-bottom: 20px;
+}
+
+.rs-search__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.rs-search__row .govuk-input {
+  flex: 1 1 auto;
+}
+
+/* Filter panel */
+.rs-filter {
+  padding: 15px 15px 1px;
+  margin-bottom: 30px;
+  background-color: $filter-background;
+}
+.rs-filter__apply ::ng-deep .govuk-button {
+  width: 100%;
+  margin-bottom: 15px;
+}
+
+/* Accordion required standards tree */
+.rs-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid $tree-divider;
+}
+
+.rs-tree__node--type {
+  border-bottom: 1px solid $tree-divider;
+}
+
+.rs-tree__toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 0;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font-family: 'GDS Transport', arial, sans-serif;
+  font-size: 19px;
+  line-height: 1.25;
+  color: $text-colour;
+}
+.rs-tree__node--type > .rs-tree__toggle {
+  font-weight: 700;
+}
+.rs-tree__toggle:focus-visible {
+  outline: 3px solid $focus-colour;
+  outline-offset: 0;
+}
+.rs-tree__toggle:focus {
+  background-color: $focus-colour;
+  color: $text-colour;
+}
+.rs-tree__toggle:focus .rs-tree__label {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.1em;
+}
+.rs-tree__label {
+  flex: 1 1 auto;
+}
+
+/* Circular chevron */
+.rs-tree__chevron {
+  position: relative;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #505a5f;
+  border-radius: 50%;
+}
+.rs-tree__chevron::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-right: 3px solid $text-colour;
+  border-bottom: 3px solid $text-colour;
+  transform: translate(-50%, -75%) rotate(45deg);
+}
+.rs-tree__chevron--open::before {
+  transform: translate(-50%, -25%) rotate(-135deg);
+}
+
+/* Nested groups with connector lines */
+.rs-tree__children {
+  list-style: none;
+  margin: 0;
+  padding-left: 20px;
+}
+.rs-tree__children > li {
+  position: relative;
+  padding-left: 24px;
+}
+.rs-tree__children > li::before {
+  /* vertical connector */
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  border-left: 1px solid $tree-line;
+}
+.rs-tree__children > li:last-child::before {
+  height: 25px;
+}
+.rs-tree__children > li::after {
+  /* horizontal tick */
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 25px;
+  width: 18px;
+  border-top: 1px solid $tree-line;
+}
+
+/* Required standard rows */
+.rs-tree__leaf {
+  display: flex;
+  align-items: baseline;
+  gap: 15px;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+.rs-tree__ref {
+  flex: 0 0 auto;
+}
+.rs-tree__description {
+  margin-bottom: 0;
 }
