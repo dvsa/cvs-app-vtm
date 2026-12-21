@@ -121,15 +121,24 @@ export class TestRecordV2Component implements OnInit {
 	testType = computed(() => this.store.selectSignal(selectTestType(this.testTypeId()))());
 	routeParams = this.store.selectSignal(selectRouteNestedParams);
 	testNumber = computed(() => this.routeParams()['testNumber']);
-	readonly adrCertificateOverride = computed(() =>
-		this.testService.mode() === Modes.VIEW && this.testService.isGroup7() && this.testService.isFail()
-			? {
-					testNumber: this.testResult()?.testTypes[0]?.testNumber ?? this.testNumber() ?? '',
-					notFoundMessage:
-						'Certificate could not be found. Try again later or contact the IT Service Desk if this issue keeps happening.',
-				}
-			: null
-	);
+	readonly adrCertificateOverride = computed(() => {
+		const test = this.testResult()?.testTypes[0];
+		const adrFail = test?.adrFail;
+		if (
+			this.testService.mode() !== Modes.VIEW ||
+			!this.testService.isGroup7() ||
+			test?.testResult !== TestResults.FAIL ||
+			(!adrFail?.isRwtStandardFailure && !adrFail?.isPart9Failure)
+		) {
+			return null;
+		}
+		return {
+			testNumber: test.testNumber ?? this.testNumber() ?? '',
+			linkText: 'Download ADRII',
+			notFoundMessage:
+				'Certificate could not be found. Try again later or contact the IT Service Desk if this issue keeps happening.',
+		};
+	});
 
 	private handleFormChanges(): void {
 		// Debounce the live store mirror so rapid typing does not push a new editing test result

@@ -296,7 +296,7 @@
                   [notFoundMessage]="certificateOverride()?.notFoundMessage"
                 >
                   {{
-                    certificateOverride()?.testNumber ??
+                    certificateOverride()?.linkText ??
                       getCertificateLinkText(test) | defaultNullOrEmpty
                   }}
                 </a>

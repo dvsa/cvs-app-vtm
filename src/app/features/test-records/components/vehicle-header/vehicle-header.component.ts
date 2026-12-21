@@ -69,7 +69,7 @@ export class VehicleHeaderComponent {
 	readonly testResult = input<TestResultSchema | null>();
 	readonly testNumber = input<string | null>();
 	readonly isReview = input(false);
-	readonly certificateOverride = input<{ testNumber: string; notFoundMessage: string } | null>(null);
+	readonly certificateOverride = input<{ testNumber: string; notFoundMessage: string; linkText: string } | null>(null);
 
 	store = inject(Store);
 	activatedRoute = inject(ActivatedRoute);

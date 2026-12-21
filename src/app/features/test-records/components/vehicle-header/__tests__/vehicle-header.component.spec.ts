@@ -352,10 +352,16 @@ describe('VehicleHeaderComponent', () => {
 				expect(component.canDownloadCertificate(result)).toBe(false);
 				expect(fixture.nativeElement.querySelector('#test-certificate-link')).toBeNull();
 
-				fixture.componentRef.setInput('certificateOverride', { testNumber: 'ADR123', notFoundMessage: 'Not found' });
+				fixture.componentRef.setInput('certificateOverride', {
+					testNumber: 'ADR123',
+					notFoundMessage: 'Not found',
+					linkText: 'Download ADRII',
+				});
 				fixture.detectChanges();
 				expect(component.canDownloadCertificate(result)).toBe(true);
-				expect(fixture.nativeElement.querySelector('#test-certificate-link')?.textContent.trim()).toBe('ADR123');
+				expect(fixture.nativeElement.querySelector('#test-certificate-link')?.textContent.trim()).toBe(
+					'Download ADRII'
+				);
 
 				fixture.componentRef.setInput('isReview', true);
 				fixture.detectChanges();
@@ -367,7 +373,11 @@ describe('VehicleHeaderComponent', () => {
 				const result = mockTestResult();
 				result.testTypes[0].testTypeId = '59';
 				result.testTypes[0].testResult = TestResults.PASS;
-				fixture.componentRef.setInput('certificateOverride', { testNumber: 'ADR123', notFoundMessage: 'Not found' });
+				fixture.componentRef.setInput('certificateOverride', {
+					testNumber: 'ADR123',
+					notFoundMessage: 'Not found',
+					linkText: 'Download ADRII',
+				});
 				expect(component.canDownloadCertificate(result)).toBe(false);
 			});
 		});

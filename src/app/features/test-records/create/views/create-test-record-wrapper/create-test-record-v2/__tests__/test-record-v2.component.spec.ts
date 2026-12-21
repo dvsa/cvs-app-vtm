@@ -14,7 +14,7 @@ import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
-import { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
+import { TestResultSchema, TestResultTestTypeSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
 import { createMockTestResult } from '@mocks/test-result.mock';
 import { createMockTestType } from '@mocks/test-type.mock';
 import { Modes } from '@models/modes.enum';
@@ -76,7 +76,7 @@ describe('TestRecordV2Component', () => {
 	});
 
 	describe('ADRII history', () => {
-		const showFailedAdr = () => {
+		const showFailedAdr = (overrides: Partial<TestResultTestTypeSchema> = {}) => {
 			const result = createMockTestResult({
 				vehicleType: VehicleTypes.HGV,
 				vin: 'VIN123',
@@ -86,6 +86,8 @@ describe('TestRecordV2Component', () => {
 						testResult: TestResults.FAIL,
 						testNumber: 'A12B12345',
 						testAnniversaryDate: '2025-01-01',
+						adrFail: { isRwtStandardFailure: true, isPart9Failure: false },
+						...overrides,
 					}),
 				],
 			});
@@ -105,7 +107,7 @@ describe('TestRecordV2Component', () => {
 				.mockReturnValue(of(new HttpResponse({ body: 'pdf' })));
 			const open = vi.spyOn(TestBed.inject(DocumentsService), 'openDocumentFromResponse').mockImplementation(() => {});
 			const link = fixture.nativeElement.querySelector('#test-certificate-link') as HTMLAnchorElement;
-			expect(link.textContent?.trim()).toBe('A12B12345');
+			expect(link.textContent?.trim()).toBe('Download ADRII');
 			link.click();
 			expect(download).toHaveBeenCalledWith(
 				new Map([
@@ -114,6 +116,26 @@ describe('TestRecordV2Component', () => {
 				])
 			);
 			expect(open).toHaveBeenCalledWith(`A12B12345_${result.vin}`, 'pdf', 'pdf');
+		});
+
+		it.each([
+			{ isRwtStandardFailure: true, isPart9Failure: false },
+			{ isRwtStandardFailure: false, isPart9Failure: true },
+			{ isRwtStandardFailure: true, isPart9Failure: true },
+		])('shows the ADRII link for recorded failure reasons %o', (adrFail) => {
+			showFailedAdr({ adrFail });
+			expect(fixture.nativeElement.querySelector('#test-certificate-link')?.textContent.trim()).toBe('Download ADRII');
+		});
+
+		it.each([
+			{ label: 'missing reasons', overrides: { adrFail: undefined } },
+			{ label: 'no selected reasons', overrides: { adrFail: { isRwtStandardFailure: false, isPart9Failure: false } } },
+			{ label: 'a passed test', overrides: { testResult: TestResults.PASS } },
+			{ label: 'an abandoned test', overrides: { testResult: TestResults.ABANDONED } },
+			{ label: 'a non ADR test', overrides: { testTypeId: '201' } },
+		])('does not show the ADRII link for $label', ({ overrides }) => {
+			showFailedAdr(overrides);
+			expect(fixture.nativeElement.querySelector('#test-certificate-link')).toBeNull();
 		});
 
 		it('reports a missing certificate and hides the link on review', () => {
