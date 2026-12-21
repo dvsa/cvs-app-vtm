@@ -67,7 +67,10 @@ export const updateTestResultFailed = createAction(
 
 export const cleanTestResult = createAction('[test-results] Clean test result for submission');
 
-export const editingTestResult = createAction('[test-results] Editing', props<{ testTypeId: string }>());
+export const editingTestResult = createAction(
+	'[test-results] Editing',
+	props<{ testTypeId: string; preserveAdrFail?: boolean }>()
+);
 
 export const patchEditingTestResult = createAction(
 	'[test-results] Patch editing',

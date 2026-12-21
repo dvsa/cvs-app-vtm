@@ -15,9 +15,29 @@
       testService.mode() === Modes.SUMMARY ||
       testService.mode() === Modes.AMEND
     ) {
+      <ng-template #adrCertificate>
+        <a
+          id="test-certificate-link"
+          class="govuk-link"
+          href="javascript:void(0)"
+          appRetrieveDocument
+          [params]="adrCertificateParams()"
+          [fileName]="`${adrCertificateNumber()}_${testResult()?.vin}`"
+          [documentType]="DocumentType.CERTIFICATE"
+          notFoundMessage="Certificate could not be found. Try again later or contact the IT Service Desk if this issue keeps happening."
+          >{{ adrCertificateNumber() }}</a
+        >
+      </ng-template>
       <app-vehicle-header
         [isEditing]="testService.isEditing()"
         [isReview]="testService.mode() === Modes.SUMMARY"
+        [certificateTemplate]="
+          testService.mode() === Modes.VIEW &&
+          testService.isGroup7() &&
+          testService.isFail()
+            ? adrCertificate
+            : null
+        "
         [testResult]="testResult()"
         [testNumber]="testNumber()"
       >

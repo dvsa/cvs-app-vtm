@@ -164,8 +164,13 @@ export class TestRecordsService {
 		return undefined;
 	}
 
-	editingTestResult(testResult: TestResultSchema): void {
-		this.store.dispatch(editingTestResult({ testTypeId: testResult.testTypes[0].testTypeId }));
+	editingTestResult(testResult: TestResultSchema, preserveAdrFail = false): void {
+		this.store.dispatch(
+			editingTestResult({
+				testTypeId: testResult.testTypes[0].testTypeId,
+				...(preserveAdrFail ? { preserveAdrFail } : {}),
+			})
+		);
 	}
 
 	cancelEditingTestResult(): void {

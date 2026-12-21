@@ -63,6 +63,7 @@ import { isTestTypeOldIvaOrMsva, toEditOrNotToEdit } from '@store/test-records';
 import dayjs from 'dayjs';
 import { Modes } from '../../models/modes.enum';
 import {
+	ADR_FAILURE_PART_9,
 	CustomDefectFormModel,
 	TestResultFormModel,
 	TestTypeFormModel,
@@ -583,6 +584,35 @@ export class TestService {
 
 		// Result
 		hidden(testType.testResult, { when: () => !this.showResult() });
+		const adrFail = testType.adrFail;
+		const isAdrFailure = ({ valueOf }: { valueOf: ValueOf }) =>
+			this.isGroup7() && valueOf(testType.testResult) === TestResults.FAIL;
+		hidden(adrFail.reasons, { when: (context) => !isAdrFailure(context) });
+		validate(adrFail.reasons, ({ value, valueOf }) =>
+			!this.isAmendFlow() && !this.isAbandoning() && isAdrFailure({ valueOf }) && value().length === 0
+				? requiredError({ message: 'Select reason(s) for failure' })
+				: undefined
+		);
+		const part9Visible = ({ valueOf }: { valueOf: ValueOf }) =>
+			isAdrFailure({ valueOf }) && valueOf(adrFail.reasons).includes(ADR_FAILURE_PART_9);
+		for (const [field, label] of [
+			[adrFail.part9DocumentationNotes, 'Documentation'],
+			[adrFail.part9DeclarationsNotes, 'Declarations'],
+			[adrFail.part9VehicleNotes, 'Vehicle'],
+		] as const) {
+			hidden(field, { when: (context) => !part9Visible(context) });
+			textLimit(field, label, 1000, () => !this.isAmendFlow() && !this.isAbandoning());
+		}
+		validate(adrFail, ({ value, valueOf }) => {
+			if (this.isAmendFlow() || this.isAbandoning() || !part9Visible({ valueOf })) return undefined;
+			const { part9DocumentationNotes, part9DeclarationsNotes, part9VehicleNotes } = value();
+			return [part9DocumentationNotes, part9DeclarationsNotes, part9VehicleNotes].some((note) => note?.trim())
+				? undefined
+				: {
+						kind: 'adrPart9Explanation',
+						message: 'Enter an explanation into the documentation, declarations or vehicle sections',
+					};
+		});
 		validate(testType.testResult, ({ value, valueOf }) => {
 			const group1 = this.isSpecialistGroup1();
 			if (!group1 && !this.isSpecialistGroup4()) return undefined;
@@ -964,7 +994,7 @@ export class TestService {
 	}
 
 	/** The form value in the shape of the test result held in the store. */
-	readonly value = computed(() => toTestResult(this.model()));
+	readonly value = computed(() => toTestResult(this.model(), !this.isAbandoning()));
 
 	/** Applies a (partial) test result to the form, keeping any field it does not include. */
 	patch(value: Partial<TestResultSchema> | Record<string, unknown>): void {
@@ -1001,13 +1031,14 @@ const ALPHANUMERIC = /^[a-zA-Z0-9]*$/;
 function textLimit<TPathKind extends PathKind>(
 	path: SchemaPath<string | null, SchemaPathRules.Supported, TPathKind>,
 	label: string | (() => string),
-	limit: number | (() => number)
+	limit: number | (() => number),
+	shouldValidate: () => boolean = () => true
 ): void {
 	const limitOf = () => (typeof limit === 'number' ? limit : limit());
 	metadata(path, MAX_LENGTH, limitOf);
 	validate(path, ({ value }) => {
 		const max = limitOf();
-		return (value()?.length ?? 0) > max
+		return shouldValidate() && (value()?.length ?? 0) > max
 			? maxLengthError(max, {
 					message: `${typeof label === 'string' ? label : label()} must be less than or equal to ${max} characters`,
 				})

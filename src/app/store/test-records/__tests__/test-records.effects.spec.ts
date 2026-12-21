@@ -553,7 +553,6 @@ describe('TestResultsEffects', () => {
 				vehicleType: VehicleTypes.PSV,
 				testTypes: [createMockTestType({ testTypeId: '1' })],
 			});
-
 			testScheduler.run(({ hot, expectObservable }) => {
 				store.overrideSelector(selectedTestResultState, testResult);
 
@@ -567,6 +566,28 @@ describe('TestResultsEffects', () => {
 					b: templateSectionsChanged({
 						sectionTemplates: Object.values(masterTpl.psv['testTypesGroup1'] as Record<string, FormNode>),
 						sectionsValue: { testTypes: [{ testTypeId: '1' }] } as unknown as TestResultSchema,
+					}),
+					c: updateResultOfTest(),
+				});
+			});
+		});
+		it.each([true, false])('only retains ADR failure details when V2 requests it: %s', (preserveAdrFail) => {
+			const adrFail = { isRwtStandardFailure: true, isPart9Failure: false };
+			const testResult = createMockTestResult({
+				vehicleType: VehicleTypes.PSV,
+				testTypes: [createMockTestType({ testTypeId: '59', adrFail })],
+			});
+			testScheduler.run(({ hot, expectObservable }) => {
+				store.overrideSelector(selectedTestResultState, testResult);
+				actions$ = hot('-a', {
+					a: editingTestResult({ testTypeId: '59', ...(preserveAdrFail ? { preserveAdrFail } : {}) }),
+				});
+				expectObservable(effects.generateSectionTemplatesAndtestResultToUpdate$).toBe('-(bc)', {
+					b: templateSectionsChanged({
+						sectionTemplates: Object.values(masterTpl.psv.default),
+						sectionsValue: {
+							testTypes: [{ testTypeId: '59', ...(preserveAdrFail ? { adrFail } : {}) }],
+						} as unknown as TestResultSchema,
 					}),
 					c: updateResultOfTest(),
 				});

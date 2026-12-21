@@ -19,6 +19,7 @@ import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { selectAllTestResults } from '@store/test-records';
 import { EMPTY } from 'rxjs';
 
+import { ADR_FAILURE_PART_9, ADR_FAILURE_ROADWORTHINESS } from '@services/test/test-result-form.model';
 import { TestComponent } from '../test.component';
 
 describe('TestComponent', () => {
@@ -50,6 +51,106 @@ describe('TestComponent', () => {
 
 	it('should create', () => {
 		expect(component).toBeTruthy();
+	});
+
+	describe('ADR failure details', () => {
+		beforeEach(() => {
+			const result = {
+				vehicleType: 'hgv',
+				testTypes: [{ testTypeId: '59', testResult: TestResults.FAIL }],
+			} as TestResultSchema;
+			store.overrideSelector(toEditOrNotToEdit, result);
+			store.refreshState();
+			component.testService.patch(result);
+			fixture.detectChanges();
+		});
+
+		it('requires a reason and a Part 9 explanation, preserving notes when deselected', () => {
+			const adr = component.testService.testType.adrFail;
+			expect(
+				adr
+					.reasons()
+					.errors()
+					.map((error) => error.kind)
+			).toContain('required');
+			adr.reasons().value.set([ADR_FAILURE_PART_9]);
+			fixture.detectChanges();
+			expect(fixture.nativeElement.querySelector('#part9DocumentationNotes')).toBeTruthy();
+			expect(
+				adr()
+					.errors()
+					.map((error) => error.kind)
+			).toContain('adrPart9Explanation');
+			adr.part9VehicleNotes().value.set('   ');
+			expect(
+				adr()
+					.errors()
+					.map((error) => error.kind)
+			).toContain('adrPart9Explanation');
+			adr.part9VehicleNotes().value.set('Vehicle details');
+			expect(adr().errors()).toEqual([]);
+			adr.reasons().value.set([ADR_FAILURE_ROADWORTHINESS]);
+			fixture.detectChanges();
+			expect(fixture.nativeElement.querySelector('#part9VehicleNotes')).toBeNull();
+			expect(component.testService.value().testTypes[0].adrFail?.part9VehicleNotes).toBeUndefined();
+			adr.reasons().value.set([ADR_FAILURE_ROADWORTHINESS, ADR_FAILURE_PART_9]);
+			fixture.detectChanges();
+			expect(adr.part9VehicleNotes().value()).toBe('Vehicle details');
+			expect(component.testService.value().testTypes[0].adrFail?.part9VehicleNotes).toBe('Vehicle details');
+		});
+
+		it('enforces the character limit during creation but skips ADR validation on amendment', () => {
+			const adr = component.testService.testType.adrFail;
+			adr.reasons().value.set([ADR_FAILURE_PART_9]);
+			adr.part9DocumentationNotes().value.set('x'.repeat(1000));
+			expect(adr.part9DocumentationNotes().errors()).toEqual([]);
+			adr.part9DocumentationNotes().value.set('x'.repeat(1001));
+			expect(
+				adr
+					.part9DocumentationNotes()
+					.errors()
+					.map((error) => error.kind)
+			).toContain('maxLength');
+			component.testService.initialMode.set(Modes.AMEND);
+			expect(adr.part9DocumentationNotes().errors()).toEqual([]);
+			adr.reasons().value.set([]);
+			expect(adr.reasons().errors()).toEqual([]);
+		});
+
+		it('shows the group error beneath its heading and displays only completed notes on review', () => {
+			const adr = component.testService.testType.adrFail;
+			adr.reasons().value.set([ADR_FAILURE_PART_9]);
+			component.testService.form().markAsTouched();
+			fixture.detectChanges();
+			expect(fixture.nativeElement.textContent).toContain(
+				'Enter an explanation into the documentation, declarations or vehicle sections'
+			);
+			adr.part9VehicleNotes().value.set('Vehicle details');
+			const result = component.testService.value();
+			store.overrideSelector(toEditOrNotToEdit, result);
+			store.refreshState();
+			component.testService.mode.set(Modes.SUMMARY);
+			fixture.detectChanges();
+			expect(fixture.nativeElement.textContent).toContain(
+				'Why it does not comply with special requirements of part 9:'
+			);
+			expect(fixture.nativeElement.querySelector('#test-adrPart9Explanation').textContent).toContain('Vehicle details');
+		});
+
+		it('updates the signal form from the checkboxes and displays a live character count', () => {
+			const part9 = fixture.nativeElement.querySelector('#reasons-part9-checkbox') as HTMLInputElement;
+			part9.click();
+			fixture.detectChanges();
+			const documentation = fixture.nativeElement.querySelector('#part9DocumentationNotes') as HTMLTextAreaElement;
+			documentation.value = 'Example';
+			documentation.dispatchEvent(new Event('input'));
+			fixture.detectChanges();
+			expect(component.testService.testType.adrFail.reasons().value()).toEqual([ADR_FAILURE_PART_9]);
+			expect(component.testService.testType.adrFail.part9DocumentationNotes().value()).toBe('Example');
+			expect(fixture.nativeElement.querySelector('#part9DocumentationNotes-max-length').textContent).toContain(
+				'993 characters remaining'
+			);
+		});
 	});
 
 	it('disables amendment-only fields while leaving editable fields enabled', () => {

@@ -67,6 +67,63 @@
       }
     </ng-template>
 
+    <ng-template #adrFailureFields>
+      @if (!testType.adrFail.reasons().hidden()) {
+        <div
+          [class.govuk-form-group--error]="
+            testType.adrFail.reasons().touched() &&
+            testType.adrFail.reasons().invalid()
+          "
+        >
+          <govuk-checkbox-group
+            label="Reason(s) for failure"
+            [formField]="testType.adrFail.reasons"
+            [options]="adrFailureOptions"
+          />
+        </div>
+        @if (!testType.adrFail.part9DocumentationNotes().hidden()) {
+          <fieldset
+            class="govuk-fieldset"
+            [class.govuk-form-group--error]="
+              testType.adrFail().touched() && testType.adrFail().invalid()
+            "
+            [attr.aria-describedby]="
+              testType.adrFail().touched() && testType.adrFail().errors().length
+                ? 'adr-part9-error'
+                : null
+            "
+          >
+            <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
+              Explain why it does not comply with special requirements of Part 9
+            </legend>
+            @if (testType.adrFail().touched()) {
+              @for (error of testType.adrFail().errors(); track error.kind) {
+                @if (error.kind === 'adrPart9Explanation') {
+                  <p class="govuk-error-message" id="adr-part9-error">
+                    <span class="govuk-visually-hidden">Error: </span>
+                    Enter an explanation into the documentation, declarations or
+                    vehicle sections
+                  </p>
+                }
+              }
+            }
+            <govuk-form-group-textarea
+              label="Documentation"
+              [formField]="testType.adrFail.part9DocumentationNotes"
+            />
+            <govuk-form-group-textarea
+              label="Declarations"
+              [formField]="testType.adrFail.part9DeclarationsNotes"
+            />
+            <govuk-form-group-textarea
+              label="Vehicle"
+              [formField]="testType.adrFail.part9VehicleNotes"
+            />
+          </fieldset>
+        }
+      }
+    </ng-template>
+
     @if (testService.mode() === Modes.AMEND && !testType.createdAt().hidden()) {
       <!-- Created -->
       <govuk-form-group-date
@@ -129,6 +186,7 @@
         label="Description"
         [formField]="testType.testTypeName"
       ></govuk-form-group-input>
+      <ng-container [ngTemplateOutlet]="adrFailureFields" />
     }
 
     @if (shouldShowGenerateADRCertificate()) {
@@ -219,6 +277,7 @@
           label="Description"
           [formField]="testType.testTypeName"
         ></govuk-form-group-input>
+        <ng-container [ngTemplateOutlet]="adrFailureFields" />
 
         @if (
           testService.isSpecialistGroup4() &&
@@ -572,6 +631,60 @@
                 {{ testResult.testTypes[0].testTypeName | defaultNullOrEmpty }}
               </td>
             </tr>
+          }
+          @if (
+            testService.isGroup7() &&
+              testResult.testTypes[0].testResult === 'fail' &&
+              testResult.testTypes[0].adrFail;
+            as adrFail
+          ) {
+            <tr class="govuk-table__row">
+              <td class="govuk-table__header" style="width: 30%">
+                Reason(s) for failure:
+              </td>
+              <td class="govuk-table__cell" id="test-adrFailureReasons">
+                @if (adrFail.isRwtStandardFailure) {
+                  <p class="govuk-body">
+                    It does not meet the required roadworthiness standard
+                  </p>
+                }
+                @if (adrFail.isPart9Failure) {
+                  <p class="govuk-body">
+                    It does not comply with the special requirements of Part 9
+                  </p>
+                }
+              </td>
+            </tr>
+            @if (
+              adrFail.isPart9Failure &&
+              (adrFail.part9DocumentationNotes ||
+                adrFail.part9DeclarationsNotes ||
+                adrFail.part9VehicleNotes)
+            ) {
+              <tr class="govuk-table__row">
+                <td class="govuk-table__header" style="width: 30%">
+                  Why it does not comply with special requirements of part 9:
+                </td>
+                <td
+                  class="govuk-table__cell whitespace-pre-line overflow-anywhere"
+                  id="test-adrPart9Explanation"
+                >
+                  @if (adrFail.part9DocumentationNotes) {
+                    <p class="govuk-body">
+                      {{ adrFail.part9DocumentationNotes }}
+                    </p>
+                  }
+                  @if (adrFail.part9DeclarationsNotes) {
+                    <p class="govuk-body">
+                      {{ adrFail.part9DeclarationsNotes }}
+                    </p>
+                  }
+                  @if (adrFail.part9VehicleNotes) {
+                    <p class="govuk-body">{{ adrFail.part9VehicleNotes }}</p>
+                  }
+                </td>
+              </tr>
+            }
           }
           @if (!testType.certificateNumber().hidden()) {
             <tr class="govuk-table__row">

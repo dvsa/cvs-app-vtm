@@ -78,8 +78,23 @@ describe('TestResultSummaryWrapperComponent', () => {
 		expect(testService.initialMode()).toBe(Modes.VIEW);
 	});
 
+	it.each(['59', '60', '50'])('renders the V2 history for group 7 test type %s', (testTypeId) => {
+		featureToggleService.isFeatureEnabled.mockReturnValue(true);
+		store.overrideSelector(toEditOrNotToEdit, { testTypes: [{ testTypeId }] } as TestResultSchema);
+		store.refreshState();
+		const fixture = TestBed.createComponent(TestResultSummaryWrapperComponent);
+		fixture.detectChanges();
+
+		expect(fixture.nativeElement.querySelector('app-test-record-v2')).toBeTruthy();
+		expect(fixture.nativeElement.querySelector('app-test-result-summary')).toBeNull();
+		expect(featureToggleService.isFeatureEnabled).toHaveBeenCalledWith('testresultamend');
+	});
+
 	it.each([
 		{ testTypeId: '39', enabled: false },
+		{ testTypeId: '59', enabled: false },
+		{ testTypeId: '60', enabled: false },
+		{ testTypeId: '50', enabled: false },
 		{ testTypeId: '1', enabled: true },
 	])('retains the V1 view for test type $testTypeId when enabled=$enabled', ({ testTypeId, enabled }) => {
 		featureToggleService.isFeatureEnabled.mockReturnValue(enabled);

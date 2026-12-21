@@ -263,7 +263,15 @@ export class TestResultsEffects {
 				if (testTypeId) {
 					(mergedForms as TestResultSchema).testTypes[0].testTypeId = testTypeId;
 				}
-
+				const sourceTest = selectedTestResult?.testTypes?.[0];
+				if (
+					'preserveAdrFail' in action &&
+					action.preserveAdrFail &&
+					sourceTest?.testTypeId === testTypeId &&
+					sourceTest.adrFail
+				) {
+					(mergedForms as TestResultSchema).testTypes[0].adrFail = structuredClone(sourceTest.adrFail);
+				}
 				return of(
 					templateSectionsChanged({
 						sectionTemplates: Object.values(tpl),

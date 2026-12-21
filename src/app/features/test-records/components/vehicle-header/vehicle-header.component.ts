@@ -1,8 +1,8 @@
 import { TechnicalRecordService } from '@/src/app/services/technical-record/technical-record.service';
 import { isTestTypeOldIvaOrMsva } from '@/src/app/store/test-records';
-import { AsyncPipe, DatePipe, UpperCasePipe } from '@angular/common';
+import { AsyncPipe, DatePipe, NgTemplateOutlet, UpperCasePipe } from '@angular/common';
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, TemplateRef, computed, inject, input } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { IconComponent } from '@components/icon/icon.component';
 import { NumberPlateComponent } from '@components/number-plate/number-plate.component';
@@ -55,6 +55,7 @@ import { Observable, map } from 'rxjs';
 		NumberPlateComponent,
 		TagComponent,
 		RetrieveDocumentDirective,
+		NgTemplateOutlet,
 		AsyncPipe,
 		UpperCasePipe,
 		DatePipe,
@@ -69,6 +70,7 @@ export class VehicleHeaderComponent {
 	readonly testResult = input<TestResultSchema | null>();
 	readonly testNumber = input<string | null>();
 	readonly isReview = input(false);
+	readonly certificateTemplate = input<TemplateRef<unknown> | null>(null);
 
 	store = inject(Store);
 	activatedRoute = inject(ActivatedRoute);
