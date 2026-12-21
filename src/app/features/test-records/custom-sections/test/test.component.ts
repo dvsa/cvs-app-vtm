@@ -78,6 +78,15 @@ export class TestComponent implements OnInit {
 	abandonReasons = computed(() => this.getAbandonReasonsList());
 
 	readonly FormNodeWidth = FormNodeWidth;
+	readonly ADR_FAILURE_PART_9 = ADR_FAILURE_PART_9;
+	readonly part9ExplanationError = computed(
+		() =>
+			this.testService.testType.adrFail().touched() &&
+			this.testService.testType
+				.adrFail()
+				.errors()
+				.some((error) => error.kind === 'adrPart9Explanation')
+	);
 	readonly ABANDON_REASONS_REGEX = new RegExp('\\. (?<!\\..\\. )');
 	readonly YES_NO_OPTIONS = YES_NO_OPTIONS;
 	readonly adrFailureOptions = [

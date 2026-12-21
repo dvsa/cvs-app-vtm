@@ -44,6 +44,16 @@
             [checked]="isChecked(option.value)"
             (input)="toggle(option.value)"
             [attr.aria-labelledby]="`${id}-${option.value}-label`"
+            [attr.aria-controls]="
+              conditionalTemplate() && option.value === conditionalValue()
+                ? `${id}-${option.value}-conditional`
+                : null
+            "
+            [attr.aria-expanded]="
+              conditionalTemplate() && option.value === conditionalValue()
+                ? !!isChecked(option.value)
+                : null
+            "
             [disabled]="disabled()"
           />
           <label
@@ -54,6 +64,21 @@
             {{ option.label }}
           </label>
         </div>
+        @if (conditionalTemplate(); as template) {
+          @if (option.value === conditionalValue()) {
+            <div
+              class="govuk-checkboxes__conditional"
+              [class.govuk-checkboxes__conditional--hidden]="
+                !isChecked(option.value)
+              "
+              [id]="`${id}-${option.value}-conditional`"
+            >
+              @if (isChecked(option.value)) {
+                <ng-container [ngTemplateOutlet]="template" />
+              }
+            </div>
+          }
+        }
       }
     </div>
   </fieldset>

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, forwardRef, input, model, output } from '@angular/core';
+import { Component, TemplateRef, forwardRef, input, model, output } from '@angular/core';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { TagComponent } from '@components/tag/tag.component';
 import { GovukFormGroupBaseComponent } from '@forms/components/govuk-form-group-base/govuk-form-group-base.component';
@@ -26,6 +26,8 @@ export class GovukCheckboxGroupComponent extends GovukFormGroupBaseComponent imp
 	// A signal form field may hold the options as one delimited string, which writeValue splits.
 	value = model<unknown[] | string | null>(null);
 	size = input<'small' | 'regular'>('regular');
+	readonly conditionalValue = input<string>();
+	readonly conditionalTemplate = input<TemplateRef<unknown> | null>(null);
 
 	readonly options =
 		input.required<

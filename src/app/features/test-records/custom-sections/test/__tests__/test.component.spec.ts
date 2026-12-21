@@ -137,11 +137,58 @@ describe('TestComponent', () => {
 			expect(fixture.nativeElement.querySelector('#test-adrPart9Explanation').textContent).toContain('Vehicle details');
 		});
 
-		it('updates the signal form from the checkboxes and displays a live character count', () => {
+		it('marks the nested explanation group and each textarea only for a missing group explanation', () => {
+			const adr = component.testService.testType.adrFail;
+			adr.reasons().value.set([ADR_FAILURE_PART_9]);
+			fixture.detectChanges();
+			const conditional = fixture.nativeElement.querySelector('#reasons-part9-conditional') as HTMLElement;
+			const fieldset = conditional.querySelector('fieldset') as HTMLFieldSetElement;
+			const errorGroup = fieldset.parentElement as HTMLElement;
+			const fields = Array.from(conditional.querySelectorAll('textarea'));
+			expect(fields).toHaveLength(3);
+			expect(errorGroup.classList.contains('govuk-form-group')).toBe(true);
+			expect(fields.every((field) => errorGroup.contains(field))).toBe(true);
+			expect(errorGroup.classList.contains('govuk-form-group--error')).toBe(false);
+			expect(fields.every((field) => !field.classList.contains('govuk-textarea--error'))).toBe(true);
+
+			component.testService.form().markAsTouched();
+			fixture.detectChanges();
+			expect(errorGroup.classList.contains('govuk-form-group--error')).toBe(true);
+			expect(conditional.querySelectorAll('#adr-part9-error')).toHaveLength(1);
+			for (const field of fields) {
+				expect(field.classList.contains('govuk-textarea--error')).toBe(true);
+				expect(field.getAttribute('aria-invalid')).toBe('true');
+				expect(field.getAttribute('aria-describedby')).toContain('adr-part9-error');
+			}
+
+			adr.part9VehicleNotes().value.set('Vehicle details');
+			fixture.detectChanges();
+			expect(errorGroup.classList.contains('govuk-form-group--error')).toBe(false);
+			expect(conditional.querySelector('#adr-part9-error')).toBeNull();
+			expect(fields.every((field) => !field.classList.contains('govuk-textarea--error'))).toBe(true);
+
+			adr.part9VehicleNotes().value.set('x'.repeat(1001));
+			fixture.detectChanges();
+			expect(errorGroup.classList.contains('govuk-form-group--error')).toBe(false);
+			expect(conditional.querySelector('#adr-part9-error')).toBeNull();
+			expect(fields[0].classList.contains('govuk-textarea--error')).toBe(false);
+			expect(fields[1].classList.contains('govuk-textarea--error')).toBe(false);
+			expect(fields[2].classList.contains('govuk-textarea--error')).toBe(true);
+		});
+
+		it('updates the signal form from the checkboxes and displays a live character count', async () => {
 			const part9 = fixture.nativeElement.querySelector('#reasons-part9-checkbox') as HTMLInputElement;
+			const conditional = fixture.nativeElement.querySelector('#reasons-part9-conditional') as HTMLElement;
+			expect(part9.getAttribute('aria-controls')).toBe(conditional.id);
+			expect(part9.getAttribute('aria-expanded')).toBe('false');
+			expect(conditional.classList.contains('govuk-checkboxes__conditional--hidden')).toBe(true);
+			expect(conditional.previousElementSibling?.contains(part9)).toBe(true);
 			part9.click();
 			fixture.detectChanges();
+			expect(part9.getAttribute('aria-expanded')).toBe('true');
+			expect(conditional.classList.contains('govuk-checkboxes__conditional--hidden')).toBe(false);
 			const documentation = fixture.nativeElement.querySelector('#part9DocumentationNotes') as HTMLTextAreaElement;
+			expect(conditional.contains(documentation)).toBe(true);
 			documentation.value = 'Example';
 			documentation.dispatchEvent(new Event('input'));
 			fixture.detectChanges();
@@ -150,6 +197,16 @@ describe('TestComponent', () => {
 			expect(fixture.nativeElement.querySelector('#part9DocumentationNotes-max-length').textContent).toContain(
 				'993 characters remaining'
 			);
+			part9.click();
+			fixture.detectChanges();
+			expect(part9.getAttribute('aria-expanded')).toBe('false');
+			expect(conditional.classList.contains('govuk-checkboxes__conditional--hidden')).toBe(true);
+			expect(conditional.querySelector('#part9DocumentationNotes')).toBeNull();
+			part9.click();
+			fixture.detectChanges();
+			await fixture.whenStable();
+			fixture.detectChanges();
+			expect((conditional.querySelector('#part9DocumentationNotes') as HTMLTextAreaElement).value).toBe('Example');
 		});
 	});
 
