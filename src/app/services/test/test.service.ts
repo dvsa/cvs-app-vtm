@@ -661,6 +661,7 @@ export class TestService {
 			when: (context) => {
 				if (coifTestDatesApply()) return !passOrAbandoned(context);
 				const mode = this.mode();
+				if ((mode === Modes.VIEW || mode === Modes.SUMMARY) && this.isGroup7()) return true;
 				if (mode === Modes.VIEW || (mode === Modes.SUMMARY && this.isAmendFlow())) {
 					return this.withoutTestDates();
 				}
@@ -695,6 +696,7 @@ export class TestService {
 				if (coifTestDatesApply()) return !passOrAbandoned(context);
 				const mode = this.mode();
 				if (this.isGroup15And16()) return true;
+				if ((mode === Modes.VIEW || mode === Modes.SUMMARY) && this.isGroup7()) return true;
 				if (mode === Modes.VIEW || (mode === Modes.SUMMARY && this.isAmendFlow())) {
 					return this.withoutTestDates();
 				}

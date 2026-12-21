@@ -517,6 +517,60 @@ describe('TestComponent', () => {
 	});
 
 	it.each([
+		['59', TestResults.PASS],
+		['60', TestResults.FAIL],
+		['50', TestResults.ABANDONED],
+	])('hides expiry and anniversary dates for ADR test %s in history', (testTypeId, outcome) => {
+		const result = {
+			vehicleType: 'hgv',
+			testTypes: [{ testTypeId, testResult: outcome, testExpiryDate: '2027-02-01', testAnniversaryDate: '2027-01-01' }],
+		} as TestResultSchema;
+		store.overrideSelector(toEditOrNotToEdit, result);
+		store.refreshState();
+		component.testService.patch(result);
+		component.testService.initialMode.set(Modes.VIEW);
+		component.testService.mode.set(Modes.VIEW);
+		fixture.detectChanges();
+
+		expect(component.testService.testType.testExpiryDate().hidden()).toBe(true);
+		expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(true);
+		expect(fixture.nativeElement.querySelector('#test-testExpiryDate')).toBeNull();
+		expect(fixture.nativeElement.querySelector('#test-testAnniversaryDate')).toBeNull();
+
+		for (const initialMode of [Modes.AMEND, Modes.EDIT]) {
+			component.testService.initialMode.set(initialMode);
+			component.testService.mode.set(Modes.SUMMARY);
+			fixture.detectChanges();
+			expect(component.testService.testType.testExpiryDate().hidden()).toBe(true);
+			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(true);
+			expect(fixture.nativeElement.querySelector('#test-testExpiryDate')).toBeNull();
+			expect(fixture.nativeElement.querySelector('#test-testAnniversaryDate')).toBeNull();
+		}
+	});
+
+	it('retains both date rows in non ADR history', () => {
+		const result = {
+			vehicleType: 'hgv',
+			testTypes: [
+				{
+					testTypeId: '1',
+					testResult: TestResults.PASS,
+					testExpiryDate: '2027-02-01',
+					testAnniversaryDate: '2027-01-01',
+				},
+			],
+		} as TestResultSchema;
+		store.overrideSelector(toEditOrNotToEdit, result);
+		store.refreshState();
+		component.testService.patch(result);
+		component.testService.initialMode.set(Modes.VIEW);
+		component.testService.mode.set(Modes.VIEW);
+		fixture.detectChanges();
+		expect(fixture.nativeElement.querySelector('#test-testExpiryDate')?.textContent.trim()).toBe('01/02/2027');
+		expect(fixture.nativeElement.querySelector('#test-testAnniversaryDate')?.textContent.trim()).toBe('01/01/2027');
+	});
+
+	it.each([
 		['59', TestResults.FAIL, Modes.SUMMARY, true],
 		['49', TestResults.PASS, Modes.SUMMARY, true],
 		['49', TestResults.FAIL, Modes.SUMMARY, false],
