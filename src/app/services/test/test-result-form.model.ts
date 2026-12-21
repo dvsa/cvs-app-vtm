@@ -22,6 +22,7 @@ import {
 	TypeOfTest,
 	VehicleType,
 } from '@dvsa/cvs-type-definitions/types/v1/test-result';
+import { TEST_TYPES_GROUP7 } from '../../models/testTypeId.enum';
 import { VehicleTypes } from '../../models/vehicle-tech-record.model';
 
 export interface CodeAndDescriptionFormModel {
@@ -373,7 +374,15 @@ function omitEmpty(value: Patchable, keys: Set<string>): void {
 export function toTestResult(model: TestResultFormModel): TestResultSchema {
 	const value = structuredClone(model) as unknown as Patchable;
 	omitEmpty(value, OMITTED_WHEN_EMPTY);
-	for (const testType of value['testTypes'] as Patchable[]) {
+	for (const [index, testType] of (value['testTypes'] as Patchable[]).entries()) {
+		const modelTestType = model.testTypes[index];
+		if (
+			modelTestType &&
+			TEST_TYPES_GROUP7.includes(modelTestType.testTypeId ?? '') &&
+			modelTestType.testResult === TestResults.FAIL
+		) {
+			testType['certificateNumber'] = null;
+		}
 		omitEmpty(testType, TEST_TYPE_OMITTED_WHEN_EMPTY);
 		for (const defect of testType['customDefects'] as Patchable[]) {
 			if (defect['referenceNumber'] === null) delete defect['referenceNumber'];
