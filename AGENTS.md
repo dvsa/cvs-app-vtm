@@ -12,7 +12,7 @@ VTM (Vehicle Testing Management) is an Angular **web app**. DVSA staff use it to
 
 | Area | Choice |
 |---|---|
-| Framework | Angular 22: standalone components, signals, `inject()`, `OnPush` |
+| Framework | Angular 22: standalone components, provider functions (not NgModules), signals, `inject()`, `@Service()`, `OnPush` |
 | UI | GOV.UK Frontend 4 (`govuk-*` classes and SCSS mixins), `accessible-autocomplete` |
 | Auth | Azure AD via MSAL (`@azure/msal-angular`) |
 | State | NgRx 22 (store, effects, entity, router-store). Logs are persisted with `ngrx-store-localstorage` |
@@ -25,18 +25,9 @@ VTM (Vehicle Testing Management) is an Angular **web app**. DVSA staff use it to
 
 ## Commands
 
-```bash
-npm start             # writes env via setenv.ts, then ng serve (http://localhost:4200)
-npm run lint          # biome check src
-npm run lint:fix      # biome check src --write
-npm run format        # format HTML/SCSS
-npm run format:check
-npm test              # single run with coverage (same as test:ci)
-npm run test:watch    # watch mode
-npm run build
-```
+`package.json` `scripts` is the single source of truth for commands. Run `npm run` to list them. Don't copy the list here. `npm start` writes the environment file through `setenv.ts`, then runs `ng serve` on http://localhost:4200.
 
-CI (`.github/workflows/ci.yml`) runs a Snyk security job, then lint, format:check, test:ci and a production build. **Run lint, format:check and test before you call a change done.**
+CI (`.github/workflows/ci.yml`) is the source of truth for what must pass. It runs a Snyk security job, then lint, format check, tests with coverage and a production build. **Before you call a change done, run the same lint, format check and test scripts CI runs.**
 
 Git hooks (husky):
 - `pre-commit`: lint-staged, then `security-checks` (git-secrets, scanrepo)
@@ -145,6 +136,12 @@ Rules:
 - Interactive elements and key labels get a **kebab-case `id`**. Reusable components take ids as inputs (`id = input<string>()`). Add ids to new interactive elements. Don't rename or remove existing ones, because the `cvs-vtm-automation` Playwright suite selects elements by `#id` (and by `data-testid`).
 - Accessibility is required: labels for every control, error summaries that link to fields, and correct heading order. Follow the GOV.UK pattern for the component.
 
+### Providers over modules
+
+Configure the app with standalone provider functions, not NgModules: `provideRouter`, `provideHttpClient(withInterceptors(...))`, `provideStore`/`provideState`, `provideEffects`, and so on. Don't add new `importProvidersFrom(SomeModule)` or `Module.forRoot()` calls. When a library offers a `provide*()` function, use it.
+
+`src/main.ts` still wraps several modules in `importProvidersFrom` (`AppRoutingModule`, `AppStoreModule`, `InterceptorModule`, `MsalModule`, `GoogleTagManagerModule`). Move them to provider functions as part of planned work, not as a side effect of an unrelated change.
+
 ### Routing
 
 - Each feature has a `<feature>.routes.ts` that exports `routes: Routes`, lazy loaded with `loadChildren`/`loadComponent`.
@@ -153,7 +150,9 @@ Rules:
 
 ### Services (`src/app/services`)
 
-- `@Injectable({ providedIn: 'root' })`, one folder per domain
+- **New services use `@Service()`** (Angular 22), one folder per domain. `@Service()` is provided in root automatically, and the compiler rejects constructor injection, so it enforces `inject()`. See [Creating and using services](https://angular.dev/guide/di/creating-and-using-services).
+- For a service that should not be global (scoped to a component or route), use `@Service({ autoProvided: false })` and add it to that `providers` list.
+- Existing services use `@Injectable({ providedIn: 'root' })`. Switch one to `@Service()` when you're already changing it.
 - All HTTP calls go through `HttpService` (`@services/http/http.service`). Components never call the API directly. For reads that can be cached, use `withCache` with a `CacheKeys` entry.
 
 ### Forms
@@ -234,7 +233,7 @@ These are the same in `cvs-app-mobile` and `cvs-app-vtm`. Keep them in sync acro
 
 - `any`, `@ts-ignore` and non-null `!`, even where Biome allows them. Narrow the type instead.
 - Mutating array methods (`.sort()`, `.reverse()`, `.splice()`) on data you didn't create, and `cloneDeep`. See [Prefer immutable operations](#prefer-immutable-operations).
-- New `NgModule`s, constructor injection, `@Input`/`@Output`, `*ngIf`/`*ngFor`
+- New `NgModule`s, `importProvidersFrom` or `forRoot()` calls (use `provide*()` functions), constructor injection, `@Input`/`@Output`, `*ngIf`/`*ngFor`
 - Extending the legacy `FormNode` templates for areas that already use signal forms
 - Calling `HttpClient` from components; use `HttpService`
 - Hard-coded colours or spacing in SCSS; use GOV.UK helpers
