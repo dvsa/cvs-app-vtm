@@ -164,7 +164,7 @@ Configure the app with standalone provider functions, not NgModules: `provideRou
 ### Models and enums
 
 - Models are **interfaces** in `src/app/models/<area>/<name>.model.ts`. Prefer backend types from `@dvsa/cvs-type-definitions` when one exists.
-- Enums are `export enum PascalCase { ... }` in `*.enum.ts` files under `models/`. Don't use `const enum`.
+- Enums use a `PascalCase` name and, in new enums, `SCREAMING_SNAKE_CASE` members (`export enum VehicleType { PSV = 'psv' }`), in `*.enum.ts` files under `models/`. Some older enums have `PascalCase` members; don't rename them just to match. Don't use `const enum`.
 - New file names are kebab-case (`test-type.enum.ts`). Older camelCase and `-enum.ts` files exist; leave them as they are unless you're already moving them.
 
 ## NgRx store
@@ -175,19 +175,20 @@ One folder per domain under `src/app/store/<domain>/`, with a barrel `index.ts` 
 |---|---|
 | `<domain>.actions.ts` | actions |
 | `<domain>.reducer.ts` | `STORE_FEATURE_<DOMAIN>_KEY`, state interface, initial state, reducer, feature selector |
-| `<domain>.selectors.ts` | `createSelector` selectors |
+| `<domain>.selectors.ts` | `createSelector` selectors. New slices also export an aggregate `export const <Domain>Selectors = { ... }` |
 | `<domain>.effects.ts` | `@Injectable()` class, `inject()` fields, `name$ = createEffect(() => ...)` |
-| `<domain>-state.module.ts` | `StoreModule.forFeature` and `EffectsModule.forFeature` |
+| `<domain>-state.module.ts` | legacy slices only: `StoreModule.forFeature` and `EffectsModule.forFeature` |
 
 Patterns:
-- **New action files use `createActionGroup`** (as `feature-flags` and `batch` do). Most existing slices use `createAction` with a `[Source] Event` prefix. Keep that style when you edit one of those files.
-- **New reducers prefer `createFeature`**, which generates selectors. Use `createEntityAdapter` for collections keyed by id.
+- **New action files use `createActionGroup`** (as `feature-flags` and `batch` do), exported as `<Domain>Actions`. Most existing slices use `createAction` with a `[Source] Event` prefix. Keep that style when you edit one of those files.
+- **New reducers use `createFeature`**, exported as `<domain>Feature`, which generates selectors.
+- Consumers of new slices import the `<Domain>Selectors` object (`<Domain>Selectors.selectFoo`). Use `createEntityAdapter` for collections keyed by id.
 - Effects catch errors inside the inner observable (`catchError((e) => of(xFailed({ error: e.message })))`) so the effect stream stays alive. Non-dispatching effects use `{ dispatch: false }`.
 - Use `concatLatestFrom` from `@ngrx/operators` to read state inside an effect.
 
 **When you add a new slice, register it:**
-1. `src/app/store/index.ts`: the `State` interface, `initialAppState` and the `reducers` map
-2. A `<domain>-state.module.ts`, imported in `app-store.module.ts`
+1. `src/app/store/index.ts`: the `State` interface and `initialAppState`
+2. `src/main.ts`: `provideState(<domain>Feature)` and `provideEffects(<Domain>Effects)` in the `providers` list. Don't create a new `<domain>-state.module.ts`.
 
 ## Cross-cutting concerns
 
@@ -204,19 +205,21 @@ Patterns:
 - **Store:** `provideMockStore({ initialState: initialAppState })`. Use `store.overrideSelector(...)` for selector values. `test-providers.ts` refreshes each `MockStore` and resets selector overrides after each test.
 - **Shared environment:** Vitest runs with `isolate: false`. **Never mutate imported fixtures or initial state.** Copy them with `structuredClone` in `beforeEach`.
 - **Effects:** `provideMockActions(() => actions$)`, using a `ReplaySubject` or `TestScheduler` marbles.
-- **Mocks:** reuse `src/mocks/` (`@mocks/*`) before you write new ones.
+- **Mocks:** reuse `src/mocks/` (`@mocks/*`) before you write new ones. New mock files are named `<kebab-name>.mock.ts`, and service mocks export `class XServiceMock`.
 - End-to-end tests live in `cvs-vtm-automation` (Playwright).
 
 ## Commits, branches and PRs
 
 - Use **Conventional Commits** (enforced by commitlint). The scope is the Jira ticket: `feat(CB2-12345): short description`. Use `CB2-0000` when there is no ticket. The subject should be lower case.
-- Allowed types: `feat`, `fix`, `chore`, `test`, `perf`, `refactor`, `docs`, `ci`, `revert`, `breaking`, `breaking_change`
+- Allowed types: `feat`, `fix`, `chore`, `test`, `perf`, `refactor`, `docs`, `ci`, `revert`, `breaking`, `breaking_change`. These rules are shared with `cvs-app-mobile`.
 - Branches: `feature/CB2-12345` (or `feat/`), `fix/CB2-12345`, `chore/<desc>`. Release branches are `release/**`.
 - PRs target `develop`. Follow `.github/pull_request_template.md`. Pushes to `develop` deploy automatically.
 
 ## Shared CVS frontend conventions
 
-These are the same in `cvs-app-mobile` and `cvs-app-vtm`. Keep them in sync across both `AGENTS.md` files.
+This section is identical in `cvs-app-mobile` and `cvs-app-vtm`. Keep the two copies in sync: change both in the same pair of PRs.
+
+### Already common to both apps
 
 - Angular 22 standalone components, `inject()`, signal `input()`/`output()`, `selectSignal`, built-in control flow
 - Separate `.html`/`.scss` files. Inline templates only for templates under ~10 lines.
@@ -228,6 +231,29 @@ These are the same in `cvs-app-mobile` and `cvs-app-vtm`. Keep them in sync acro
 - `isFeatureEnabled('flag-key')` for feature flags; remove dead branches when a flag is retired
 - Kebab-case element ids for automation
 - Conventional Commits with a `CB2-` ticket scope, the same PR template, PRs to `develop`
+
+### Agreed standards for new code
+
+The two apps differed on these, so the team picked one way. Apply them to **new code**, and to existing code you are already changing. Don't open PRs that only reformat old code to match.
+
+| Area | Standard |
+|---|---|
+| Services | `@Service()` (root-provided, `inject()` only). `@Service({ autoProvided: false })` for scoped services. |
+| App configuration | `provide*()` provider functions. No new NgModules, `importProvidersFrom` or `forRoot()`. |
+| Change detection | `ChangeDetectionStrategy.OnPush` on every new component, driven by signals |
+| NgRx actions | `createActionGroup({ source, events })`, exported as `XActions` |
+| NgRx reducers | `createFeature({ name, reducer })`, exported as `xFeature` |
+| NgRx registration | Standalone providers (`provideState`/`provideEffects` or the root `provideStore` map). No new state `NgModule`s. |
+| Selectors | One aggregate object per slice, `export const XSelectors = { ... }`. Consumers use `XSelectors.selectFoo`. |
+| Enums | `PascalCase` enum name, `SCREAMING_SNAKE_CASE` members: `export enum VehicleType { PSV = 'psv' }`. Never `const enum`. |
+| Spec `describe` | The class or unit name only: `describe('VehicleDetailsPage')`, `describe('FeatureFlagReducer')` |
+| RxJS imports | Everything from `'rxjs'`, never `'rxjs/operators'` |
+| Deep clone | `structuredClone`, never lodash `cloneDeep` |
+| Unsubscribing | `takeUntilDestroyed()` (or `DestroyRef`). No new `destroy$` subjects. |
+| Mocks | Files named `<kebab-name>.mock.ts`, service mocks as `class XServiceMock`, kept under the app's mock root (`@test-config/*` in mobile, `@mocks/*` in VTM) |
+| npm scripts | `npm test` (single run with coverage), `npm run test:watch`, `npm run test:ci` (what CI runs) |
+| commitlint | The same rules file in both repos: conventional types plus `ci`, `docs`, `revert`, `breaking`; lower-case subject |
+| Git hooks | `pre-commit`: lint-staged and a secrets scan (git-secrets, scanrepo). `commit-msg`: commitlint. No `pre-push`. Snyk runs in CI. |
 
 ## Things to avoid
 
