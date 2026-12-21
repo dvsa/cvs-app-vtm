@@ -37,6 +37,7 @@ import {
 	createTestResultFailed,
 	createTestResultSuccess,
 	editingTestResult,
+	editingTestResultV2,
 	fetchSelectedTestResult,
 	fetchSelectedTestResultFailed,
 	fetchSelectedTestResultSuccess,
@@ -580,7 +581,7 @@ describe('TestResultsEffects', () => {
 			testScheduler.run(({ hot, expectObservable }) => {
 				store.overrideSelector(selectedTestResultState, testResult);
 				actions$ = hot('-a', {
-					a: editingTestResult({ testTypeId: '59', ...(preserveAdrFail ? { preserveAdrFail } : {}) }),
+					a: preserveAdrFail ? editingTestResultV2({ testTypeId: '59' }) : editingTestResult({ testTypeId: '59' }),
 				});
 				expectObservable(effects.generateSectionTemplatesAndtestResultToUpdate$).toBe('-(bc)', {
 					b: templateSectionsChanged({
@@ -1147,34 +1148,37 @@ describe('TestResultsEffects', () => {
 	});
 
 	describe('onEnterTestCreateOrAmend', () => {
-		it('should clear the shared test form and its interaction state', () => {
-			const testService = TestBed.inject(TestService);
-			testService.patch({
-				vin: 'VIN00000001',
-				vrm: 'AB12CDE',
-				bodyType: { code: 'b', description: 'Box' },
-				vtg15: { vtg15Required: false, unNumber: '0123' },
-			});
-			testService.form.vin().markAsTouched();
-			testService.form.vin().markAsDirty();
+		it.each([testTypeIdChanged({ testTypeId: '65' }), editingTestResultV2({ testTypeId: '59' })])(
+			'should clear the shared test form and its interaction state for $type',
+			(action) => {
+				const testService = TestBed.inject(TestService);
+				testService.patch({
+					vin: 'VIN00000001',
+					vrm: 'AB12CDE',
+					bodyType: { code: 'b', description: 'Box' },
+					vtg15: { vtg15Required: false, unNumber: '0123' },
+				});
+				testService.form.vin().markAsTouched();
+				testService.form.vin().markAsDirty();
 
-			testScheduler.run(({ hot, flush }) => {
-				actions$ = hot('-a', { a: testTypeIdChanged({ testTypeId: '65' }) });
+				testScheduler.run(({ hot, flush }) => {
+					actions$ = hot('-a', { a: action });
 
-				effects.onEnterTestCreateOrAmend.subscribe();
+					effects.onEnterTestCreateOrAmend.subscribe();
 
-				flush();
-			});
+					flush();
+				});
 
-			expect(testService.model()).toMatchObject({
-				vin: '',
-				vrm: null,
-				bodyType: { code: '', description: '' },
-				vtg15: { vtg15Required: null, unNumber: null },
-			});
-			expect(testService.form.vin().touched()).toBe(false);
-			expect(testService.form.vin().dirty()).toBe(false);
-		});
+				expect(testService.model()).toMatchObject({
+					vin: '',
+					vrm: null,
+					bodyType: { code: '', description: '' },
+					vtg15: { vtg15Required: null, unNumber: null },
+				});
+				expect(testService.form.vin().touched()).toBe(false);
+				expect(testService.form.vin().dirty()).toBe(false);
+			}
+		);
 	});
 
 	describe('updateTestRecordSuccess$', () => {

@@ -35,6 +35,7 @@ import {
 	createTestResultFailed,
 	createTestResultSuccess,
 	editingTestResult,
+	editingTestResultV2,
 	fetchSelectedTestResult,
 	fetchSelectedTestResultFailed,
 	fetchSelectedTestResultSuccess,
@@ -213,7 +214,7 @@ export class TestResultsEffects {
 
 	generateSectionTemplatesAndtestResultToUpdate$ = createEffect(() =>
 		this.actions$.pipe(
-			ofType(editingTestResult, testTypeIdChanged),
+			ofType(editingTestResult, editingTestResultV2, testTypeIdChanged),
 			mergeMap((action) =>
 				of(action).pipe(
 					withLatestFrom(
@@ -264,12 +265,7 @@ export class TestResultsEffects {
 					(mergedForms as TestResultSchema).testTypes[0].testTypeId = testTypeId;
 				}
 				const sourceTest = selectedTestResult?.testTypes?.[0];
-				if (
-					'preserveAdrFail' in action &&
-					action.preserveAdrFail &&
-					sourceTest?.testTypeId === testTypeId &&
-					sourceTest.adrFail
-				) {
+				if (action.type === editingTestResultV2.type && sourceTest?.testTypeId === testTypeId && sourceTest.adrFail) {
 					(mergedForms as TestResultSchema).testTypes[0].adrFail = structuredClone(sourceTest.adrFail);
 				}
 				return of(
@@ -357,7 +353,7 @@ export class TestResultsEffects {
 	onEnterTestCreateOrAmend = createEffect(
 		() =>
 			this.actions$.pipe(
-				ofType(contingencyTestTypeSelected, editingTestResult, testTypeIdChanged),
+				ofType(contingencyTestTypeSelected, editingTestResult, editingTestResultV2, testTypeIdChanged),
 				tap(() => this.testService.resetForm())
 			),
 		{ dispatch: false }

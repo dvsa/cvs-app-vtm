@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { GlobalErrorService } from '@core/components/global-error/global-error.service';
+import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
 import { VehicleType as VehicleTypes } from '@dvsa/cvs-type-definitions/types/v1/enums/vehicleType.enum.js';
 import { MediaSchema, TestResultTestTypeSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
 import { mockTestResult } from '@mocks/mock-test-result';
@@ -339,6 +340,36 @@ describe('VehicleHeaderComponent', () => {
 	describe('getCertificateLinkText', () => {
 		it('should return null if test is undefined', () => {
 			expect(component.getCertificateLinkText(undefined)).toBe(null);
+		});
+
+		describe('ADR certificate eligibility', () => {
+			it('keeps ADR certificates unavailable unless V2 supplies an override', () => {
+				const result = mockTestResult();
+				result.testTypes[0].testTypeId = '59';
+				result.testTypes[0].testResult = TestResults.FAIL;
+				fixture.componentRef.setInput('testResult', result);
+				fixture.detectChanges();
+				expect(component.canDownloadCertificate(result)).toBe(false);
+				expect(fixture.nativeElement.querySelector('#test-certificate-link')).toBeNull();
+
+				fixture.componentRef.setInput('certificateOverride', { testNumber: 'ADR123', notFoundMessage: 'Not found' });
+				fixture.detectChanges();
+				expect(component.canDownloadCertificate(result)).toBe(true);
+				expect(fixture.nativeElement.querySelector('#test-certificate-link')?.textContent.trim()).toBe('ADR123');
+
+				fixture.componentRef.setInput('isReview', true);
+				fixture.detectChanges();
+				expect(component.canDownloadCertificate(result)).toBe(false);
+				expect(fixture.nativeElement.querySelector('#test-certificate-link')).toBeNull();
+			});
+
+			it('does not make passed ADR tests downloadable with an override', () => {
+				const result = mockTestResult();
+				result.testTypes[0].testTypeId = '59';
+				result.testTypes[0].testResult = TestResults.PASS;
+				fixture.componentRef.setInput('certificateOverride', { testNumber: 'ADR123', notFoundMessage: 'Not found' });
+				expect(component.canDownloadCertificate(result)).toBe(false);
+			});
 		});
 
 		it('should return testNumber for roadworthiness tests', () => {

@@ -4,6 +4,7 @@ import { UserService } from '@/src/app/services/user-service/user-service';
 import { initialAppState } from '@/src/app/store';
 import { techRecord } from '@/src/app/store/technical-records';
 import {
+	editingTestResultV2,
 	patchEditingTestResult,
 	selectRecallsState,
 	testResultInEdit,
@@ -160,9 +161,9 @@ describe('TestRecordV2Component', () => {
 			store.refreshState();
 			testService.mode.set(mode);
 			testService.initialMode.set(mode);
-			const editing = vi.spyOn(testRecordsService, 'editingTestResult');
+			const dispatch = vi.spyOn(store, 'dispatch');
 			fixture.detectChanges();
-			expect(editing).toHaveBeenCalledWith(result, true);
+			expect(dispatch).toHaveBeenCalledWith(editingTestResultV2({ testTypeId: '59' }));
 		});
 	});
 

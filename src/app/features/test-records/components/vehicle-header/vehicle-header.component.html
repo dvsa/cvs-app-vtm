@@ -284,19 +284,21 @@
           <div class="govuk-summary-list__row">
             <dt class="govuk-summary-list__key">Certificate:</dt>
             <dd id="test-certificate" class="govuk-summary-list__value">
-              @if (certificateTemplate(); as template) {
-                <ng-container [ngTemplateOutlet]="template" />
-              } @else if (canDownloadCertificate(testResult)) {
+              @if (canDownloadCertificate(testResult)) {
                 <a
                   id="test-certificate-link"
                   class="govuk-link"
                   href="javascript:void(0)"
                   appRetrieveDocument
                   [params]="certificateParams"
-                  [fileName]="`${testNumber()}_${testResult.vin}`"
+                  [fileName]="`${certificateOverride()?.testNumber ?? testNumber()}_${testResult.vin}`"
                   [documentType]="DocumentType.CERTIFICATE"
+                  [notFoundMessage]="certificateOverride()?.notFoundMessage"
                 >
-                  {{ getCertificateLinkText(test) | defaultNullOrEmpty }}
+                  {{
+                    certificateOverride()?.testNumber ??
+                      getCertificateLinkText(test) | defaultNullOrEmpty
+                  }}
                 </a>
               } @else {
                 {{ getCertificateLinkText(test) | defaultNullOrEmpty }}
