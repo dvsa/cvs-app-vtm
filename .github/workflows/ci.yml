@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   security:
-    uses: dvsa/.github/.github/workflows/nodejs-security.yaml@v7
+    uses: dvsa/.github/.github/workflows/nodejs-security.yaml@64b9b34f81448f13d0aac8a6715955f3d7fa3ceb # v7
     with:
       args: '--all-projects'
     secrets:
