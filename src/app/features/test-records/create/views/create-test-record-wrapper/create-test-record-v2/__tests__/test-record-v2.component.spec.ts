@@ -10,11 +10,16 @@ import {
 	testResultInEdit,
 	toEditOrNotToEdit,
 } from '@/src/app/store/test-records';
-import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResponse, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { importProvidersFrom } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
+import { TestStatus } from '@dvsa/cvs-type-definitions/types/v1/enums/testStatus.enum.js';
 import { TestResultSchema, TestResultTestTypeSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
+import { environment } from '@environments/environment';
+import { InterceptorModule } from '@interceptors/interceptor.module';
 import { createMockTestResult } from '@mocks/test-result.mock';
 import { createMockTestType } from '@mocks/test-type.mock';
 import { Modes } from '@models/modes.enum';
@@ -55,6 +60,9 @@ describe('TestRecordV2Component', () => {
 			providers: [
 				provideMockStore({ initialState: initialAppState }),
 				provideRouter([]),
+				provideHttpClient(withInterceptorsFromDi()),
+				provideHttpClientTesting(),
+				importProvidersFrom(InterceptorModule),
 				{ provide: Actions, useValue: actions$ },
 				{ provide: UserService, useValue: MockUserService },
 			],
@@ -106,14 +114,23 @@ describe('TestRecordV2Component', () => {
 				.spyOn(TestBed.inject(HttpService), 'getDocument')
 				.mockReturnValue(of(new HttpResponse({ body: 'pdf' })));
 			const open = vi.spyOn(TestBed.inject(DocumentsService), 'openDocumentFromResponse').mockImplementation(() => {});
-			const link = fixture.nativeElement.querySelector('#test-certificate-link') as HTMLAnchorElement;
+			const link = fixture.nativeElement.querySelector('#test-adrii-link') as HTMLAnchorElement;
 			expect(link.textContent?.trim()).toBe('Download ADRII');
+			const certificateCell = fixture.nativeElement.querySelector('#test-certificate') as HTMLElement;
+			const adrCell = fixture.nativeElement.querySelector('#test-adrii') as HTMLElement;
+			expect(certificateCell.textContent?.trim()).toBe('-');
+			expect(certificateCell.querySelector('a')).toBeNull();
+			expect(adrCell.parentElement?.previousElementSibling).toBe(certificateCell.parentElement);
+			expect(adrCell.parentElement?.querySelector('dt')?.textContent?.trim()).toBe(
+				'ADRII (Notification of refusal of a certificate of approval):'
+			);
 			link.click();
 			expect(download).toHaveBeenCalledWith(
 				new Map([
 					['testNumber', 'A12B12345'],
 					['vinNumber', result.vin],
-				])
+				]),
+				{ handleErrorsLocally: true }
 			);
 			expect(open).toHaveBeenCalledWith(`A12B12345_${result.vin}`, 'pdf', 'pdf');
 		});
@@ -124,7 +141,7 @@ describe('TestRecordV2Component', () => {
 			{ isRwtStandardFailure: true, isPart9Failure: true },
 		])('shows the ADRII link for recorded failure reasons %o', (adrFail) => {
 			showFailedAdr({ adrFail });
-			expect(fixture.nativeElement.querySelector('#test-certificate-link')?.textContent.trim()).toBe('Download ADRII');
+			expect(fixture.nativeElement.querySelector('#test-adrii-link')?.textContent.trim()).toBe('Download ADRII');
 		});
 
 		it.each([
@@ -135,7 +152,22 @@ describe('TestRecordV2Component', () => {
 			{ label: 'a non ADR test', overrides: { testTypeId: '201' } },
 		])('does not show the ADRII link for $label', ({ overrides }) => {
 			showFailedAdr(overrides);
-			expect(fixture.nativeElement.querySelector('#test-certificate-link')).toBeNull();
+			expect(fixture.nativeElement.querySelector('#test-adrii')).toBeNull();
+		});
+
+		it('keeps the existing certificate value in its own row', () => {
+			showFailedAdr({ certificateNumber: 'EXISTING-CERT' });
+			expect(fixture.nativeElement.querySelector('#test-certificate').textContent.trim()).toBe('EXISTING-CERT');
+			expect(fixture.nativeElement.querySelector('#test-adrii-link')?.textContent.trim()).toBe('Download ADRII');
+		});
+
+		it('does not show the ADRII row for a cancelled result', () => {
+			const result = { ...showFailedAdr(), testStatus: TestStatus.CANCELLED };
+			store.overrideSelector(toEditOrNotToEdit, result);
+			store.overrideSelector(testResultInEdit, result);
+			store.refreshState();
+			fixture.detectChanges();
+			expect(fixture.nativeElement.querySelector('#test-adrii')).toBeNull();
 		});
 
 		it('reports a missing certificate and hides the link on review', () => {
@@ -144,7 +176,7 @@ describe('TestRecordV2Component', () => {
 				throwError(() => new HttpErrorResponse({ status: 404 }))
 			);
 			const errors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
-			(fixture.nativeElement.querySelector('#test-certificate-link') as HTMLAnchorElement).click();
+			(fixture.nativeElement.querySelector('#test-adrii-link') as HTMLAnchorElement).click();
 			expect(errors).toHaveBeenCalledWith([
 				{
 					error:
@@ -154,7 +186,7 @@ describe('TestRecordV2Component', () => {
 			]);
 			testService.mode.set(Modes.SUMMARY);
 			fixture.detectChanges();
-			expect(fixture.nativeElement.querySelector('#test-certificate-link')).toBeNull();
+			expect(fixture.nativeElement.querySelector('#test-adrii')).toBeNull();
 		});
 
 		it('reports unexpected document retrieval errors', () => {
@@ -164,13 +196,85 @@ describe('TestRecordV2Component', () => {
 			);
 			vi.spyOn(console, 'error').mockImplementation(() => {});
 			const errors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
-			(fixture.nativeElement.querySelector('#test-certificate-link') as HTMLAnchorElement).click();
+			(fixture.nativeElement.querySelector('#test-adrii-link') as HTMLAnchorElement).click();
 			expect(errors).toHaveBeenCalledWith([
 				{
 					error: 'Certificate could not be downloaded. Try again later or contact the IT Service Desk.',
 					anchorLink: '',
 				},
 			]);
+		});
+
+		it('keeps the history page usable after an intercepted ADRII 500 response', () => {
+			showFailedAdr();
+			const router = TestBed.inject(Router);
+			const navigate = vi.spyOn(router, 'navigateByUrl');
+			const errors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			const open = vi.spyOn(TestBed.inject(DocumentsService), 'openDocumentFromResponse').mockImplementation(() => {});
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const http = TestBed.inject(HttpTestingController);
+			const link = fixture.nativeElement.querySelector('#test-adrii-link') as HTMLAnchorElement;
+
+			link.click();
+			http
+				.expectOne((request) => request.url === `${environment.VTM_API_URI}/v1/document-retrieval`)
+				.flush('error', {
+					status: 500,
+					statusText: 'Internal Server Error',
+				});
+			expect(navigate).not.toHaveBeenCalled();
+			expect(errors).toHaveBeenCalledWith([
+				{
+					error: 'Certificate could not be downloaded. Try again later or contact the IT Service Desk.',
+					anchorLink: '',
+				},
+			]);
+			expect(fixture.nativeElement.querySelector('#test-adrii-link')).toBe(link);
+
+			link.click();
+			http.expectOne((request) => request.url === `${environment.VTM_API_URI}/v1/document-retrieval`).flush('pdf');
+			expect(open).toHaveBeenCalledWith('A12B12345_VIN123', 'pdf', 'pdf');
+			http.verify();
+		});
+
+		it('shows the ADRII not-found message when the interceptor receives a 404', () => {
+			showFailedAdr();
+			const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+			const errors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			const http = TestBed.inject(HttpTestingController);
+			(fixture.nativeElement.querySelector('#test-adrii-link') as HTMLAnchorElement).click();
+			http
+				.expectOne((request) => request.url === `${environment.VTM_API_URI}/v1/document-retrieval`)
+				.flush('error', {
+					status: 404,
+					statusText: 'Not Found',
+				});
+			expect(navigate).not.toHaveBeenCalled();
+			expect(errors).toHaveBeenCalledWith([
+				{
+					error:
+						'Certificate could not be found. Try again later or contact the IT Service Desk if this issue keeps happening.',
+					anchorLink: '',
+				},
+			]);
+			http.verify();
+		});
+
+		it('preserves interceptor redirection for legacy document requests', () => {
+			const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+			const http = TestBed.inject(HttpTestingController);
+			const subscription = TestBed.inject(HttpService)
+				.getDocument(new Map())
+				.subscribe({ error: () => {} });
+			http
+				.expectOne((request) => request.url === `${environment.VTM_API_URI}/v1/document-retrieval`)
+				.flush('error', {
+					status: 500,
+					statusText: 'Internal Server Error',
+				});
+			expect(navigate).toHaveBeenCalledWith('error');
+			subscription.unsubscribe();
+			http.verify();
 		});
 
 		it.each([Modes.VIEW, Modes.AMEND])('requests preservation when V2 loads an existing result in %s mode', (mode) => {

@@ -66,7 +66,9 @@ describe('RetrieveDocumentDirective', () => {
 
 		expect(event.defaultPrevented).toBe(true);
 		expect(stopPropagation).toHaveBeenCalledOnce();
-		expect(httpService.getDocument).toHaveBeenCalledWith(fixture.componentInstance.params);
+		expect(httpService.getDocument).toHaveBeenCalledWith(fixture.componentInstance.params, {
+			handleErrorsLocally: false,
+		});
 		expect(store.dispatch).toHaveBeenCalledExactlyOnceWith(setSpinnerState({ showSpinner: true }));
 		expect(documentsService.openDocumentFromResponse).not.toHaveBeenCalled();
 		expect(link.classList.contains('govuk-link-visited')).toBe(false);

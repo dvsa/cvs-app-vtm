@@ -1,8 +1,8 @@
 import { TechnicalRecordService } from '@/src/app/services/technical-record/technical-record.service';
 import { isTestTypeOldIvaOrMsva } from '@/src/app/store/test-records';
-import { AsyncPipe, DatePipe, UpperCasePipe } from '@angular/common';
+import { AsyncPipe, DatePipe, NgTemplateOutlet, UpperCasePipe } from '@angular/common';
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, TemplateRef, computed, inject, input } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { IconComponent } from '@components/icon/icon.component';
 import { NumberPlateComponent } from '@components/number-plate/number-plate.component';
@@ -55,6 +55,7 @@ import { Observable, map } from 'rxjs';
 		NumberPlateComponent,
 		TagComponent,
 		RetrieveDocumentDirective,
+		NgTemplateOutlet,
 		AsyncPipe,
 		UpperCasePipe,
 		DatePipe,
@@ -69,7 +70,7 @@ export class VehicleHeaderComponent {
 	readonly testResult = input<TestResultSchema | null>();
 	readonly testNumber = input<string | null>();
 	readonly isReview = input(false);
-	readonly certificateOverride = input<{ testNumber: string; notFoundMessage: string; linkText: string } | null>(null);
+	readonly additionalCertificateRows = input<TemplateRef<unknown> | null>(null);
 
 	store = inject(Store);
 	activatedRoute = inject(ActivatedRoute);
@@ -308,13 +309,9 @@ export class VehicleHeaderComponent {
 
 	get certificateParams(): Map<string, string> {
 		return new Map([
-			['testNumber', this.certificateTestNumber],
+			['testNumber', this.testNumber() ?? ''],
 			['vinNumber', this.testResult()?.vin ?? ''],
 		]);
-	}
-
-	get certificateTestNumber(): string {
-		return this.certificateOverride()?.testNumber ?? this.testNumber() ?? '';
 	}
 
 	canDownloadCertificate(test: TestResultSchema): boolean {
@@ -324,7 +321,7 @@ export class VehicleHeaderComponent {
 		if (testTypeId === '201') return false; // LEC without linked test
 		if (testTypeId === '420' && testResult === TestResults.PASS) return false; // Desk-based Cat E IVA
 		if (['30', '85'].includes(testTypeId)) return false; // Voluntary brake tests
-		if (TEST_TYPES_GROUP7.includes(testTypeId)) return testResult === TestResults.FAIL && !!this.certificateOverride();
+		if (TEST_TYPES_GROUP7.includes(testTypeId)) return false; // ADR tests
 		if (ADR_DESK_BASED_TEST_TYPE_IDS.includes(testTypeId)) return false; // Desk-base ADR tests
 		if (TEST_TYPES_GROUP1_SPEC_TEST.includes(testTypeId) && testResult !== TestResults.FAIL) return false; // IVA tests
 		if (TEST_TYPES_GROUP5_SPEC_TEST.includes(testTypeId) && testResult !== TestResults.FAIL) return false; // MSVA tests

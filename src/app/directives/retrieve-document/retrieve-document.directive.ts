@@ -17,6 +17,7 @@ export class RetrieveDocumentDirective {
 	readonly fileType = input('pdf');
 	readonly documentType = input<DocumentType>();
 	readonly notFoundMessage = input<string>();
+	readonly handleErrorsLocally = input(false);
 
 	private store = inject(Store);
 	private httpService = inject(HttpService);
@@ -34,7 +35,7 @@ export class RetrieveDocumentDirective {
 		}
 
 		this.httpService
-			.getDocument(this.params())
+			.getDocument(this.params(), { handleErrorsLocally: this.handleErrorsLocally() })
 			.pipe(takeWhile((doc) => doc.type !== HttpEventType.Response, true))
 			.subscribe({
 				next: (response) => {

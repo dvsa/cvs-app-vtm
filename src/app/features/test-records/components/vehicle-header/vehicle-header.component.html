@@ -291,20 +291,19 @@
                   href="javascript:void(0)"
                   appRetrieveDocument
                   [params]="certificateParams"
-                  [fileName]="`${certificateOverride()?.testNumber ?? testNumber()}_${testResult.vin}`"
+                  [fileName]="`${testNumber()}_${testResult.vin}`"
                   [documentType]="DocumentType.CERTIFICATE"
-                  [notFoundMessage]="certificateOverride()?.notFoundMessage"
                 >
-                  {{
-                    certificateOverride()?.linkText ??
-                      getCertificateLinkText(test) | defaultNullOrEmpty
-                  }}
+                  {{ getCertificateLinkText(test) | defaultNullOrEmpty }}
                 </a>
               } @else {
                 {{ getCertificateLinkText(test) | defaultNullOrEmpty }}
               }
             </dd>
           </div>
+          @if (additionalCertificateRows(); as template) {
+            <ng-container [ngTemplateOutlet]="template" />
+          }
           @if (certificatePhotoCategory(); as category) {
             <div class="govuk-summary-list__row">
               <dt class="govuk-summary-list__key">Photo of certificate:</dt>
