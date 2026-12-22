@@ -43,7 +43,7 @@ Other env files (e.g. `.env.dev1`) can be used via `npm run start:dev1` / `start
 ## Testing
 
 - End-to-end tests live in the `cvs-vtm-automation` (Playwright) repo and can be triggered from the CD workflow.
-- Test files share one environment (`isolate: false`) for speed. `test-providers.ts` refreshes each `MockStore` and resets selector overrides, but it does **not** undo mutations to imported state fixtures. Never mutate exported initial state: copy every nested object you change, or use `cloneDeep` in `beforeEach`.
+- Test files share one environment (`isolate: false`) for speed. `test-providers.ts` refreshes each `MockStore` and resets selector overrides, but it does **not** undo mutations to imported state fixtures. Never mutate exported initial state: copy every nested object you change, or use `structuredClone` in `beforeEach`.
 
 ## Debugging
 
@@ -72,6 +72,7 @@ src/app/
 
 ## Contributing
 
+- Code conventions (structure, Angular/NgRx patterns, forms, testing) are documented in [AGENTS.md](AGENTS.md). Read it before contributing. AI coding agents use it too, via [CLAUDE.md](CLAUDE.md).
 - Branch from `develop` and open PRs against it. CI also runs on `release/**` branches.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org) (enforced by commitlint). Include the Jira ticket, e.g. `fix(CB2-12345): ...`.
 - Pre-commit hooks (Husky) run lint-staged and git-secrets.
