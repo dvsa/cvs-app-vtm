@@ -37,6 +37,7 @@ import {
 	createTestResultFailed,
 	createTestResultSuccess,
 	editingTestResult,
+	editingTestResultV2,
 	fetchSelectedTestResult,
 	fetchSelectedTestResultFailed,
 	fetchSelectedTestResultSuccess,
@@ -553,7 +554,6 @@ describe('TestResultsEffects', () => {
 				vehicleType: VehicleTypes.PSV,
 				testTypes: [createMockTestType({ testTypeId: '1' })],
 			});
-
 			testScheduler.run(({ hot, expectObservable }) => {
 				store.overrideSelector(selectedTestResultState, testResult);
 
@@ -567,6 +567,28 @@ describe('TestResultsEffects', () => {
 					b: templateSectionsChanged({
 						sectionTemplates: Object.values(masterTpl.psv['testTypesGroup1'] as Record<string, FormNode>),
 						sectionsValue: { testTypes: [{ testTypeId: '1' }] } as unknown as TestResultSchema,
+					}),
+					c: updateResultOfTest(),
+				});
+			});
+		});
+		it.each([true, false])('only retains ADR failure details when V2 requests it: %s', (preserveAdrFail) => {
+			const adrFail = { isRwtStandardFailure: true, isPart9Failure: false };
+			const testResult = createMockTestResult({
+				vehicleType: VehicleTypes.PSV,
+				testTypes: [createMockTestType({ testTypeId: '59', adrFail })],
+			});
+			testScheduler.run(({ hot, expectObservable }) => {
+				store.overrideSelector(selectedTestResultState, testResult);
+				actions$ = hot('-a', {
+					a: preserveAdrFail ? editingTestResultV2({ testTypeId: '59' }) : editingTestResult({ testTypeId: '59' }),
+				});
+				expectObservable(effects.generateSectionTemplatesAndtestResultToUpdate$).toBe('-(bc)', {
+					b: templateSectionsChanged({
+						sectionTemplates: Object.values(masterTpl.psv.default),
+						sectionsValue: {
+							testTypes: [{ testTypeId: '59', ...(preserveAdrFail ? { adrFail } : {}) }],
+						} as unknown as TestResultSchema,
 					}),
 					c: updateResultOfTest(),
 				});
@@ -1126,34 +1148,37 @@ describe('TestResultsEffects', () => {
 	});
 
 	describe('onEnterTestCreateOrAmend', () => {
-		it('should clear the shared test form and its interaction state', () => {
-			const testService = TestBed.inject(TestService);
-			testService.patch({
-				vin: 'VIN00000001',
-				vrm: 'AB12CDE',
-				bodyType: { code: 'b', description: 'Box' },
-				vtg15: { vtg15Required: false, unNumber: '0123' },
-			});
-			testService.form.vin().markAsTouched();
-			testService.form.vin().markAsDirty();
+		it.each([testTypeIdChanged({ testTypeId: '65' }), editingTestResultV2({ testTypeId: '59' })])(
+			'should clear the shared test form and its interaction state for $type',
+			(action) => {
+				const testService = TestBed.inject(TestService);
+				testService.patch({
+					vin: 'VIN00000001',
+					vrm: 'AB12CDE',
+					bodyType: { code: 'b', description: 'Box' },
+					vtg15: { vtg15Required: false, unNumber: '0123' },
+				});
+				testService.form.vin().markAsTouched();
+				testService.form.vin().markAsDirty();
 
-			testScheduler.run(({ hot, flush }) => {
-				actions$ = hot('-a', { a: testTypeIdChanged({ testTypeId: '65' }) });
+				testScheduler.run(({ hot, flush }) => {
+					actions$ = hot('-a', { a: action });
 
-				effects.onEnterTestCreateOrAmend.subscribe();
+					effects.onEnterTestCreateOrAmend.subscribe();
 
-				flush();
-			});
+					flush();
+				});
 
-			expect(testService.model()).toMatchObject({
-				vin: '',
-				vrm: null,
-				bodyType: { code: '', description: '' },
-				vtg15: { vtg15Required: null, unNumber: null },
-			});
-			expect(testService.form.vin().touched()).toBe(false);
-			expect(testService.form.vin().dirty()).toBe(false);
-		});
+				expect(testService.model()).toMatchObject({
+					vin: '',
+					vrm: null,
+					bodyType: { code: '', description: '' },
+					vtg15: { vtg15Required: null, unNumber: null },
+				});
+				expect(testService.form.vin().touched()).toBe(false);
+				expect(testService.form.vin().dirty()).toBe(false);
+			}
+		);
 	});
 
 	describe('updateTestRecordSuccess$', () => {

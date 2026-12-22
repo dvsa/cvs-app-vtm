@@ -15,9 +15,33 @@
       testService.mode() === Modes.SUMMARY ||
       testService.mode() === Modes.AMEND
     ) {
+      <ng-template #adrCertificateRow>
+        @if (adrCertificate(); as certificate) {
+          <div class="govuk-summary-list__row">
+            <dt class="govuk-summary-list__key">
+              ADRII (Notification of refusal of a certificate of approval):
+            </dt>
+            <dd id="test-adrii" class="govuk-summary-list__value">
+              <a
+                id="test-adrii-link"
+                class="govuk-link"
+                href="javascript:void(0)"
+                appRetrieveDocument
+                [params]="adrCertificateParams()"
+                [fileName]="`${certificate.testNumber}_${testResult()?.vin}`"
+                [documentType]="DocumentType.CERTIFICATE"
+                [handleErrorsLocally]="true"
+                notFoundMessage="Certificate could not be found. Try again later or contact the IT Service Desk if this issue keeps happening."
+                >Download ADRII</a
+              >
+            </dd>
+          </div>
+        }
+      </ng-template>
       <app-vehicle-header
         [isEditing]="testService.isEditing()"
         [isReview]="testService.mode() === Modes.SUMMARY"
+        [additionalCertificateRows]="adrCertificateRow"
         [testResult]="testResult()"
         [testNumber]="testNumber()"
       >

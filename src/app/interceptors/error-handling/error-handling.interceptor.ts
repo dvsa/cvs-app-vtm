@@ -11,7 +11,7 @@ import { Router } from '@angular/router';
 import { Observable, catchError, throwError } from 'rxjs';
 
 export const HTTP_RESPONSE_REDIRECT = new InjectionToken<HttpResponseRedirectConfig>('HttpResponseRedirectConfig');
-// Media downloads handle 404 and 500 responses themselves, including those from signed archive URLs.
+// Opted-in downloads handle 404 and 500 responses themselves, including those from signed archive URLs.
 export const HANDLE_MEDIA_DOWNLOAD_ERRORS = new HttpContextToken(() => false);
 
 export interface HttpResponseRedirectConfig {

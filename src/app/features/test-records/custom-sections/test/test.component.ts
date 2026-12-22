@@ -17,6 +17,7 @@ import { DefaultNullOrEmpty } from '@/src/app/pipes/default-null-or-empty/defaul
 import { FormNodeWidth } from '@/src/app/services/dynamic-forms/dynamic-form.types';
 import { MultiOptionsService } from '@/src/app/services/multi-options/multi-options.service';
 import { TestTypeService } from '@/src/app/services/test-type/test-type.service';
+import { ADR_FAILURE_PART_9, ADR_FAILURE_ROADWORTHINESS } from '@/src/app/services/test/test-result-form.model';
 import { TestService } from '@/src/app/services/test/test.service';
 import { selectAllReferenceDataByResourceType } from '@/src/app/store/reference-data';
 import { techRecord } from '@/src/app/store/technical-records';
@@ -77,8 +78,21 @@ export class TestComponent implements OnInit {
 	abandonReasons = computed(() => this.getAbandonReasonsList());
 
 	readonly FormNodeWidth = FormNodeWidth;
+	readonly ADR_FAILURE_PART_9 = ADR_FAILURE_PART_9;
+	readonly part9ExplanationError = computed(
+		() =>
+			this.testService.testType.adrFail().touched() &&
+			this.testService.testType
+				.adrFail()
+				.errors()
+				.some((error) => error.kind === 'adrPart9Explanation')
+	);
 	readonly ABANDON_REASONS_REGEX = new RegExp('\\. (?<!\\..\\. )');
 	readonly YES_NO_OPTIONS = YES_NO_OPTIONS;
+	readonly adrFailureOptions = [
+		{ value: ADR_FAILURE_ROADWORTHINESS, label: 'It does not meet the required roadworthiness standard' },
+		{ value: ADR_FAILURE_PART_9, label: 'It does not comply with the special requirements of Part 9' },
+	];
 	readonly UNLADEN_BODY_TYPES_OPTIONS = getOptionsFromEnum(UnladenBodyType);
 	readonly REASON_FOR_NOT_LOADING_OPTIONS = getOptionsFromEnum(ReasonForNotLoading);
 	constructor() {

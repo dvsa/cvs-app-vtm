@@ -14,6 +14,7 @@ import { selectQueryParam, selectRouteNestedParams } from '@/src/app/store/route
 import { techRecord } from '@/src/app/store/technical-records';
 import {
 	cleanTestResultPayload,
+	editingTestResultV2,
 	patchEditingTestResult,
 	selectRecallsState,
 	testResultInEdit,
@@ -38,6 +39,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { AccordionControlComponent } from '@components/accordion-control/accordion-control.component';
 import { AccordionComponent } from '@components/accordion/accordion.component';
 import { RoleRequiredDirective } from '@directives/app-role-required/app-role-required.directive';
+import { RetrieveDocumentDirective } from '@directives/retrieve-document/retrieve-document.directive';
 import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
 import { TestStatus } from '@dvsa/cvs-type-definitions/types/v1/enums/testStatus.enum.js';
 import { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
@@ -53,6 +55,7 @@ import { TestComponent } from '@features/test-records/custom-sections/test/test.
 import { VehicleComponent } from '@features/test-records/custom-sections/vehicle/vehicle.component';
 import { VisitComponent } from '@features/test-records/custom-sections/visit/visit.component';
 import { WeightsComponent } from '@features/test-records/custom-sections/weights/weights.component';
+import { DocumentType } from '@models/document-type.enum';
 import { Modes } from '@models/modes.enum';
 import { Roles } from '@models/roles.enum';
 import { StatusCodes, VehicleTypes } from '@models/vehicle-tech-record.model';
@@ -89,6 +92,7 @@ import { AbandonComponent } from '../../../../custom-sections/abandon/abandon.co
 		CustomDefectsComponent,
 		WeightsComponent,
 		EmissionsComponent,
+		RetrieveDocumentDirective,
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -120,6 +124,27 @@ export class TestRecordV2Component implements OnInit {
 	testType = computed(() => this.store.selectSignal(selectTestType(this.testTypeId()))());
 	routeParams = this.store.selectSignal(selectRouteNestedParams);
 	testNumber = computed(() => this.routeParams()['testNumber']);
+	readonly adrCertificate = computed(() => {
+		const test = this.testResult()?.testTypes[0];
+		const adrFail = test?.adrFail;
+		if (
+			this.testService.mode() !== Modes.VIEW ||
+			!this.testService.isGroup7() ||
+			test?.testResult !== TestResults.FAIL ||
+			(!adrFail?.isRwtStandardFailure && !adrFail?.isPart9Failure)
+		) {
+			return null;
+		}
+		return { testNumber: test.testNumber ?? this.testNumber() ?? '' };
+	});
+	readonly adrCertificateParams = computed(
+		() =>
+			new Map([
+				['testNumber', this.adrCertificate()?.testNumber ?? ''],
+				['vinNumber', this.testResult()?.vin ?? ''],
+			])
+	);
+	protected readonly DocumentType = DocumentType;
 
 	private handleFormChanges(): void {
 		// Debounce the live store mirror so rapid typing does not push a new editing test result
@@ -162,7 +187,7 @@ export class TestRecordV2Component implements OnInit {
 			if (this.testService.mode() === Modes.AMEND) {
 				testResult.reasonForCreation = ''; // clear reason for creation when amending.
 			}
-			this.testRecordService.editingTestResult(testResult);
+			this.store.dispatch(editingTestResultV2({ testTypeId: testResult.testTypes[0].testTypeId }));
 			this.testService.patch(testResult);
 		}
 
@@ -222,6 +247,15 @@ export class TestRecordV2Component implements OnInit {
 	}
 
 	private setGlobalErrors(errors: GlobalError[]): void {
+		for (const error of errors) {
+			if (
+				error.anchorLink === 'adrFail' &&
+				error.error === 'Enter an explanation into the documentation, declarations or vehicle sections'
+			) {
+				error.error = 'Enter explanation for why it does not comply with the requirements';
+				error.anchorLink = 'part9DocumentationNotes';
+			}
+		}
 		// Like the dynamic form, COIF custom defect errors are listed after the rest of the page's errors.
 		const customDefectsLast = this.testService.isSpecialistGroup2();
 		errors.sort((a, b) => {

@@ -19,6 +19,7 @@ import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { selectAllTestResults } from '@store/test-records';
 import { EMPTY } from 'rxjs';
 
+import { ADR_FAILURE_PART_9, ADR_FAILURE_ROADWORTHINESS } from '@services/test/test-result-form.model';
 import { TestComponent } from '../test.component';
 
 describe('TestComponent', () => {
@@ -50,6 +51,173 @@ describe('TestComponent', () => {
 
 	it('should create', () => {
 		expect(component).toBeTruthy();
+	});
+
+	describe('ADR failure details', () => {
+		beforeEach(() => {
+			const result = {
+				vehicleType: 'hgv',
+				testTypes: [{ testTypeId: '59', testResult: TestResults.FAIL }],
+			} as TestResultSchema;
+			store.overrideSelector(toEditOrNotToEdit, result);
+			store.refreshState();
+			component.testService.patch(result);
+			fixture.detectChanges();
+		});
+
+		it('requires a reason and a Part 9 explanation, preserving notes when deselected', () => {
+			const adr = component.testService.testType.adrFail;
+			expect(
+				adr
+					.reasons()
+					.errors()
+					.map((error) => error.kind)
+			).toContain('required');
+			adr.reasons().value.set([ADR_FAILURE_PART_9]);
+			fixture.detectChanges();
+			expect(fixture.nativeElement.querySelector('#part9DocumentationNotes')).toBeTruthy();
+			expect(
+				adr()
+					.errors()
+					.map((error) => error.kind)
+			).toContain('adrPart9Explanation');
+			adr.part9VehicleNotes().value.set('   ');
+			expect(
+				adr()
+					.errors()
+					.map((error) => error.kind)
+			).toContain('adrPart9Explanation');
+			adr.part9VehicleNotes().value.set('Vehicle details');
+			expect(adr().errors()).toEqual([]);
+			adr.reasons().value.set([ADR_FAILURE_ROADWORTHINESS]);
+			fixture.detectChanges();
+			expect(fixture.nativeElement.querySelector('#part9VehicleNotes')).toBeNull();
+			expect(component.testService.value().testTypes[0].adrFail?.part9VehicleNotes).toBeUndefined();
+			adr.reasons().value.set([ADR_FAILURE_ROADWORTHINESS, ADR_FAILURE_PART_9]);
+			fixture.detectChanges();
+			expect(adr.part9VehicleNotes().value()).toBe('Vehicle details');
+			expect(component.testService.value().testTypes[0].adrFail?.part9VehicleNotes).toBe('Vehicle details');
+		});
+
+		it.each([
+			{ context: 'creation', mode: Modes.EDIT, abandoning: false },
+			{ context: 'amendment', mode: Modes.AMEND, abandoning: false },
+			{ context: 'abandonment', mode: Modes.EDIT, abandoning: true },
+		])('enforces each Part 9 character limit during $context', ({ mode, abandoning }) => {
+			const adr = component.testService.testType.adrFail;
+			component.testService.initialMode.set(mode);
+			component.testService.isAbandoning.set(abandoning);
+			adr.reasons().value.set([ADR_FAILURE_PART_9]);
+			for (const field of [adr.part9DocumentationNotes, adr.part9DeclarationsNotes, adr.part9VehicleNotes]) {
+				field().value.set('x'.repeat(1000));
+				expect(field().errors()).toEqual([]);
+				field().value.set('x'.repeat(1001));
+				expect(
+					field()
+						.errors()
+						.map((error) => error.kind)
+				).toContain('maxLength');
+			}
+		});
+
+		it('skips the ADR reason requirement on amendment', () => {
+			const adr = component.testService.testType.adrFail;
+			component.testService.initialMode.set(Modes.AMEND);
+			adr.reasons().value.set([]);
+			expect(adr.reasons().errors()).toEqual([]);
+		});
+
+		it('shows the group error beneath its heading and displays only completed notes on review', () => {
+			const adr = component.testService.testType.adrFail;
+			adr.reasons().value.set([ADR_FAILURE_PART_9]);
+			component.testService.form().markAsTouched();
+			fixture.detectChanges();
+			expect(fixture.nativeElement.textContent).toContain(
+				'Enter an explanation into the documentation, declarations or vehicle sections'
+			);
+			adr.part9VehicleNotes().value.set('Vehicle details');
+			const result = component.testService.value();
+			store.overrideSelector(toEditOrNotToEdit, result);
+			store.refreshState();
+			component.testService.mode.set(Modes.SUMMARY);
+			fixture.detectChanges();
+			expect(fixture.nativeElement.textContent).toContain(
+				'Why it does not comply with special requirements of part 9:'
+			);
+			expect(fixture.nativeElement.querySelector('#test-adrPart9Explanation').textContent).toContain('Vehicle details');
+		});
+
+		it('marks the nested explanation group and each textarea only for a missing group explanation', () => {
+			const adr = component.testService.testType.adrFail;
+			adr.reasons().value.set([ADR_FAILURE_PART_9]);
+			fixture.detectChanges();
+			const conditional = fixture.nativeElement.querySelector('#reasons-part9-conditional') as HTMLElement;
+			const fieldset = conditional.querySelector('fieldset') as HTMLFieldSetElement;
+			const errorGroup = fieldset.parentElement as HTMLElement;
+			const fields = Array.from(conditional.querySelectorAll('textarea'));
+			expect(fields).toHaveLength(3);
+			expect(errorGroup.classList.contains('govuk-form-group')).toBe(true);
+			expect(fields.every((field) => errorGroup.contains(field))).toBe(true);
+			expect(errorGroup.classList.contains('govuk-form-group--error')).toBe(false);
+			expect(fields.every((field) => !field.classList.contains('govuk-textarea--error'))).toBe(true);
+
+			component.testService.form().markAsTouched();
+			fixture.detectChanges();
+			expect(errorGroup.classList.contains('govuk-form-group--error')).toBe(true);
+			expect(conditional.querySelectorAll('#adr-part9-error')).toHaveLength(1);
+			for (const field of fields) {
+				expect(field.classList.contains('govuk-textarea--error')).toBe(true);
+				expect(field.getAttribute('aria-invalid')).toBe('true');
+				expect(field.getAttribute('aria-describedby')).toContain('adr-part9-error');
+			}
+
+			adr.part9VehicleNotes().value.set('Vehicle details');
+			fixture.detectChanges();
+			expect(errorGroup.classList.contains('govuk-form-group--error')).toBe(false);
+			expect(conditional.querySelector('#adr-part9-error')).toBeNull();
+			expect(fields.every((field) => !field.classList.contains('govuk-textarea--error'))).toBe(true);
+
+			adr.part9VehicleNotes().value.set('x'.repeat(1001));
+			fixture.detectChanges();
+			expect(errorGroup.classList.contains('govuk-form-group--error')).toBe(false);
+			expect(conditional.querySelector('#adr-part9-error')).toBeNull();
+			expect(fields[0].classList.contains('govuk-textarea--error')).toBe(false);
+			expect(fields[1].classList.contains('govuk-textarea--error')).toBe(false);
+			expect(fields[2].classList.contains('govuk-textarea--error')).toBe(true);
+		});
+
+		it('updates the signal form from the checkboxes and displays a live character count', async () => {
+			const part9 = fixture.nativeElement.querySelector('#reasons-part9-checkbox') as HTMLInputElement;
+			const conditional = fixture.nativeElement.querySelector('#reasons-part9-conditional') as HTMLElement;
+			expect(part9.getAttribute('aria-controls')).toBe(conditional.id);
+			expect(part9.getAttribute('aria-expanded')).toBe('false');
+			expect(conditional.classList.contains('govuk-checkboxes__conditional--hidden')).toBe(true);
+			expect(conditional.previousElementSibling?.contains(part9)).toBe(true);
+			part9.click();
+			fixture.detectChanges();
+			expect(part9.getAttribute('aria-expanded')).toBe('true');
+			expect(conditional.classList.contains('govuk-checkboxes__conditional--hidden')).toBe(false);
+			const documentation = fixture.nativeElement.querySelector('#part9DocumentationNotes') as HTMLTextAreaElement;
+			expect(conditional.contains(documentation)).toBe(true);
+			documentation.value = 'Example';
+			documentation.dispatchEvent(new Event('input'));
+			fixture.detectChanges();
+			expect(component.testService.testType.adrFail.reasons().value()).toEqual([ADR_FAILURE_PART_9]);
+			expect(component.testService.testType.adrFail.part9DocumentationNotes().value()).toBe('Example');
+			expect(fixture.nativeElement.querySelector('#part9DocumentationNotes-max-length').textContent).toContain(
+				'993 characters remaining'
+			);
+			part9.click();
+			fixture.detectChanges();
+			expect(part9.getAttribute('aria-expanded')).toBe('false');
+			expect(conditional.classList.contains('govuk-checkboxes__conditional--hidden')).toBe(true);
+			expect(conditional.querySelector('#part9DocumentationNotes')).toBeNull();
+			part9.click();
+			fixture.detectChanges();
+			await fixture.whenStable();
+			fixture.detectChanges();
+			expect((conditional.querySelector('#part9DocumentationNotes') as HTMLTextAreaElement).value).toBe('Example');
+		});
 	});
 
 	it('disables amendment-only fields while leaving editable fields enabled', () => {
@@ -413,6 +581,60 @@ describe('TestComponent', () => {
 
 		expect(component.testService.testType.testExpiryDate().hidden()).toBe(false);
 		expect(fixture.nativeElement.querySelectorAll('#testExpiryDate')).toHaveLength(1);
+	});
+
+	it.each([
+		['59', TestResults.PASS],
+		['60', TestResults.FAIL],
+		['50', TestResults.ABANDONED],
+	])('hides expiry and anniversary dates for ADR test %s in history', (testTypeId, outcome) => {
+		const result = {
+			vehicleType: 'hgv',
+			testTypes: [{ testTypeId, testResult: outcome, testExpiryDate: '2027-02-01', testAnniversaryDate: '2027-01-01' }],
+		} as TestResultSchema;
+		store.overrideSelector(toEditOrNotToEdit, result);
+		store.refreshState();
+		component.testService.patch(result);
+		component.testService.initialMode.set(Modes.VIEW);
+		component.testService.mode.set(Modes.VIEW);
+		fixture.detectChanges();
+
+		expect(component.testService.testType.testExpiryDate().hidden()).toBe(true);
+		expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(true);
+		expect(fixture.nativeElement.querySelector('#test-testExpiryDate')).toBeNull();
+		expect(fixture.nativeElement.querySelector('#test-testAnniversaryDate')).toBeNull();
+
+		for (const initialMode of [Modes.AMEND, Modes.EDIT]) {
+			component.testService.initialMode.set(initialMode);
+			component.testService.mode.set(Modes.SUMMARY);
+			fixture.detectChanges();
+			expect(component.testService.testType.testExpiryDate().hidden()).toBe(true);
+			expect(component.testService.testType.testAnniversaryDate().hidden()).toBe(true);
+			expect(fixture.nativeElement.querySelector('#test-testExpiryDate')).toBeNull();
+			expect(fixture.nativeElement.querySelector('#test-testAnniversaryDate')).toBeNull();
+		}
+	});
+
+	it('retains both date rows in non ADR history', () => {
+		const result = {
+			vehicleType: 'hgv',
+			testTypes: [
+				{
+					testTypeId: '1',
+					testResult: TestResults.PASS,
+					testExpiryDate: '2027-02-01',
+					testAnniversaryDate: '2027-01-01',
+				},
+			],
+		} as TestResultSchema;
+		store.overrideSelector(toEditOrNotToEdit, result);
+		store.refreshState();
+		component.testService.patch(result);
+		component.testService.initialMode.set(Modes.VIEW);
+		component.testService.mode.set(Modes.VIEW);
+		fixture.detectChanges();
+		expect(fixture.nativeElement.querySelector('#test-testExpiryDate')?.textContent.trim()).toBe('01/02/2027');
+		expect(fixture.nativeElement.querySelector('#test-testAnniversaryDate')?.textContent.trim()).toBe('01/01/2027');
 	});
 
 	it.each([

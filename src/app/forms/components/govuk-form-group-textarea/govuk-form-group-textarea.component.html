@@ -35,6 +35,16 @@
     id="{{ id }}"
     name="{{ id }}"
     [attr.aria-labelledby]="labelId"
+    [attr.aria-invalid]="hasError || groupErrorId() ? 'true' : null"
+    [attr.aria-describedby]="
+      groupErrorId()
+        ? hasError
+          ? groupErrorId() + ' ' + errorId
+          : groupErrorId()
+        : hasError
+          ? errorId
+          : null
+    "
     [attr.data-testid]="id"
     [attr.data-module]="'govuk-character-count'"
     [attr.data-maxlength]="max"
@@ -45,7 +55,7 @@
     (blur)="onTouched()"
     [ngClass]="{ 'govuk-!-margin-bottom-2': max && !disabled() }"
     [class]="`govuk-textarea govuk-js-character-count govuk-input--width-${width()}`"
-    [class.govuk-textarea--error]="hasError"
+    [class.govuk-textarea--error]="hasError || !!groupErrorId()"
   ></textarea>
 
   @if (max && !disabled()) {

@@ -3,22 +3,37 @@ import { GlobalWarningService } from '@/src/app/core/components/global-warning/g
 import { UserService } from '@/src/app/services/user-service/user-service';
 import { initialAppState } from '@/src/app/store';
 import { techRecord } from '@/src/app/store/technical-records';
-import { patchEditingTestResult, selectRecallsState, toEditOrNotToEdit } from '@/src/app/store/test-records';
+import {
+	editingTestResultV2,
+	patchEditingTestResult,
+	selectRecallsState,
+	testResultInEdit,
+	toEditOrNotToEdit,
+} from '@/src/app/store/test-records';
+import { HttpErrorResponse, HttpResponse, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { importProvidersFrom } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
-import { TestResultSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
+import { TestStatus } from '@dvsa/cvs-type-definitions/types/v1/enums/testStatus.enum.js';
+import { TestResultSchema, TestResultTestTypeSchema } from '@dvsa/cvs-type-definitions/types/v1/test-result';
+import { environment } from '@environments/environment';
+import { InterceptorModule } from '@interceptors/interceptor.module';
 import { createMockTestResult } from '@mocks/test-result.mock';
 import { createMockTestType } from '@mocks/test-type.mock';
 import { Modes } from '@models/modes.enum';
-import { StatusCodes } from '@models/vehicle-tech-record.model';
+import { StatusCodes, VehicleTypes } from '@models/vehicle-tech-record.model';
 import { Actions } from '@ngrx/effects';
 import { Action } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
+import { DocumentsService } from '@services/documents/documents.service';
+import { HttpService } from '@services/http/http.service';
 import { ResultOfTestService } from '@services/result-of-test/result-of-test.service';
 import { TestRecordsService } from '@services/test-records/test-records.service';
+import { ADR_FAILURE_PART_9, ADR_FAILURE_ROADWORTHINESS } from '@services/test/test-result-form.model';
 import { TestService } from '@services/test/test.service';
-import { EMPTY, Observable, ReplaySubject } from 'rxjs';
+import { EMPTY, Observable, ReplaySubject, of, throwError } from 'rxjs';
 import { TestRecordV2Component } from '../test-record-v2.component';
 
 const MockUserService = {
@@ -45,6 +60,9 @@ describe('TestRecordV2Component', () => {
 			providers: [
 				provideMockStore({ initialState: initialAppState }),
 				provideRouter([]),
+				provideHttpClient(withInterceptorsFromDi()),
+				provideHttpClientTesting(),
+				importProvidersFrom(InterceptorModule),
 				{ provide: Actions, useValue: actions$ },
 				{ provide: UserService, useValue: MockUserService },
 			],
@@ -63,6 +81,216 @@ describe('TestRecordV2Component', () => {
 
 	it('should create', () => {
 		expect(component).toBeTruthy();
+	});
+
+	describe('ADRII history', () => {
+		const showFailedAdr = (overrides: Partial<TestResultTestTypeSchema> = {}) => {
+			const result = createMockTestResult({
+				vehicleType: VehicleTypes.HGV,
+				vin: 'VIN123',
+				testTypes: [
+					createMockTestType({
+						testTypeId: '59',
+						testResult: TestResults.FAIL,
+						testNumber: 'A12B12345',
+						testAnniversaryDate: '2025-01-01',
+						adrFail: { isRwtStandardFailure: true, isPart9Failure: false },
+						...overrides,
+					}),
+				],
+			});
+			store.overrideSelector(toEditOrNotToEdit, result);
+			store.overrideSelector(testResultInEdit, result);
+			store.refreshState();
+			testService.mode.set(Modes.VIEW);
+			testService.initialMode.set(Modes.VIEW);
+			fixture.detectChanges();
+			return result;
+		};
+
+		it('retrieves a failed ADR certificate by test number and VIN', () => {
+			const result = showFailedAdr();
+			const download = vi
+				.spyOn(TestBed.inject(HttpService), 'getDocument')
+				.mockReturnValue(of(new HttpResponse({ body: 'pdf' })));
+			const open = vi.spyOn(TestBed.inject(DocumentsService), 'openDocumentFromResponse').mockImplementation(() => {});
+			const link = fixture.nativeElement.querySelector('#test-adrii-link') as HTMLAnchorElement;
+			expect(link.textContent?.trim()).toBe('Download ADRII');
+			const certificateCell = fixture.nativeElement.querySelector('#test-certificate') as HTMLElement;
+			const adrCell = fixture.nativeElement.querySelector('#test-adrii') as HTMLElement;
+			expect(certificateCell.textContent?.trim()).toBe('-');
+			expect(certificateCell.querySelector('a')).toBeNull();
+			expect(adrCell.parentElement?.previousElementSibling).toBe(certificateCell.parentElement);
+			expect(adrCell.parentElement?.querySelector('dt')?.textContent?.trim()).toBe(
+				'ADRII (Notification of refusal of a certificate of approval):'
+			);
+			link.click();
+			expect(download).toHaveBeenCalledWith(
+				new Map([
+					['testNumber', 'A12B12345'],
+					['vinNumber', result.vin],
+				]),
+				{ handleErrorsLocally: true }
+			);
+			expect(open).toHaveBeenCalledWith(`A12B12345_${result.vin}`, 'pdf', 'pdf');
+		});
+
+		it.each([
+			{ isRwtStandardFailure: true, isPart9Failure: false },
+			{ isRwtStandardFailure: false, isPart9Failure: true },
+			{ isRwtStandardFailure: true, isPart9Failure: true },
+		])('shows the ADRII link for recorded failure reasons %o', (adrFail) => {
+			showFailedAdr({ adrFail });
+			expect(fixture.nativeElement.querySelector('#test-adrii-link')?.textContent.trim()).toBe('Download ADRII');
+		});
+
+		it.each([
+			{ label: 'missing reasons', overrides: { adrFail: undefined } },
+			{ label: 'no selected reasons', overrides: { adrFail: { isRwtStandardFailure: false, isPart9Failure: false } } },
+			{ label: 'a passed test', overrides: { testResult: TestResults.PASS } },
+			{ label: 'an abandoned test', overrides: { testResult: TestResults.ABANDONED } },
+			{ label: 'a non ADR test', overrides: { testTypeId: '201' } },
+		])('does not show the ADRII link for $label', ({ overrides }) => {
+			showFailedAdr(overrides);
+			expect(fixture.nativeElement.querySelector('#test-adrii')).toBeNull();
+		});
+
+		it('keeps the existing certificate value in its own row', () => {
+			showFailedAdr({ certificateNumber: 'EXISTING-CERT' });
+			expect(fixture.nativeElement.querySelector('#test-certificate').textContent.trim()).toBe('EXISTING-CERT');
+			expect(fixture.nativeElement.querySelector('#test-adrii-link')?.textContent.trim()).toBe('Download ADRII');
+		});
+
+		it('does not show the ADRII row for a cancelled result', () => {
+			const result = { ...showFailedAdr(), testStatus: TestStatus.CANCELLED };
+			store.overrideSelector(toEditOrNotToEdit, result);
+			store.overrideSelector(testResultInEdit, result);
+			store.refreshState();
+			fixture.detectChanges();
+			expect(fixture.nativeElement.querySelector('#test-adrii')).toBeNull();
+		});
+
+		it('reports a missing certificate and hides the link on review', () => {
+			showFailedAdr();
+			vi.spyOn(TestBed.inject(HttpService), 'getDocument').mockReturnValue(
+				throwError(() => new HttpErrorResponse({ status: 404 }))
+			);
+			const errors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			(fixture.nativeElement.querySelector('#test-adrii-link') as HTMLAnchorElement).click();
+			expect(errors).toHaveBeenCalledWith([
+				{
+					error:
+						'Certificate could not be found. Try again later or contact the IT Service Desk if this issue keeps happening.',
+					anchorLink: '',
+				},
+			]);
+			testService.mode.set(Modes.SUMMARY);
+			fixture.detectChanges();
+			expect(fixture.nativeElement.querySelector('#test-adrii')).toBeNull();
+		});
+
+		it('reports unexpected document retrieval errors', () => {
+			showFailedAdr();
+			vi.spyOn(TestBed.inject(HttpService), 'getDocument').mockReturnValue(
+				throwError(() => new HttpErrorResponse({ status: 500 }))
+			);
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const errors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			(fixture.nativeElement.querySelector('#test-adrii-link') as HTMLAnchorElement).click();
+			expect(errors).toHaveBeenCalledWith([
+				{
+					error: 'Certificate could not be downloaded. Try again later or contact the IT Service Desk.',
+					anchorLink: '',
+				},
+			]);
+		});
+
+		it('keeps the history page usable after an intercepted ADRII 500 response', () => {
+			showFailedAdr();
+			const router = TestBed.inject(Router);
+			const navigate = vi.spyOn(router, 'navigateByUrl');
+			const errors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			const open = vi.spyOn(TestBed.inject(DocumentsService), 'openDocumentFromResponse').mockImplementation(() => {});
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const http = TestBed.inject(HttpTestingController);
+			const link = fixture.nativeElement.querySelector('#test-adrii-link') as HTMLAnchorElement;
+
+			link.click();
+			http
+				.expectOne((request) => request.url === `${environment.VTM_API_URI}/v1/document-retrieval`)
+				.flush('error', {
+					status: 500,
+					statusText: 'Internal Server Error',
+				});
+			expect(navigate).not.toHaveBeenCalled();
+			expect(errors).toHaveBeenCalledWith([
+				{
+					error: 'Certificate could not be downloaded. Try again later or contact the IT Service Desk.',
+					anchorLink: '',
+				},
+			]);
+			expect(fixture.nativeElement.querySelector('#test-adrii-link')).toBe(link);
+
+			link.click();
+			http.expectOne((request) => request.url === `${environment.VTM_API_URI}/v1/document-retrieval`).flush('pdf');
+			expect(open).toHaveBeenCalledWith('A12B12345_VIN123', 'pdf', 'pdf');
+			http.verify();
+		});
+
+		it('shows the ADRII not-found message when the interceptor receives a 404', () => {
+			showFailedAdr();
+			const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+			const errors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			const http = TestBed.inject(HttpTestingController);
+			(fixture.nativeElement.querySelector('#test-adrii-link') as HTMLAnchorElement).click();
+			http
+				.expectOne((request) => request.url === `${environment.VTM_API_URI}/v1/document-retrieval`)
+				.flush('error', {
+					status: 404,
+					statusText: 'Not Found',
+				});
+			expect(navigate).not.toHaveBeenCalled();
+			expect(errors).toHaveBeenCalledWith([
+				{
+					error:
+						'Certificate could not be found. Try again later or contact the IT Service Desk if this issue keeps happening.',
+					anchorLink: '',
+				},
+			]);
+			http.verify();
+		});
+
+		it('preserves interceptor redirection for legacy document requests', () => {
+			const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+			const http = TestBed.inject(HttpTestingController);
+			const subscription = TestBed.inject(HttpService)
+				.getDocument(new Map())
+				.subscribe({ error: () => {} });
+			http
+				.expectOne((request) => request.url === `${environment.VTM_API_URI}/v1/document-retrieval`)
+				.flush('error', {
+					status: 500,
+					statusText: 'Internal Server Error',
+				});
+			expect(navigate).toHaveBeenCalledWith('error');
+			subscription.unsubscribe();
+			http.verify();
+		});
+
+		it.each([Modes.VIEW, Modes.AMEND])('requests preservation when V2 loads an existing result in %s mode', (mode) => {
+			const result = createMockTestResult({
+				vehicleType: VehicleTypes.HGV,
+				testTypes: [createMockTestType({ testTypeId: '59', testAnniversaryDate: '2025-01-01' })],
+			});
+			store.overrideSelector(toEditOrNotToEdit, result);
+			store.overrideSelector(testResultInEdit, undefined);
+			store.refreshState();
+			testService.mode.set(mode);
+			testService.initialMode.set(mode);
+			const dispatch = vi.spyOn(store, 'dispatch');
+			fixture.detectChanges();
+			expect(dispatch).toHaveBeenCalledWith(editingTestResultV2({ testTypeId: '59' }));
+		});
 	});
 
 	it('submits V2 amendments without changing the stored result', () => {
@@ -254,6 +482,50 @@ describe('TestRecordV2Component', () => {
 				],
 			});
 		};
+
+		it('links the Part 9 global validation message to Documentation', () => {
+			const result = createMockTestResult({
+				testTypes: [createMockTestType({ testTypeId: '59', testResult: TestResults.FAIL })],
+			});
+			store.overrideSelector(toEditOrNotToEdit, result);
+			store.refreshState();
+			testService.patch(result);
+			testService.testType.adrFail.reasons().value.set([ADR_FAILURE_PART_9]);
+			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+
+			component.onReview();
+
+			expect(setErrors).toHaveBeenCalledWith(
+				expect.arrayContaining([
+					{
+						error: 'Enter explanation for why it does not comply with the requirements',
+						anchorLink: 'part9DocumentationNotes',
+					},
+				])
+			);
+		});
+
+		it('flushes deselected Part 9 notes out of the review payload without clearing the draft', () => {
+			const result = createMockTestResult({
+				testTypes: [createMockTestType({ testTypeId: '59', testResult: TestResults.FAIL })],
+			});
+			store.overrideSelector(toEditOrNotToEdit, result);
+			store.refreshState();
+			testService.patch(result);
+			const adr = testService.testType.adrFail;
+			adr.reasons().value.set([ADR_FAILURE_ROADWORTHINESS, ADR_FAILURE_PART_9]);
+			adr.part9DocumentationNotes().value.set('Draft details');
+			adr.reasons().value.set([ADR_FAILURE_ROADWORTHINESS]);
+			const update = vi.spyOn(testRecordsService, 'updateEditingTestResult');
+
+			component.onReview();
+
+			expect(update.mock.calls.at(-1)?.[0].testTypes[0].adrFail).toEqual({
+				isRwtStandardFailure: true,
+				isPart9Failure: false,
+			});
+			expect(adr.part9DocumentationNotes().value()).toBe('Draft details');
+		});
 
 		it('blocks review for an empty signal reason and allows it after correction', () => {
 			populateReviewFields();

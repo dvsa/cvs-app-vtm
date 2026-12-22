@@ -152,7 +152,7 @@ export class HttpService {
 			.pipe(timeout(HttpService.TIMEOUT));
 	}
 
-	getDocument(paramMap: Map<string, string>) {
+	getDocument(paramMap: Map<string, string>, options?: { handleErrorsLocally?: boolean }) {
 		let headers = new HttpHeaders();
 		headers = headers.set('Content-Type', 'application/pdf; charset=utf-8');
 		headers = headers.set('X-Api-Key', environment.DOCUMENT_RETRIEVAL_API_KEY);
@@ -161,6 +161,7 @@ export class HttpService {
 		paramMap.forEach((value, key) => (params = params.set(key, value)));
 
 		return this.http.get(`${environment.VTM_API_URI}/v1/document-retrieval`, {
+			context: new HttpContext().set(HANDLE_MEDIA_DOWNLOAD_ERRORS, options?.handleErrorsLocally ?? false),
 			headers,
 			observe: 'events',
 			params,
