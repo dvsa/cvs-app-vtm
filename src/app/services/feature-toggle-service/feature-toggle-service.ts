@@ -55,8 +55,6 @@ export class FeatureToggleService {
 
 export enum FeatureFlags {
 	BETAS = 'betas',
-	TECH_RECORD_REDESIGN = 'techrecordredesign',
-	TECH_RECORD_REDESIGN_CREATE = 'techrecordredesigncreate',
 	TEST_RESULT_CREATE = 'testresultcreate',
 	TEST_RESULT_AMEND = 'testresultamend',
 	ADAS_IMAGES_ON_DEFECTS = 'adas-images-on-defects',
