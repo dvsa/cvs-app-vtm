@@ -996,7 +996,7 @@ export class TestService {
 	}
 
 	/** The form value in the shape of the test result held in the store. */
-	readonly value = computed(() => toTestResult(this.model(), !this.isAbandoning()));
+	readonly value = computed(() => toTestResult(this.model()));
 
 	/** Applies a (partial) test result to the form, keeping any field it does not include. */
 	patch(value: Partial<TestResultSchema> | Record<string, unknown>): void {
