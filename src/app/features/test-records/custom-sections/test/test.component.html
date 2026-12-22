@@ -690,16 +690,18 @@
                 >
                   @if (adrFail.part9DocumentationNotes) {
                     <p class="govuk-body">
-                      {{ adrFail.part9DocumentationNotes }}
+                      Documentation: {{ adrFail.part9DocumentationNotes }}
                     </p>
                   }
                   @if (adrFail.part9DeclarationsNotes) {
                     <p class="govuk-body">
-                      {{ adrFail.part9DeclarationsNotes }}
+                      Declarations: {{ adrFail.part9DeclarationsNotes }}
                     </p>
                   }
                   @if (adrFail.part9VehicleNotes) {
-                    <p class="govuk-body">{{ adrFail.part9VehicleNotes }}</p>
+                    <p class="govuk-body">
+                      Vehicle: {{ adrFail.part9VehicleNotes }}
+                    </p>
                   }
                 </td>
               </tr>
