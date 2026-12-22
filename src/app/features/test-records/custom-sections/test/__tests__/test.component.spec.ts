@@ -99,20 +99,30 @@ describe('TestComponent', () => {
 			expect(component.testService.value().testTypes[0].adrFail?.part9VehicleNotes).toBe('Vehicle details');
 		});
 
-		it('enforces the character limit during creation but skips ADR validation on amendment', () => {
+		it.each([
+			{ context: 'creation', mode: Modes.EDIT, abandoning: false },
+			{ context: 'amendment', mode: Modes.AMEND, abandoning: false },
+			{ context: 'abandonment', mode: Modes.EDIT, abandoning: true },
+		])('enforces each Part 9 character limit during $context', ({ mode, abandoning }) => {
 			const adr = component.testService.testType.adrFail;
+			component.testService.initialMode.set(mode);
+			component.testService.isAbandoning.set(abandoning);
 			adr.reasons().value.set([ADR_FAILURE_PART_9]);
-			adr.part9DocumentationNotes().value.set('x'.repeat(1000));
-			expect(adr.part9DocumentationNotes().errors()).toEqual([]);
-			adr.part9DocumentationNotes().value.set('x'.repeat(1001));
-			expect(
-				adr
-					.part9DocumentationNotes()
-					.errors()
-					.map((error) => error.kind)
-			).toContain('maxLength');
+			for (const field of [adr.part9DocumentationNotes, adr.part9DeclarationsNotes, adr.part9VehicleNotes]) {
+				field().value.set('x'.repeat(1000));
+				expect(field().errors()).toEqual([]);
+				field().value.set('x'.repeat(1001));
+				expect(
+					field()
+						.errors()
+						.map((error) => error.kind)
+				).toContain('maxLength');
+			}
+		});
+
+		it('skips the ADR reason requirement on amendment', () => {
+			const adr = component.testService.testType.adrFail;
 			component.testService.initialMode.set(Modes.AMEND);
-			expect(adr.part9DocumentationNotes().errors()).toEqual([]);
 			adr.reasons().value.set([]);
 			expect(adr.reasons().errors()).toEqual([]);
 		});

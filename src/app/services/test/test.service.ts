@@ -601,7 +601,7 @@ export class TestService {
 			[adrFail.part9VehicleNotes, 'Vehicle'],
 		] as const) {
 			hidden(field, { when: (context) => !part9Visible(context) });
-			textLimit(field, label, 1000, () => !this.isAmendFlow() && !this.isAbandoning());
+			textLimit(field, label, 1000);
 		}
 		validate(adrFail, ({ value, valueOf }) => {
 			if (this.isAmendFlow() || this.isAbandoning() || !part9Visible({ valueOf })) return undefined;
@@ -1033,14 +1033,13 @@ const ALPHANUMERIC = /^[a-zA-Z0-9]*$/;
 function textLimit<TPathKind extends PathKind>(
 	path: SchemaPath<string | null, SchemaPathRules.Supported, TPathKind>,
 	label: string | (() => string),
-	limit: number | (() => number),
-	shouldValidate: () => boolean = () => true
+	limit: number | (() => number)
 ): void {
 	const limitOf = () => (typeof limit === 'number' ? limit : limit());
 	metadata(path, MAX_LENGTH, limitOf);
 	validate(path, ({ value }) => {
 		const max = limitOf();
-		return shouldValidate() && (value()?.length ?? 0) > max
+		return (value()?.length ?? 0) > max
 			? maxLengthError(max, {
 					message: `${typeof label === 'string' ? label : label()} must be less than or equal to ${max} characters`,
 				})
