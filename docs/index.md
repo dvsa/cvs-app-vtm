@@ -29,6 +29,21 @@ This site documents VTM for everyone who works on it: product owners and analyst
 | Write or fix a test | [Testing](/development/testing) |
 | Ship a change | [Build and release](/development/build-and-release) |
 
+## Why VTM is built this way
+
+The decision records explain the larger changes, in date order.
+
+| Decision | Date |
+| --- | --- |
+| [Reference data administration](/adr/0001-reference-data-administration) | June 2023 |
+| [Biome replaces ESLint](/adr/0002-biome) | August 2024 |
+| [Technical records off dynamic forms](/adr/0003-technical-records-off-dynamic-forms) | November 2024 |
+| [Betas and wrapper routing](/adr/0004-betas-and-wrapper-routing) | July 2025 |
+| [Remote feature flags](/adr/0005-remote-feature-flags) | August 2025 |
+| [Bundle size](/adr/0006-bundle-size) | October 2026 |
+| [Vitest for unit tests](/adr/0007-vitest) | October 2026 |
+| [Signal forms for test results](/adr/0008-signal-forms-for-test-results) | November 2026 |
+
 ## VTM at a glance
 
 ```mermaid

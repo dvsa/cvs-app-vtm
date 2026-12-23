@@ -6,7 +6,7 @@ description: The feature flags in VTM, where they come from, and how to add or r
 
 # Feature flags
 
-Flags let unfinished work ship without being visible. VTM fetches them from `/feature-flags/VTM` and keeps them in the `feature-flags` slice.
+Flags let unfinished work ship without being visible. VTM fetches them from `/feature-flags/VTM` and keeps them in the `feature-flags` slice. [ADR 0005](/adr/0005-remote-feature-flags) explains why they are remote.
 
 ## Current flags
 
@@ -28,7 +28,7 @@ Until flags arrive, every flag is off. JSON files in `src/assets` hold local val
 
 ## Betas page
 
-With the `betas` flag on, users can open `/betas` and switch any flag on or off. This changes only their current session: reloading, or a later refresh after sign-in, restores the backend's values.
+With the `betas` flag on, users can open `/betas` and switch flags on or off. A block list in the component hides a few. [ADR 0004](/adr/0004-betas-and-wrapper-routing) explains the approach. This changes only their current session: reloading, or a later refresh after sign-in, restores the backend's values.
 
 ## Using a flag
 

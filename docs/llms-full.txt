@@ -4,6 +4,425 @@
 
 ---
 
+## [ADR 0001: Reference data administration in VTM](adr/0001-reference-data-administration.md) (Adr)
+
+---
+okf:
+  type: decision
+description: Why staff manage reference data inside VTM, using forms described by the data itself.
+---
+
+# ADR 0001: Reference data administration in VTM
+
+- Status: Accepted
+- Date: 2023-06-19 (CB2-7975, merged)
+
+## Context
+
+VTM forms depend on lists such as tyre codes, vehicle makes and countries of registration. The backend's reference data service already held them, but staff had no screen for changing an entry or seeing its history.
+
+## Decision
+
+Add a reference data area to VTM where staff can view, add, amend and delete entries, and see earlier versions.
+
+One set of screens serves every type. The `REFERENCE_DATA_ADMIN_TYPE` resource describes each type, including its label and form fields, and VTM draws the form from that description.
+
+## Consequences
+
+- A new type can be managed in VTM by describing it in the data, without building a screen for it.
+- Two roles separate viewing from changing: `ReferenceData.View` and `ReferenceData.Amend`.
+- Records can refer to an entry that was later deleted, so forms must still show its value. Follow-up work covered this ([#1062](https://github.com/dvsa/cvs-app-vtm/pull/1062)), along with a list of deleted entries ([#1067](https://github.com/dvsa/cvs-app-vtm/pull/1067)) and search ([#1086](https://github.com/dvsa/cvs-app-vtm/pull/1086)).
+- The screens still use the Dynamic Form Service, because the form is not known until the data arrives. This is separate from the technical record forms replaced in [ADR 0003](adr/0003-technical-records-off-dynamic-forms.md).
+- Not every list moved. A [2023 spike](https://dvsa.atlassian.net/wiki/spaces/HVT/pages/368836610) listed enums, such as body type and vehicle class, that could become reference data. Many are still enums in `src/app/models`.
+
+See [Reference data](business/reference-data.md) for how it works today.
+
+## Sources
+
+- Jira [CB2-7975](https://dvsa.atlassian.net/browse/CB2-7975), pull request [#1045](https://github.com/dvsa/cvs-app-vtm/pull/1045)
+- Checked against the code on 23 December 2026.
+
+
+---
+
+## [ADR 0002: Biome replaces ESLint](adr/0002-biome.md) (Adr)
+
+---
+okf:
+  type: decision
+description: How Biome replaced ESLint and Prettier for TypeScript, and which rules were relaxed.
+---
+
+# ADR 0002: Biome replaces ESLint
+
+- Status: Accepted
+- Date: 2024-08-14 (merged)
+
+## Context
+
+VTM checked TypeScript with ESLint and formatted it with Prettier. That took the shared `@dvsa/eslint-config-ts` package plus separate plugins for Angular, TypeScript, imports, NgRx and Prettier.
+
+Adopting the shared ESLint rules had already needed extra setup in VTM. A [2023 spike](https://dvsa.atlassian.net/wiki/spaces/HVT/pages/362676364) describes the parser, import resolver, ignore patterns and rule exclusions involved.
+
+::: callout info "To confirm"
+The pull request does not record why Biome was chosen. This page describes the change and its effects, not the original reasoning.
+:::
+
+## Decision
+
+Use Biome to lint and format TypeScript, with rules from the shared `@dvsa/biome-config` package.
+
+- `npm run lint` runs `biome check src`, and `npm run lint:fix` applies fixes.
+- The ESLint packages and plugins were removed.
+- Rules that the existing code broke in many places were turned off in `biome.json`, rather than fixed in the same change.
+
+## Consequences
+
+- One tool and one config package cover linting and formatting for TypeScript, and the mobile app uses the same package.
+- The change reformatted more than 700 files. When `git blame` stops at this commit, look at the one before it.
+- The relaxed rules include `noExplicitAny` and `noNonNullAssertion`. They are off for legacy code, not as advice. `AGENTS.md` still asks new code to avoid both.
+- Biome does not replace the Angular template or NgRx lint plugins, so nothing checks those rules automatically now.
+- Biome does not format the HTML and SCSS. `bun fmt` does that today.
+
+## Sources
+
+- Pull request [#1544](https://github.com/dvsa/cvs-app-vtm/pull/1544)
+- Checked against the code on 23 December 2026.
+
+
+---
+
+## [ADR 0003: Technical records move off the Dynamic Form Service](adr/0003-technical-records-off-dynamic-forms.md) (Adr)
+
+---
+okf:
+  type: decision
+description: Why technical record sections moved from the Dynamic Form Service to ordinary Angular components.
+---
+
+# ADR 0003: Technical records move off the Dynamic Form Service
+
+- Status: Accepted, completed on 2026-12-18
+- Date: 2024-11-25 (CB2-14457, first section merged)
+
+## Context
+
+The Dynamic Form Service (DFS) builds forms from trees of `FormNode` objects. The [design page](https://dvsa.atlassian.net/wiki/spaces/HVT/pages/726303228) recorded these problems:
+
+- DFS had grown so complicated that small screen and logic changes were hard.
+- That slowed new features and bug fixing. Work needed in both apps was usually estimated higher for VTM than for VTA.
+- VTM often looked slow in demonstrations.
+
+## Decision
+
+Replace DFS in technical records with ordinary Angular components and reactive forms, one section at a time.
+
+- A parent component owns the form group and talks to the store.
+- Each section is a child component that adds its own controls.
+- Shared controls and directives replace the options that `FormNode` used to provide.
+- Each section is released behind its own feature flag, so it can be turned off if something goes wrong.
+
+ADR (dangerous goods) went first, as the proof of concept.
+
+## How it went
+
+| When | What |
+| --- | --- |
+| November 2024 | ADR section ([#1640](https://github.com/dvsa/cvs-app-vtm/pull/1640)) |
+| December 2024 to June 2025 | The other sections, and removal of old ones as they went live |
+| July 2025 onwards | A visual redesign of the same screens, using [wrapper components](adr/0004-betas-and-wrapper-routing.md) |
+| September 2026 | Batch create redesign, starting with [#2485](https://github.com/dvsa/cvs-app-vtm/pull/2485) |
+| December 2026 | Old technical record and batch screens deleted ([#2629](https://github.com/dvsa/cvs-app-vtm/pull/2629)) |
+
+## Consequences
+
+- Technical record sections live in `src/app/forms/custom-sections-v2`. The `v2` in the name is a leftover: there is no other version for technical records.
+- The final clean-up removed over 23,000 lines. For two years the app carried two versions of many screens, and fixes sometimes had to be made in both.
+- DFS itself is still in the app, for older test record screens and [reference data](adr/0001-reference-data-administration.md). Test records are moving to [signal forms](adr/0008-signal-forms-for-test-results.md) instead.
+
+See [Forms](technical/forms.md) for which approach to use now.
+
+## Sources
+
+- Confluence: [VTM Dynamic Form Service](https://dvsa.atlassian.net/wiki/spaces/HVT/pages/726303228), [Refactor DFS: technical record](https://dvsa.atlassian.net/wiki/spaces/HVT/pages/754745374)
+- Jira [CB2-14457](https://dvsa.atlassian.net/browse/CB2-14457), [CB2-21669](https://dvsa.atlassian.net/browse/CB2-21669)
+- Checked against the code on 23 December 2026.
+
+
+---
+
+## [ADR 0004: Betas opt-in and wrapper routing](adr/0004-betas-and-wrapper-routing.md) (Adr)
+
+---
+okf:
+  type: decision
+description: Why old and new screens share one route through wrapper components, and why users can opt in to betas.
+---
+
+# ADR 0004: Betas opt-in and wrapper routing
+
+- Status: Accepted
+- Date: 2025-07-28 (CB2-18695, merged)
+
+## Context
+
+The technical record redesign changed the search, create, view, amend and review screens. The team needed the old and new versions to run together so that they could:
+
+- switch back quickly if the new version had a problem
+- release a screen at a time
+- keep the existing automation tests working during development
+- let some users try the new screens in production first
+
+The first idea was to give the new screens their own routes and redirect users to them.
+
+## Decision
+
+**Wrapper components.** Each route loads a small wrapper that checks a feature flag and shows the old or new screen. Addresses do not change.
+
+```ts
+template: `
+	@if (useV2) {
+		<app-test-record-v2 />
+	} @else {
+		<app-create-test-record />
+	}
+`
+```
+
+**An opt-in betas page.** Users can turn flags on for themselves from the home page. The page itself is behind the `betas` flag.
+
+## Alternatives considered
+
+| Option | Outcome |
+| --- | --- |
+| Redirect to new routes | Rejected. Every component that links to a screen would need to know about the redirect. |
+| Pilot by giving some users access to preprod | Not chosen. Opt-in happens in the environment people already use. |
+| Opt-out betas, on by default | Not chosen |
+
+## Consequences
+
+- A wrapper allows any number of versions, and each screen can switch on its own.
+- Both versions must be maintained until the old one is deleted. The [technical record wrappers](adr/0003-technical-records-off-dynamic-forms.md) went in December 2026.
+- The same pattern is now used for test records, in `create-test-record-wrapper` and `test-record-wrapper`. There the choice depends on the test type as well as a flag.
+- Opting in lasts only for the session, because the flags are held in the store and fetched again on reload.
+- The betas page lists every flag the backend returns, except those in a small block list in `src/app/features/betas/betas.component.ts`. Any flag added to the backend config therefore appears to users with access to the page.
+
+See [Feature flags](technical/feature-flags.md).
+
+## Sources
+
+- Confluence: [Routing option for redesign tech record](https://dvsa.atlassian.net/wiki/spaces/HVT/pages/930252179)
+- Jira [CB2-18695](https://dvsa.atlassian.net/browse/CB2-18695), pull request [#1961](https://github.com/dvsa/cvs-app-vtm/pull/1961), proof of concept [#1955](https://github.com/dvsa/cvs-app-vtm/pull/1955)
+- Checked against the code on 23 December 2026.
+
+
+---
+
+## [ADR 0005: Remote feature flags](adr/0005-remote-feature-flags.md) (Adr)
+
+---
+okf:
+  type: decision
+description: Why VTM fetches feature flags from the backend instead of shipping them in the build.
+---
+
+# ADR 0005: Remote feature flags
+
+- Status: Accepted
+- Date: 2025-08-19 (CB2-17504, merged)
+
+## Context
+
+VTM had feature flags from November 2023, held in one JSON file for each environment inside the app. Changing a flag meant changing the code and deploying again.
+
+CVS had already chosen AWS AppConfig for feature flags in [architecture decision 055](https://dvsa.atlassian.net/wiki/spaces/HVT/pages/460259368), so that flags could change separately from releases.
+
+## Decision
+
+Fetch flags from the backend at `GET /feature-flags/VTM`, which serves the VTM profile held in AWS AppConfig. Keep them in the store, and read them through `FeatureToggleService.isFeatureEnabled`.
+
+The betas page builds its list from the response, not from a fixed list in the code.
+
+## Consequences
+
+- A flag can change in one environment without a VTM deployment. Users pick up the change when flags are next fetched.
+- The request needs an access token. At start-up it can run before sign-in has finished, so `FeatureFlagsEffects` asks again once MSAL has settled. Until flags arrive, they all count as off.
+- A failed request must not break the app. The error interceptor therefore ignores 500 responses from `/feature-flags/`.
+- Removing a flag now takes two steps: the code, and AppConfig. A [May 2026 review](https://dvsa.atlassian.net/wiki/spaces/HVT/pages/1201504340) found many flags still in AppConfig after the code had stopped using them.
+- Local JSON files are still in `src/assets`, but only a `fetchFeatureFlags({ local: true })` action reads them.
+
+See [Feature flags](technical/feature-flags.md) for current flags. The mobile app made the matching decision in its own ADR 0001.
+
+## Sources
+
+- Jira [CB2-17504](https://dvsa.atlassian.net/browse/CB2-17504), pull request [#1868](https://github.com/dvsa/cvs-app-vtm/pull/1868), first flags [#1245](https://github.com/dvsa/cvs-app-vtm/pull/1245)
+- Checked against the code on 23 December 2026.
+
+
+---
+
+## [ADR 0006: Bundle size](adr/0006-bundle-size.md) (Adr)
+
+---
+okf:
+  type: decision
+description: What made the initial bundle large, how it was cut by over a third, and how to keep it small.
+---
+
+# ADR 0006: Bundle size
+
+- Status: Accepted
+- Date: 2026-10-23 (merged)
+
+## Context
+
+The first download had grown because of a few habits, not because of features:
+
+- Component stylesheets imported all of GOV.UK Frontend, so its CSS was repeated in many components.
+- Lodash came from packages that cannot be tree-shaken.
+- Compression used a browser version of Node's zlib, which also brought in replacements for `Buffer`, `stream` and `process`.
+- The autocomplete library loaded at start-up, although only some forms use it.
+
+## Decision
+
+| Before | After |
+| --- | --- |
+| `govuk/all` in component styles | `govuk/base`, which has only variables and mixins |
+| `lodash`, `lodash.merge`, `lodash.clonedeep` | Named imports from `lodash-es` |
+| `browserify-zlib` and Node replacements | `pako` |
+| Autocomplete in the first download | Loaded when needed, and fetched in the background once the browser is idle |
+
+Unused dependencies and tooling were removed in the same change.
+
+## Result
+
+Measured in the pull request:
+
+| Initial total | Before | After | Change |
+| --- | --- | --- | --- |
+| Raw | 3.29 MB | 1.91 MB | 42% smaller |
+| Estimated transfer | 555.50 kB | 428.99 kB | 23% smaller |
+
+## Consequences
+
+- In component styles, import `govuk/base`. Only the global stylesheets import `govuk/all`.
+- Import lodash functions by name from `lodash-es`. A default import brings the whole library back.
+- Do not add a package that needs Node replacements in the browser.
+- For a large library that few screens need, copy the pattern in `src/app/forms/components/autocomplete/load-accessible-autocomplete.ts`.
+- `pako` had to produce the same base64 and gzip format the backend expects. Regression tests cover compatibility, Unicode and large bodies.
+
+::: callout info "To confirm"
+`angular.json` has no size budgets, so a future increase would not fail a build. Adding budgets would protect this work.
+:::
+
+## Sources
+
+- Pull request [#2562](https://github.com/dvsa/cvs-app-vtm/pull/2562)
+- Checked against the code on 23 December 2026.
+
+
+---
+
+## [ADR 0007: Vitest for unit tests](adr/0007-vitest.md) (Adr)
+
+---
+okf:
+  type: decision
+description: Why VTM moved its unit tests from Jest to Vitest, and what sharing one test environment requires.
+---
+
+# ADR 0007: Vitest for unit tests
+
+- Status: Accepted
+- Date: 2026-10-27 (CB2-21292, merged)
+
+## Context
+
+VTM ran its unit tests with Jest, through `jest-preset-angular`. The CVS mobile app had moved to Vitest in April 2026 under the paired ticket CB2-21291, so the two frontends still used different test tools.
+
+Angular's own `@angular/build:unit-test` builder supports Vitest, which removes the need for a separate Jest preset and TypeScript transform.
+
+## Decision
+
+Move every VTM spec to Vitest, run through `@angular/build:unit-test` with jsdom.
+
+- `npm test` runs `ng test`. Settings are in `angular.json` and `vitest.config.mts`.
+- Specs use the Vitest globals (`describe`, `it`, `expect`, `vi`).
+- Jest, its preset, its reporters and `ts-jest` were removed.
+- Spec files share one environment (`isolate: false`) so that they run faster in parallel.
+
+## Consequences
+
+- Both CVS frontends share one test framework. `AGENTS.md` does not allow Jest APIs.
+- Tests are built by the same Angular tooling as the app.
+- With `isolate: false`, one spec can affect another. `test-providers.ts` resets NgRx selector overrides, but nothing undoes a change to an imported fixture. Tests must copy fixtures before changing them.
+- `setup-vitest.ts` runs each test in a zone so that older `fakeAsync` tests keep working.
+
+See [Testing](development/testing.md).
+
+## Sources
+
+- Jira [CB2-21292](https://dvsa.atlassian.net/browse/CB2-21292), pull request [#2567](https://github.com/dvsa/cvs-app-vtm/pull/2567)
+- Checked against the code on 23 December 2026.
+
+
+---
+
+## [ADR 0008: Signal forms for test results](adr/0008-signal-forms-for-test-results.md) (Adr)
+
+---
+okf:
+  type: decision
+description: Why test results moved to one signal form on TestService, released one test type group at a time.
+---
+
+# ADR 0008: Signal forms for test results
+
+- Status: Accepted, migration in progress
+- Date: 2026-11-30 (CB2-20097, merged)
+
+## Context
+
+After [technical records](adr/0003-technical-records-off-dynamic-forms.md) left the Dynamic Form Service (DFS), test results were the main area still using it. The reasons to move were the same: DFS made small changes hard and slowed bug fixing.
+
+Test results are harder to move. Each test type group has its own mix of sections, required fields and rules, which also change between creating, amending, reviewing and abandoning.
+
+A [2025 spike](https://dvsa.atlassian.net/wiki/spaces/HVT/pages/932709561) set two principles:
+
+- release by test type, so each step is small
+- keep validation in one service, not spread across components
+
+New test sections were first built in 2026 without signal forms, starting with [#2360](https://github.com/dvsa/cvs-app-vtm/pull/2360).
+
+## Decision
+
+Build test result sections with Angular signal forms (`@angular/forms/signals`).
+
+- `TestService` holds one form for the whole test result, along with the current mode.
+- Rules that depend on test type, vehicle or outcome are computed signals on that service.
+- Sections in `src/app/features/test-records/custom-sections` read and write the shared form.
+- `FeatureToggleService.shouldUseV2TestResults` decides which test types use the new screens. It needs the `testresultcreate` flag and an entry in the allow list.
+
+## Consequences
+
+- A field's rules are in one place, instead of repeated across a template for each group and mode.
+- Moving a group means supporting its rules in `TestService`, then adding its IDs to the allow list. Groups 15 and 16 ([#2619](https://github.com/dvsa/cvs-app-vtm/pull/2619)) and specialist group 4 ([#2626](https://github.com/dvsa/cvs-app-vtm/pull/2626)) followed in December 2026.
+- `TestService` grows with each group. It is the first place to look when a field appears or is required at the wrong time.
+- Form values are copied to the store after a short delay, so code that reads the store must not assume it is current while the user types. Review and submit copy it at once.
+- Until every group has moved, a change to test results may be needed in both the old templates and the new sections.
+- Technical records keep reactive forms. There is no recorded decision to move them.
+
+Desk-based groups and specialist groups 3 and 5 still use DFS. See [Forms](technical/forms.md#choosing-old-or-new-test-screens).
+
+## Sources
+
+- Confluence: [DFS phase 4 spike](https://dvsa.atlassian.net/wiki/spaces/HVT/pages/932709561), [Refactor DFS: contingency tests and batch creation](https://dvsa.atlassian.net/wiki/spaces/HVT/pages/935362580)
+- Jira [CB2-20097](https://dvsa.atlassian.net/browse/CB2-20097), pull request [#2604](https://github.com/dvsa/cvs-app-vtm/pull/2604)
+- Checked against the code on 23 December 2026.
+
+
+---
+
 ## [Batch create](business/batch-create.md) (Business)
 
 ---
@@ -208,7 +627,7 @@ description: What reference data is, who can change it and which screens use it.
 
 # Reference data
 
-Reference data is the set of options forms offer, such as tyre codes, vehicle makes and countries of registration. Staff can change it in VTM without a release.
+Reference data is the set of options forms offer, such as tyre codes, vehicle makes and countries of registration. Staff can change it in VTM without a release. [ADR 0001](adr/0001-reference-data-administration.md) records how this came about.
 
 ## Managing it
 
@@ -557,7 +976,7 @@ description: Unit test setup and conventions, the shared-environment trap, and w
 
 ## Unit tests
 
-Tests use Vitest through Angular's `unit-test` builder, with jsdom.
+Tests use Vitest through Angular's `unit-test` builder, with jsdom. [ADR 0007](adr/0007-vitest.md) covers the move from Jest.
 
 | Task | Command |
 | --- | --- |
@@ -626,6 +1045,21 @@ This site documents VTM for everyone who works on it: product owners and analyst
 | Trace an error or a slow request | [Observability](technical/observability.md) |
 | Write or fix a test | [Testing](development/testing.md) |
 | Ship a change | [Build and release](development/build-and-release.md) |
+
+## Why VTM is built this way
+
+The decision records explain the larger changes, in date order.
+
+| Decision | Date |
+| --- | --- |
+| [Reference data administration](adr/0001-reference-data-administration.md) | June 2023 |
+| [Biome replaces ESLint](adr/0002-biome.md) | August 2024 |
+| [Technical records off dynamic forms](adr/0003-technical-records-off-dynamic-forms.md) | November 2024 |
+| [Betas and wrapper routing](adr/0004-betas-and-wrapper-routing.md) | July 2025 |
+| [Remote feature flags](adr/0005-remote-feature-flags.md) | August 2025 |
+| [Bundle size](adr/0006-bundle-size.md) | October 2026 |
+| [Vitest for unit tests](adr/0007-vitest.md) | October 2026 |
+| [Signal forms for test results](adr/0008-signal-forms-for-test-results.md) | November 2026 |
 
 ## VTM at a glance
 
@@ -745,7 +1179,7 @@ The app is being modernised in place, so two styles exist for several things:
 | Actions and reducers | `createAction`, `createReducer` | `createActionGroup`, `createFeature` |
 | Services | `@Injectable({ providedIn: 'root' })` | `@Service()` |
 
-`AGENTS.md` says which to use in new code.
+`AGENTS.md` says which to use in new code. For the size of the first download and how to keep it small, see [ADR 0006](adr/0006-bundle-size.md).
 
 
 ---
@@ -964,7 +1398,7 @@ description: The feature flags in VTM, where they come from, and how to add or r
 
 # Feature flags
 
-Flags let unfinished work ship without being visible. VTM fetches them from `/feature-flags/VTM` and keeps them in the `feature-flags` slice.
+Flags let unfinished work ship without being visible. VTM fetches them from `/feature-flags/VTM` and keeps them in the `feature-flags` slice. [ADR 0005](adr/0005-remote-feature-flags.md) explains why they are remote.
 
 ## Current flags
 
@@ -986,7 +1420,7 @@ Until flags arrive, every flag is off. JSON files in `src/assets` hold local val
 
 ## Betas page
 
-With the `betas` flag on, users can open `/betas` and switch any flag on or off. This changes only their current session: reloading, or a later refresh after sign-in, restores the backend's values.
+With the `betas` flag on, users can open `/betas` and switch flags on or off. A block list in the component hides a few. [ADR 0004](adr/0004-betas-and-wrapper-routing.md) explains the approach. This changes only their current session: reloading, or a later refresh after sign-in, restores the backend's values.
 
 ## Using a flag
 
@@ -1013,7 +1447,7 @@ description: The three form approaches in VTM, where each is used and how a test
 
 # Forms
 
-Most of VTM is forms. Three approaches exist, because the app is moving from the oldest to the newest one area at a time.
+Most of VTM is forms. Three approaches exist, because the app is moving from the oldest to the newest one area at a time. [ADR 0003](adr/0003-technical-records-off-dynamic-forms.md) and [ADR 0008](adr/0008-signal-forms-for-test-results.md) explain why.
 
 | Approach | Used by | Where |
 | --- | --- | --- |
