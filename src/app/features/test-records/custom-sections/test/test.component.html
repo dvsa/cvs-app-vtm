@@ -40,7 +40,11 @@
           <govuk-form-group-input
             [label]="testService.secondaryCertificateNumberLabel()"
             [formField]="testType.secondaryCertificateNumber"
-            [width]="FormNodeWidth.XL"
+            [width]="
+              testService.isSpecialistGroup3() && testService.isCreateFlow()
+                ? undefined
+                : FormNodeWidth.XL
+            "
             appToUppercase
             appNoSpace
             appTrimWhitespace
@@ -160,7 +164,7 @@
         label="Test Date"
         [id]="'testDate'"
         [formField]="
-          testService.isSpecialistGroup2()
+          testService.isSpecialistGroup2() || testService.isSpecialistGroup3()
             ? form.testStartTimestamp
             : testType.testTypeStartTimestamp
         "

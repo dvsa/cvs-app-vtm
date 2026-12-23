@@ -509,6 +509,21 @@ describe('TestComponent', () => {
 		});
 
 		it.each([
+			[Modes.EDIT, false],
+			[Modes.AMEND, true],
+		])('matches the legacy secondary certificate width in %s mode', (mode, hasFixedWidth) => {
+			useGroup3Test(mode, TestResults.PASS);
+			const input = fixture.nativeElement.querySelector('#secondaryCertificateNumber') as HTMLInputElement | null;
+
+			expect(input).not.toBeNull();
+			if (hasFixedWidth) {
+				expect(input?.classList.contains('govuk-input--width-20')).toBe(true);
+			} else {
+				expect(input?.className).not.toMatch(/govuk-input--width-/);
+			}
+		});
+
+		it.each([
 			[
 				TestResults.PASS,
 				[{ referenceNumber: '1', defectName: 'a', defectNotes: 'b' }],
@@ -568,6 +583,37 @@ describe('TestComponent', () => {
 			expect(testType.additionalCommentsForAbandon().hidden()).toBe(false);
 			expect(fixture.nativeElement.querySelector('#reasonForAbandoning')).toBeTruthy();
 			expect(fixture.nativeElement.querySelector('#additionalCommentsForAbandon')).toBeTruthy();
+		});
+
+		it('shows a disabled test date that follows the editable start time when amending', async () => {
+			useGroup3Test(Modes.AMEND, TestResults.PASS, '143', {
+				testTypeStartTimestamp: '2025-01-15T10:00:00.000Z',
+				testTypeEndTimestamp: '2025-01-16T11:00:00.000Z',
+			});
+			await fixture.whenStable();
+			fixture.detectChanges();
+
+			const element = fixture.nativeElement as HTMLElement;
+			for (const part of ['day', 'month', 'year']) {
+				const input = element.querySelector<HTMLInputElement>(`#testDate-${part}`);
+				expect(input?.disabled).toBe(true);
+			}
+			const testDateDay = element.querySelector<HTMLInputElement>('#testDate-day');
+			const startDay = element.querySelector<HTMLInputElement>('#testTypeStartTimestamp-day');
+			expect(testDateDay?.value).toBe('15');
+			expect(startDay?.disabled).toBe(false);
+
+			if (!startDay) throw new Error('Start time day input not found');
+			startDay.value = '16';
+			startDay.dispatchEvent(new Event('input'));
+			fixture.detectChanges();
+			await fixture.whenStable();
+			fixture.detectChanges();
+
+			expect(testDateDay?.value).toBe('16');
+			expect(component.testService.form.testStartTimestamp().value()).toBe(
+				component.testService.testType.testTypeStartTimestamp().value()
+			);
 		});
 
 		it('updates abandon field visibility and validation when the result changes in amendment', () => {
@@ -1642,6 +1688,17 @@ describe('TestComponent', () => {
 			} as TestResultSchema);
 			store.refreshState();
 		};
+
+		it('keeps the existing secondary certificate width when creating a group 4 test', () => {
+			component.testService.mode.set(Modes.EDIT);
+			component.testService.initialMode.set(Modes.EDIT);
+			setTestResult(TestResults.PASS);
+			component.testService.patch({ testTypes: [{ testTypeId: '147', testResult: TestResults.PASS }] });
+			fixture.detectChanges();
+
+			const input = fixture.nativeElement.querySelector('#secondaryCertificateNumber') as HTMLInputElement | null;
+			expect(input?.classList.contains('govuk-input--width-20')).toBe(true);
+		});
 
 		it.each([
 			[Modes.EDIT, TestResults.FAIL],
