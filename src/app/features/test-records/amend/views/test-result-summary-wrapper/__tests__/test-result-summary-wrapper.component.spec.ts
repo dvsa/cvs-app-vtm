@@ -90,6 +90,22 @@ describe('TestResultSummaryWrapperComponent', () => {
 		expect(featureToggleService.isFeatureEnabled).toHaveBeenCalledWith('testresultamend');
 	});
 
+	it.each(['143', '144', '148', '150', '151', '176', '178', '179', '181', '182'])(
+		'renders the V2 view for specialist group 3 test type %s when amend is enabled',
+		(testTypeId) => {
+			featureToggleService.isFeatureEnabled.mockReturnValue(true);
+			store.overrideSelector(toEditOrNotToEdit, { testTypes: [{ testTypeId }] } as TestResultSchema);
+			store.refreshState();
+			const fixture = TestBed.createComponent(TestResultSummaryWrapperComponent);
+
+			fixture.detectChanges();
+
+			expect(fixture.nativeElement.querySelector('app-test-record-v2')).toBeTruthy();
+			expect(fixture.nativeElement.querySelector('app-test-result-summary')).toBeNull();
+			expect(featureToggleService.isFeatureEnabled).toHaveBeenCalledWith('testresultamend');
+		}
+	);
+
 	it.each([
 		{ testTypeId: '39', enabled: false },
 		{ testTypeId: '59', enabled: false },

@@ -7,6 +7,7 @@ import {
 	TEST_TYPES_GROUP2,
 	TEST_TYPES_GROUP2_SPEC_TEST,
 	TEST_TYPES_GROUP3_4_8,
+	TEST_TYPES_GROUP3_SPEC_TEST,
 	TEST_TYPES_GROUP4_SPEC_TEST,
 	TEST_TYPES_GROUP5_13,
 	TEST_TYPES_GROUP6_11,
@@ -47,6 +48,7 @@ export class FeatureToggleService {
 			...TEST_TYPES_GROUP6_11,
 			...TEST_TYPES_GROUP15_16,
 			...TEST_TYPES_GROUP2_SPEC_TEST,
+			...TEST_TYPES_GROUP3_SPEC_TEST,
 		];
 
 		return this.isFeatureEnabled(FeatureFlags.TEST_RESULT_CREATE) && allowList.includes(testTypeId || '');

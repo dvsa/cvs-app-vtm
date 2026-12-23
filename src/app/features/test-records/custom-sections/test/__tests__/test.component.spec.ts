@@ -464,6 +464,181 @@ describe('TestComponent', () => {
 		});
 	});
 
+	describe('specialist group 3 (COIF without annual test)', () => {
+		const testTypeIds = ['143', '144', '148', '150', '151', '176', '178', '179', '181', '182'];
+
+		const useGroup3Test = (
+			mode: Modes,
+			testResult: TestResults,
+			testTypeId = '143',
+			extra: Record<string, unknown> = {}
+		) => {
+			const value = {
+				vehicleType: 'psv',
+				testTypes: [{ testTypeId, testResult, customDefects: [], ...extra }],
+			} as unknown as TestResultSchema;
+			store.overrideSelector(toEditOrNotToEdit, value);
+			store.refreshState();
+			component.testService.patch(value);
+			component.testService.initialMode.set(mode);
+			component.testService.mode.set(mode);
+			fixture.detectChanges();
+		};
+
+		it.each(testTypeIds)('shows the migrated contingency fields for test %s', (testTypeId) => {
+			useGroup3Test(Modes.EDIT, TestResults.PASS, testTypeId);
+			const testType = component.testService.testType;
+
+			expect(component.testService.isSpecialistGroup3()).toBe(true);
+			expect(testType.testResult().hidden()).toBe(false);
+			expect(testType.testTypeName().disabled()).toBe(true);
+			expect(testType.prohibitionIssued().hidden()).toBe(false);
+			expect(testType.secondaryCertificateNumber().hidden()).toBe(false);
+			expect(testType.certificateNumber().hidden()).toBe(true);
+			expect(testType.testExpiryDate().hidden()).toBe(true);
+			expect(testType.testAnniversaryDate().hidden()).toBe(true);
+			expect(testType.customDefects().hidden()).toBe(false);
+			expect(component.testService.customDefectsLabel()).toBe('Custom Defect');
+			expect(component.testService.seatbeltApplicable()).toBe(false);
+			expect(component.resultOptions().map((option) => option.value)).toEqual(['pass', 'fail', 'prs']);
+		});
+
+		it.each([TestResults.FAIL, TestResults.PRS])('hides the secondary certificate number for %s', (result) => {
+			useGroup3Test(Modes.EDIT, result);
+			expect(component.testService.testType.secondaryCertificateNumber().hidden()).toBe(true);
+		});
+
+		it.each([
+			[Modes.EDIT, false],
+			[Modes.AMEND, true],
+		])('matches the legacy secondary certificate width in %s mode', (mode, hasFixedWidth) => {
+			useGroup3Test(mode, TestResults.PASS);
+			const input = fixture.nativeElement.querySelector('#secondaryCertificateNumber') as HTMLInputElement | null;
+
+			expect(input).not.toBeNull();
+			if (hasFixedWidth) {
+				expect(input?.classList.contains('govuk-input--width-20')).toBe(true);
+			} else {
+				expect(input?.className).not.toMatch(/govuk-input--width-/);
+			}
+		});
+
+		it.each([
+			[
+				TestResults.PASS,
+				[{ referenceNumber: '1', defectName: 'a', defectNotes: 'b' }],
+				'Cannot pass test when defects are present',
+			],
+			[TestResults.FAIL, [], 'Cannot fail test when no defects are present'],
+			[TestResults.PRS, [], 'Cannot mark test as PRS when no defects are present'],
+		])('validates a %s result against custom defects', (result, customDefects, message) => {
+			useGroup3Test(Modes.EDIT, result, '143', { customDefects });
+			expect(component.testService.testType.testResult().errors()).toContainEqual(
+				expect.objectContaining({ kind: 'invalidTestResult', message })
+			);
+		});
+
+		it('validates required vehicle and secondary certificate fields on creation', () => {
+			useGroup3Test(Modes.EDIT, TestResults.PASS);
+			const form = component.testService.form;
+			const testType = component.testService.testType;
+
+			expect(form.countryOfRegistration().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Country Of Registration is required' })
+			);
+			expect(form.euVehicleCategory().errors()).toContainEqual(
+				expect.objectContaining({ message: 'EU Vehicle Category is required' })
+			);
+			expect(form.odometerReading().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Odometer Reading is required' })
+			);
+			expect(form.odometerReadingUnits().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Odometer Reading Units is required' })
+			);
+			expect(testType.secondaryCertificateNumber().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Secondary certificate number is required with Result' })
+			);
+		});
+
+		it('does not require country or odometer details when abandoning', () => {
+			useGroup3Test(Modes.EDIT, TestResults.PASS);
+			component.testService.isAbandoning.set(true);
+
+			expect(component.testService.form.countryOfRegistration().errors()).toEqual([]);
+			expect(component.testService.form.odometerReading().errors()).toEqual([]);
+			expect(component.testService.form.odometerReadingUnits().errors()).toEqual([]);
+		});
+
+		it('keeps test dates editable and enforces legacy abandon fields in amendment', () => {
+			useGroup3Test(Modes.AMEND, TestResults.ABANDONED);
+			const testType = component.testService.testType;
+
+			expect(component.resultOptions().map((option) => option.value)).toEqual(['pass', 'fail', 'prs', 'abandoned']);
+			expect(component.testService.amendAbandonDetailsEnforced()).toBe(true);
+			expect(testType.testTypeStartTimestamp().disabled()).toBe(false);
+			expect(testType.testTypeEndTimestamp().disabled()).toBe(false);
+			expect(testType.testExpiryDate().hidden()).toBe(true);
+			expect(testType.testAnniversaryDate().hidden()).toBe(true);
+			expect(testType.reasonForAbandoning().hidden()).toBe(false);
+			expect(testType.additionalCommentsForAbandon().hidden()).toBe(false);
+			expect(fixture.nativeElement.querySelector('#reasonForAbandoning')).toBeTruthy();
+			expect(fixture.nativeElement.querySelector('#additionalCommentsForAbandon')).toBeTruthy();
+		});
+
+		it('shows a disabled test date that follows the editable start time when amending', async () => {
+			useGroup3Test(Modes.AMEND, TestResults.PASS, '143', {
+				testTypeStartTimestamp: '2025-01-15T10:00:00.000Z',
+				testTypeEndTimestamp: '2025-01-16T11:00:00.000Z',
+			});
+			await fixture.whenStable();
+			fixture.detectChanges();
+
+			const element = fixture.nativeElement as HTMLElement;
+			for (const part of ['day', 'month', 'year']) {
+				const input = element.querySelector<HTMLInputElement>(`#testDate-${part}`);
+				expect(input?.disabled).toBe(true);
+			}
+			const testDateDay = element.querySelector<HTMLInputElement>('#testDate-day');
+			const startDay = element.querySelector<HTMLInputElement>('#testTypeStartTimestamp-day');
+			expect(testDateDay?.value).toBe('15');
+			expect(startDay?.disabled).toBe(false);
+
+			if (!startDay) throw new Error('Start time day input not found');
+			startDay.value = '16';
+			startDay.dispatchEvent(new Event('input'));
+			fixture.detectChanges();
+			await fixture.whenStable();
+			fixture.detectChanges();
+
+			expect(testDateDay?.value).toBe('16');
+			expect(component.testService.form.testStartTimestamp().value()).toBe(
+				component.testService.testType.testTypeStartTimestamp().value()
+			);
+		});
+
+		it('updates abandon field visibility and validation when the result changes in amendment', () => {
+			useGroup3Test(Modes.AMEND, TestResults.PASS);
+			const testType = component.testService.testType;
+
+			expect(testType.reasonForAbandoning().hidden()).toBe(true);
+			testType.testResult().value.set(TestResults.ABANDONED);
+			fixture.detectChanges();
+
+			expect(testType.reasonForAbandoning().hidden()).toBe(false);
+			expect(testType.reasonForAbandoning().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Reason for abandoning is required with Result' })
+			);
+			expect(testType.additionalCommentsForAbandon().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Additional details for abandoning is required with Result' })
+			);
+			testType.testResult().value.set(TestResults.PASS);
+			fixture.detectChanges();
+			expect(testType.reasonForAbandoning().hidden()).toBe(true);
+			expect(testType.reasonForAbandoning().errors()).toEqual([]);
+			expect(testType.additionalCommentsForAbandon().errors()).toEqual([]);
+		});
+	});
+
 	describe('groups 15 and 16', () => {
 		it.each([
 			['psv', '39'],
@@ -1079,7 +1254,7 @@ describe('TestComponent', () => {
 				}).toEqual({ start: undefined, end: undefined });
 			});
 
-			it('reactively unlocks the timestamps for specialist groups 1 and 4 only', () => {
+			it('reactively unlocks the timestamps for specialist groups 1, 3 and 4', () => {
 				component.testService.initialMode.set(Modes.AMEND);
 				expect(startControl().disabled()).toBe(true);
 				expect(endControl().disabled()).toBe(true);
@@ -1087,7 +1262,7 @@ describe('TestComponent', () => {
 				for (const [testTypeId, disabled] of [
 					['186', false],
 					['147', false],
-					['143', true],
+					['143', false],
 					['1', true],
 				] as const) {
 					store.overrideSelector(toEditOrNotToEdit, { testTypes: [{ testTypeId }] } as TestResultSchema);
@@ -1513,6 +1688,17 @@ describe('TestComponent', () => {
 			} as TestResultSchema);
 			store.refreshState();
 		};
+
+		it('keeps the existing secondary certificate width when creating a group 4 test', () => {
+			component.testService.mode.set(Modes.EDIT);
+			component.testService.initialMode.set(Modes.EDIT);
+			setTestResult(TestResults.PASS);
+			component.testService.patch({ testTypes: [{ testTypeId: '147', testResult: TestResults.PASS }] });
+			fixture.detectChanges();
+
+			const input = fixture.nativeElement.querySelector('#secondaryCertificateNumber') as HTMLInputElement | null;
+			expect(input?.classList.contains('govuk-input--width-20')).toBe(true);
+		});
 
 		it.each([
 			[Modes.EDIT, TestResults.FAIL],

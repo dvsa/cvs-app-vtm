@@ -39,7 +39,9 @@ export class CustomDefectsComponent {
 	onAddCustomDefect(): void {
 		// Specialist custom defects record a reference number; additional defects leave it out of the payload.
 		const defect: CustomDefectFormModel =
-			this.testService.isSpecialistGroup2() || this.testService.isSpecialistGroup4()
+			this.testService.isSpecialistGroup2() ||
+			this.testService.isSpecialistGroup3() ||
+			this.testService.isSpecialistGroup4()
 				? { referenceNumber: null, defectName: null, defectNotes: null }
 				: { defectName: null, defectNotes: null };
 		this.updateCustomDefects((customDefects) => [...customDefects, defect]);
