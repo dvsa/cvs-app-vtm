@@ -121,7 +121,7 @@ export class TestService {
 
 	readonly isGroup3And4And8 = computed(() => TEST_TYPES_GROUP3_4_8.includes(this.testTypeId()));
 	readonly vehicleRequirementsOptionalWhenAbandoning = computed(
-		() => this.isAbandoning() && (this.isGroup3And4And8() || this.isSpecialistGroup2())
+		() => this.isAbandoning() && (this.isGroup3And4And8() || this.isSpecialistGroup2() || this.isSpecialistGroup3())
 	);
 	readonly isGroup5or13 = computed(() => TEST_TYPES_GROUP5_13.includes(this.testTypeId()));
 	readonly isGroup6And11 = computed(() => TEST_TYPES_GROUP6_11.includes(this.testTypeId()));
@@ -145,6 +145,7 @@ export class TestService {
 		() =>
 			this.isGroup7() ||
 			this.isSpecialistGroup1() ||
+			this.isSpecialistGroup3() ||
 			this.isSpecialistGroup4() ||
 			this.isSpecialistGroup2() ||
 			this.isGroup5or13() ||
@@ -156,6 +157,7 @@ export class TestService {
 		() =>
 			this.isGroup7() ||
 			this.isSpecialistGroup1() ||
+			this.isSpecialistGroup3() ||
 			this.isSpecialistGroup4() ||
 			this.isSpecialistGroup2() ||
 			this.isGroup5or13() ||
@@ -164,10 +166,13 @@ export class TestService {
 	);
 	// Specialist custom-defect tests record reference numbers; IVA/MSVA additional defects do not.
 	readonly showCustomDefects = computed(
-		() => this.isSpecialistGroup1() || this.isSpecialistGroup2() || this.isSpecialistGroup4()
+		() =>
+			this.isSpecialistGroup1() || this.isSpecialistGroup2() || this.isSpecialistGroup3() || this.isSpecialistGroup4()
 	);
 	readonly customDefectsLabel = computed(() =>
-		this.isSpecialistGroup2() || this.isSpecialistGroup4() ? 'Custom Defect' : 'Additional Defect'
+		this.isSpecialistGroup2() || this.isSpecialistGroup3() || this.isSpecialistGroup4()
+			? 'Custom Defect'
+			: 'Additional Defect'
 	);
 	// The contingency template capitalises "Certificate", the amend template does not.
 	readonly secondaryCertificateNumberLabel = computed(() =>
@@ -177,6 +182,7 @@ export class TestService {
 	readonly withoutTestDates = computed(
 		() =>
 			this.isSpecialistGroup1() ||
+			this.isSpecialistGroup3() ||
 			this.isSpecialistGroup4() ||
 			this.isGroup5or13() ||
 			this.isGroup3And4And8() ||
@@ -274,6 +280,10 @@ export class TestService {
 	});
 
 	readonly secondaryCertificateNumberVisible = computed(() => {
+		if (this.isSpecialistGroup3()) {
+			const result = this.model().testTypes[0]?.testResult;
+			return result === TestResults.PASS || (!this.isCreateFlow() && result === TestResults.ABANDONED);
+		}
 		if (!this.isSpecialistGroup4()) return false;
 		return this.isPass() || this.isAbandon();
 	});
@@ -283,7 +293,13 @@ export class TestService {
 	});
 
 	readonly timestampsReadOnly = computed(() => {
-		return this.isAmendFlow() && !this.isSpecialistGroup1() && !this.isSpecialistGroup2() && !this.isSpecialistGroup4();
+		return (
+			this.isAmendFlow() &&
+			!this.isSpecialistGroup1() &&
+			!this.isSpecialistGroup2() &&
+			!this.isSpecialistGroup3() &&
+			!this.isSpecialistGroup4()
+		);
 	});
 
 	readonly fixedEuVehicleCategory = computed(() => {
@@ -298,7 +314,13 @@ export class TestService {
 	});
 
 	readonly seatbeltApplicable = computed(() => {
-		return this.isPsv() && !this.isSpecialistGroup1() && !this.isGroup3And4And8() && !this.isGroup15And16();
+		return (
+			this.isPsv() &&
+			!this.isSpecialistGroup1() &&
+			!this.isSpecialistGroup3() &&
+			!this.isGroup3And4And8() &&
+			!this.isGroup15And16()
+		);
 	});
 
 	readonly testTypeNameDisabled = computed(() => {
@@ -352,6 +374,7 @@ export class TestService {
 					...TEST_TYPES_GROUP2,
 					...TEST_TYPES_GROUP3_4_8,
 					...TEST_TYPES_GROUP1_SPEC_TEST,
+					...TEST_TYPES_GROUP3_SPEC_TEST,
 					...TEST_TYPES_GROUP4_SPEC_TEST,
 					...TEST_TYPES_GROUP2_SPEC_TEST,
 					...TEST_TYPES_GROUP15_16,
@@ -424,7 +447,8 @@ export class TestService {
 
 	readonly customDefectSchema = schema<CustomDefectFormModel>((defect) => {
 		const referenceNumber = defect.referenceNumber as SchemaPath<string | null>;
-		const specialistCustomDefect = () => this.isSpecialistGroup2() || this.isSpecialistGroup4();
+		const specialistCustomDefect = () =>
+			this.isSpecialistGroup2() || this.isSpecialistGroup3() || this.isSpecialistGroup4();
 		hidden(referenceNumber, { when: () => !specialistCustomDefect() });
 		required(referenceNumber, {
 			when: specialistCustomDefect,
@@ -532,16 +556,18 @@ export class TestService {
 		});
 
 		const isPassResult = ({ valueOf }: { valueOf: ValueOf }) => valueOf(testType.testResult) === TestResults.PASS;
+		const abandonWithoutGroup3Certificate = () => this.isAbandoning() && !this.isSpecialistGroup3();
 		hidden(testType.secondaryCertificateNumber, {
 			when: (context) =>
-				this.isAbandoning() ||
+				abandonWithoutGroup3Certificate() ||
 				(this.isSpecialistGroup2() ? !isPassResult(context) : !this.secondaryCertificateNumberVisible()),
 		});
 		validate(testType.secondaryCertificateNumber, ({ value, valueOf }) =>
 			!value() &&
 			this.mode() !== Modes.ABANDON &&
-			!this.isAbandoning() &&
-			((this.isSpecialistGroup2() && valueOf(testType.testResult) === TestResults.PASS) ||
+			(!this.isAbandoning() || this.isSpecialistGroup3()) &&
+			(((this.isSpecialistGroup2() || this.isSpecialistGroup3()) &&
+				valueOf(testType.testResult) === TestResults.PASS) ||
 				(this.isSpecialistGroup4() && this.isPass()))
 				? requiredError({ message: `${this.secondaryCertificateNumberLabel()} is required with Result` })
 				: undefined
@@ -615,7 +641,8 @@ export class TestService {
 		});
 		validate(testType.testResult, ({ value, valueOf }) => {
 			const group1 = this.isSpecialistGroup1();
-			if (!group1 && !this.isSpecialistGroup4()) return undefined;
+			const customDefectSpecialistTest = this.isSpecialistGroup3() || this.isSpecialistGroup4();
+			if (!group1 && !customDefectSpecialistTest) return undefined;
 			if (!group1 && this.isAbandoning()) return undefined;
 			const items = group1 ? valueOf(testType.requiredStandards) : valueOf(testType.customDefects);
 			const itemName = group1 ? 'required standards' : 'defects';
@@ -732,21 +759,30 @@ export class TestService {
 		});
 
 		// Abandonment
-		const abandonmentHidden = () => this.mode() !== Modes.ABANDON && !this.isAbandon();
+		const abandonmentHidden = ({ valueOf }: { valueOf: ValueOf }) =>
+			this.isSpecialistGroup3()
+				? this.mode() !== Modes.ABANDON && valueOf(testType.testResult) !== TestResults.ABANDONED
+				: this.mode() !== Modes.ABANDON && !this.isAbandon();
 		hidden(testType.reasonForAbandoning, { when: abandonmentHidden });
-		validate(testType.reasonForAbandoning, ({ value }) => {
+		validate(testType.reasonForAbandoning, ({ value, valueOf }) => {
 			const reason = value();
 			const empty = !reason || (Array.isArray(reason) && reason.length === 0);
 			if (!empty) return undefined;
 			if (this.mode() === Modes.ABANDON) return requiredError({ message: 'Why was this test abandoned? is required' });
-			return this.amendingAbandonedTest()
+			const abandonedGroup3 =
+				this.isSpecialistGroup3() &&
+				this.mode() === Modes.AMEND &&
+				this.amendAbandonDetailsEnforced() &&
+				valueOf(testType.testResult) === TestResults.ABANDONED;
+			const abandonDetailsRequired = this.isSpecialistGroup3() ? abandonedGroup3 : this.amendingAbandonedTest();
+			return abandonDetailsRequired
 				? requiredError({ message: 'Reason for abandoning is required with Result' })
 				: undefined;
 		});
 		hidden(testType.additionalCommentsForAbandon, { when: abandonmentHidden });
 		// The character count always shows the limit, even where the length is not validated.
 		metadata(testType.additionalCommentsForAbandon, MAX_LENGTH, () => 500);
-		validate(testType.additionalCommentsForAbandon, ({ value }) => {
+		validate(testType.additionalCommentsForAbandon, ({ value, valueOf }) => {
 			const notes = value();
 			if (this.mode() === Modes.ABANDON) {
 				if (this.isSpecialistGroup1() || this.isSpecialistGroup5()) {
@@ -761,7 +797,13 @@ export class TestService {
 						})
 					: undefined;
 			}
-			if (!this.amendingAbandonedTest()) return undefined;
+			const abandonedGroup3 =
+				this.isSpecialistGroup3() &&
+				this.mode() === Modes.AMEND &&
+				this.amendAbandonDetailsEnforced() &&
+				valueOf(testType.testResult) === TestResults.ABANDONED;
+			const abandonDetailsRequired = this.isSpecialistGroup3() ? abandonedGroup3 : this.amendingAbandonedTest();
+			if (!abandonDetailsRequired) return undefined;
 			if (!notes) return requiredError({ message: 'Additional details for abandoning is required with Result' });
 			return notes.length > 500
 				? maxLengthError(500, {

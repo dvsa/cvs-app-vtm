@@ -23,6 +23,7 @@ import { InterceptorModule } from '@interceptors/interceptor.module';
 import { createMockTestResult } from '@mocks/test-result.mock';
 import { createMockTestType } from '@mocks/test-type.mock';
 import { Modes } from '@models/modes.enum';
+import { TypeOfTest } from '@models/test-results/typeOfTest.enum';
 import { StatusCodes, VehicleTypes } from '@models/vehicle-tech-record.model';
 import { Actions } from '@ngrx/effects';
 import { Action } from '@ngrx/store';
@@ -329,6 +330,90 @@ describe('TestRecordV2Component', () => {
 
 		expect(selectSpy).toHaveBeenCalledTimes(1);
 		expect(selectSpy).toHaveBeenCalledWith('94');
+	});
+
+	it.each(['143', '144', '148', '150', '151', '176', '178', '179', '181', '182'])(
+		'defaults a new contingency test %s to pass',
+		async (testTypeId) => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType: 'psv',
+				testTypes: [{ testTypeId }],
+			} as TestResultSchema);
+			store.refreshState();
+
+			fixture.detectChanges();
+			await fixture.whenStable();
+			fixture.detectChanges();
+
+			expect(testService.testType.testResult().value()).toBe(TestResults.PASS);
+			const passRadio = fixture.nativeElement.querySelector('#testResult-pass-radio') as HTMLInputElement | null;
+			expect(passRadio?.checked).toBe(true);
+			expect(fixture.nativeElement.querySelector('#secondaryCertificateNumber')).toBeTruthy();
+		}
+	);
+
+	it('defaults another contingency group to pass', () => {
+		store.overrideSelector(toEditOrNotToEdit, {
+			vehicleType: 'psv',
+			testTypes: [{ testTypeId: '147' }],
+		} as TestResultSchema);
+		store.refreshState();
+
+		component.prepopulateForm();
+
+		expect(testService.testType.testResult().value()).toBe(TestResults.PASS);
+	});
+
+	it.each([TestResults.FAIL, TestResults.PRS, TestResults.ABANDONED])(
+		'preserves an existing %s result when opening a contingency draft',
+		(result) => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType: 'psv',
+				testTypes: [{ testTypeId: '143', testResult: result }],
+			} as TestResultSchema);
+			store.refreshState();
+
+			fixture.detectChanges();
+
+			expect(testService.testType.testResult().value()).toBe(result);
+		}
+	);
+
+	it.each([
+		{ mode: Modes.AMEND, typeOfTest: TypeOfTest.CONTINGENCY },
+		{ mode: Modes.VIEW, typeOfTest: TypeOfTest.CONTINGENCY },
+		{ mode: Modes.EDIT, typeOfTest: TypeOfTest.DESK_BASED },
+	])('does not default a missing result in $mode mode for $typeOfTest tests', ({ mode, typeOfTest }) => {
+		store.overrideSelector(toEditOrNotToEdit, {
+			vehicleType: 'psv',
+			typeOfTest,
+			testTypes: [{ testTypeId: '143' }],
+		} as TestResultSchema);
+		store.refreshState();
+		testService.initialMode.set(mode);
+		testService.mode.set(mode);
+
+		component.prepopulateForm();
+
+		expect(testService.testType.testResult().value()).toBeNull();
+	});
+
+	it('uses the selected test type to avoid defaulting a desk-based test before its draft is populated', () => {
+		store.overrideSelector(toEditOrNotToEdit, {
+			vehicleType: 'psv',
+			testTypes: [{ testTypeId: '143' }],
+		} as TestResultSchema);
+		store.refreshState();
+		vi.spyOn(component, 'testType').mockReturnValue({
+			id: '143',
+			name: 'Test',
+			forVehicleType: ['psv'],
+			typeOfTest: TypeOfTest.DESK_BASED,
+		});
+
+		component.prepopulateForm();
+
+		expect(testService.testType.testResult().value()).toBeNull();
 	});
 
 	it('should apply recalls prefetched by the v2 search flow when the create page opens', () => {
@@ -885,6 +970,55 @@ describe('TestRecordV2Component', () => {
 			);
 
 			testService.patch({ countryOfRegistration: 'gb', odometerReading: 0, odometerReadingUnits: 'miles' });
+			component.onMarkAsAbandoned();
+
+			expect(testService.mode()).toBe(Modes.ABANDON);
+		});
+
+		it('keeps the group 3 secondary certificate visible and required before opening abandonment reasons', () => {
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType: 'psv',
+				contingencyTestNumber: '123456',
+				countryOfRegistration: 'gb',
+				euVehicleCategory: 'm2',
+				odometerReading: 100,
+				odometerReadingUnits: 'miles',
+				reasonForCreation: 'Reason for creation',
+				testStationPNumber: 'P12345',
+				testerStaffId: '12345',
+				testTypes: [
+					{
+						testTypeId: '143',
+						testTypeStartTimestamp: '2025-01-01T10:00:00.000Z',
+						testTypeEndTimestamp: '2025-01-01T10:30:00.000Z',
+						secondaryCertificateNumber: null,
+						prohibitionIssued: true,
+						customDefects: [],
+					},
+				],
+			} as TestResultSchema);
+			store.refreshState();
+			fixture.detectChanges();
+			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+
+			expect(testService.testType.testResult().value()).toBe(TestResults.PASS);
+			expect(fixture.nativeElement.querySelector('#secondaryCertificateNumber')).toBeTruthy();
+			component.onMarkAsAbandoned();
+
+			expect(testService.mode()).toBe(Modes.EDIT);
+			expect(testService.testType.secondaryCertificateNumber().hidden()).toBe(false);
+			fixture.detectChanges();
+			expect(fixture.nativeElement.querySelector('#secondaryCertificateNumber')).toBeTruthy();
+			expect(setErrors).toHaveBeenCalledWith(
+				expect.arrayContaining([
+					expect.objectContaining({
+						error: 'Secondary certificate number is required with Result',
+						anchorLink: 'secondaryCertificateNumber',
+					}),
+				])
+			);
+
+			testService.testType.secondaryCertificateNumber().value.set('CERT123');
 			component.onMarkAsAbandoned();
 
 			expect(testService.mode()).toBe(Modes.ABANDON);

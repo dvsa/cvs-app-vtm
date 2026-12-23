@@ -175,6 +175,40 @@ describe('CustomDefectsComponent', () => {
 		});
 	});
 
+	describe('specialist group 3 custom defects', () => {
+		it('creates and validates custom defects with a reference number', async () => {
+			createComponent(Modes.EDIT, [], '143');
+			component.onAddCustomDefect();
+			await fixture.whenStable();
+			fixture.detectChanges();
+
+			const defect = testService.testType.customDefects[0];
+			expect(defect.referenceNumber().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Reference Number is required' })
+			);
+			expect(fixture.nativeElement.querySelector('#referenceNumber-0')).toBeTruthy();
+
+			defect.referenceNumber().value.set('a'.repeat(11));
+			expect(defect.referenceNumber().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Reference Number must be less than or equal to 10 characters' })
+			);
+			defect.defectName().value.set('a'.repeat(201));
+			defect.defectNotes().value.set('a'.repeat(201));
+			expect(defect.defectName().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Defect Name must be less than or equal to 200 characters' })
+			);
+			expect(defect.defectNotes().errors()).toContainEqual(
+				expect.objectContaining({ message: 'Defect Notes must be less than or equal to 200 characters' })
+			);
+		});
+
+		it('displays the reference number in review', () => {
+			createComponent(Modes.VIEW, [{ referenceNumber: 'REF1', defectName: 'Name', defectNotes: 'Notes' }], '143');
+
+			expect(fixture.nativeElement.querySelector('#referenceNumber-0')?.textContent).toContain('REF1');
+		});
+	});
+
 	it('does not mutate frozen test-result data when validating defects', () => {
 		const defect = Object.freeze({ referenceNumber: '', defectName: 'Defect', defectNotes: 'Notes' });
 		const data = [defect];

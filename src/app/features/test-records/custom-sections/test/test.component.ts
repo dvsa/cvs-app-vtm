@@ -127,7 +127,11 @@ export class TestComponent implements OnInit {
 				? PASS_FAIL_ABANDONED_OPTIONS
 				: RESULT_OPTIONS;
 		}
-		if (this.testService.isSpecialistGroup1() || this.testService.isSpecialistGroup2()) {
+		if (
+			this.testService.isSpecialistGroup1() ||
+			this.testService.isSpecialistGroup2() ||
+			this.testService.isSpecialistGroup3()
+		) {
 			return PASS_FAIL_PRS_OPTIONS;
 		}
 		if (this.testService.isSpecialistGroup4()) {

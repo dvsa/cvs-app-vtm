@@ -186,6 +186,8 @@
     }
     @if (
       testService.isGroup15And16() ||
+      (testService.isSpecialistGroup3() &&
+        testService.mode() === Modes.AMEND) ||
       (testService.isSpecialistGroup4() && testService.mode() === Modes.AMEND)
     ) {
       <ng-container [ngTemplateOutlet]="abandonFields" />
@@ -226,6 +228,7 @@
       !testType.secondaryCertificateNumber().hidden() &&
       !(
         (testService.isSpecialistGroup2() ||
+          testService.isSpecialistGroup3() ||
           testService.isSpecialistGroup4()) &&
         testService.mode() === Modes.AMEND
       )
@@ -293,6 +296,19 @@
             [formField]="testType.testAnniversaryDate"
           ></govuk-form-group-date>
         }
+      } @else if (testService.isSpecialistGroup3()) {
+        <!-- Specialist group 3 follows the legacy order: description, secondary certificate number and test number. -->
+        <govuk-form-group-input
+          label="Description"
+          [formField]="testType.testTypeName"
+        ></govuk-form-group-input>
+
+        <ng-container [ngTemplateOutlet]="secondaryCertificateNumberField" />
+
+        <govuk-form-group-input
+          label="Test Number"
+          [formField]="testType.testNumber"
+        ></govuk-form-group-input>
       } @else {
         <!-- Test description -->
         <govuk-form-group-input
@@ -361,6 +377,7 @@
       @if (
         testService.isSpecialistGroup1() ||
         testService.isSpecialistGroup2() ||
+        testService.isSpecialistGroup3() ||
         testService.isSpecialistGroup4()
       ) {
         <!-- Test start date and time -->
