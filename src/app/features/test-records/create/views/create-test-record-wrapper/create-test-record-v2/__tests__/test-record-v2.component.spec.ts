@@ -1,3 +1,4 @@
+import { GlobalErrorComponent } from '@/src/app/core/components/global-error/global-error.component';
 import { GlobalErrorService } from '@/src/app/core/components/global-error/global-error.service';
 import { GlobalWarningService } from '@/src/app/core/components/global-warning/global-warning.service';
 import { UserService } from '@/src/app/services/user-service/user-service';
@@ -34,6 +35,8 @@ import { ResultOfTestService } from '@services/result-of-test/result-of-test.ser
 import { TestRecordsService } from '@services/test-records/test-records.service';
 import { ADR_FAILURE_PART_9, ADR_FAILURE_ROADWORTHINESS } from '@services/test/test-result-form.model';
 import { TestService } from '@services/test/test.service';
+import { globalErrorState } from '@store/global-error/global-error-service.reducer';
+import { addSectionStateFromGlobalError } from '@store/technical-records';
 import { EMPTY, Observable, ReplaySubject, of, throwError } from 'rxjs';
 import { TestRecordV2Component } from '../test-record-v2.component';
 
@@ -82,6 +85,229 @@ describe('TestRecordV2Component', () => {
 
 	it('should create', () => {
 		expect(component).toBeTruthy();
+	});
+
+	describe('ADR failure review and abandonment', () => {
+		const fields = [
+			{ key: 'part9DocumentationNotes', label: 'Documentation' },
+			{ key: 'part9DeclarationsNotes', label: 'Declarations' },
+			{ key: 'part9VehicleNotes', label: 'Vehicle' },
+		] as const;
+
+		beforeEach(() => {
+			const result = createMockTestResult({
+				vehicleType: VehicleTypes.HGV,
+				testTypes: [createMockTestType({ testTypeId: '59', testResult: TestResults.FAIL })],
+			});
+			store.overrideSelector(toEditOrNotToEdit, result);
+			store.overrideSelector(testResultInEdit, result);
+			store.refreshState();
+			fixture.detectChanges();
+			testService.patch({
+				...result,
+				contingencyTestNumber: '123456',
+				countryOfRegistration: 'gb',
+				odometerReading: 100,
+				odometerReadingUnits: 'miles',
+				reasonForCreation: 'Contingency',
+				testStationPNumber: 'P12345',
+				testerStaffId: '12345',
+				testTypes: [
+					{
+						...result.testTypes[0],
+						testTypeStartTimestamp: '2025-01-01T10:00:00.000Z',
+						testTypeEndTimestamp: '2025-01-01T10:30:00.000Z',
+					},
+				],
+			});
+			fixture.detectChanges();
+		});
+
+		it.each(['review', 'abandon'] as const)(
+			'blocks %s with individual field errors until every explanation is corrected',
+			(action) => {
+				const adr = testService.testType.adrFail;
+				adr.reasons().value.set([ADR_FAILURE_PART_9]);
+				for (const { key } of fields) adr[key]().value.set('x'.repeat(1001));
+				fixture.detectChanges();
+				const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+				const proceed = () => (action === 'review' ? component.onReview() : component.onMarkAsAbandoned());
+
+				proceed();
+				fixture.detectChanges();
+				expect(testService.mode()).toBe(Modes.EDIT);
+				expect(setErrors.mock.lastCall?.[0]).toEqual(
+					expect.arrayContaining(
+						fields.map(({ key, label }) => ({
+							error: `${label} must be less than or equal to 1000 characters`,
+							anchorLink: key,
+							accordion: 'test',
+						}))
+					)
+				);
+				for (const { key, label } of fields) {
+					const textarea = fixture.nativeElement.querySelector(`#${key}`) as HTMLTextAreaElement;
+					expect(textarea.classList.contains('govuk-textarea--error')).toBe(true);
+					expect(textarea.getAttribute('aria-invalid')).toBe('true');
+					expect(fixture.nativeElement.textContent).toContain(`${label} must be less than or equal to 1000 characters`);
+				}
+
+				adr.part9DocumentationNotes().value.set('x'.repeat(1000));
+				proceed();
+				expect(testService.mode()).toBe(Modes.EDIT);
+				expect(setErrors.mock.lastCall?.[0]).not.toEqual(
+					expect.arrayContaining([expect.objectContaining({ anchorLink: 'part9DocumentationNotes' })])
+				);
+				adr.part9DeclarationsNotes().value.set('x'.repeat(1000));
+				adr.part9VehicleNotes().value.set('x'.repeat(1000));
+				proceed();
+				expect(testService.mode()).toBe(action === 'review' ? Modes.SUMMARY : Modes.ABANDON);
+			}
+		);
+
+		it.each(fields)('reports only the exceeded $label field', ({ key, label }) => {
+			const adr = testService.testType.adrFail;
+			adr.reasons().value.set([ADR_FAILURE_PART_9]);
+			adr[key]().value.set('x'.repeat(1001));
+			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			component.onReview();
+			expect(testService.mode()).toBe(Modes.EDIT);
+			const explanationErrors = setErrors.mock.lastCall?.[0].filter((error) =>
+				fields.some((field) => field.key === error.anchorLink)
+			);
+			expect(explanationErrors).toEqual([
+				{
+					error: `${label} must be less than or equal to 1000 characters`,
+					anchorLink: key,
+					accordion: 'test',
+				},
+			]);
+		});
+
+		it.each([
+			{ scenario: 'no failure reason', reasons: [] },
+			{ scenario: 'Part 9 without an explanation', reasons: [ADR_FAILURE_PART_9] },
+		])('allows abandonment with $scenario', ({ reasons }) => {
+			testService.testType.adrFail.reasons().value.set(reasons);
+			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			let storedResult = testService.value();
+			vi.spyOn(component as never, 'testResult').mockImplementation(() => storedResult);
+			vi.spyOn(testRecordsService, 'updateEditingTestResult').mockImplementation((value) => {
+				storedResult = value;
+			});
+			vi.spyOn(TestBed.inject(ResultOfTestService), 'toggleAbandoned').mockImplementation((result) => {
+				storedResult = { ...storedResult, testTypes: [{ ...storedResult.testTypes[0], testResult: result }] };
+			});
+			const create = vi.spyOn(testRecordsService, 'createTestResult').mockImplementation();
+
+			component.onMarkAsAbandoned();
+			expect(testService.mode()).toBe(Modes.ABANDON);
+			expect(setErrors).not.toHaveBeenCalled();
+			testService.testType.reasonForAbandoning().value.set(['Abandoned at presenter request']);
+			component.onAbandon();
+			expect(create).toHaveBeenCalledOnce();
+			const submitted = create.mock.calls[0][0].testTypes[0];
+			expect(submitted.testResult).toBe(TestResults.ABANDONED);
+			expect(submitted.adrFail).toEqual(
+				reasons.length ? { isRwtStandardFailure: false, isPart9Failure: true } : undefined
+			);
+		});
+
+		it('keeps the existing Notes length validation during abandonment', () => {
+			testService.testType.adrFail.reasons().value.set([ADR_FAILURE_PART_9]);
+			testService.testType.additionalNotesRecorded().value.set('x'.repeat(501));
+			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			component.onMarkAsAbandoned();
+			expect(testService.mode()).toBe(Modes.EDIT);
+			expect(setErrors.mock.lastCall?.[0]).toEqual(
+				expect.arrayContaining([
+					expect.objectContaining({
+						error: 'Additional Notes must be less than or equal to 500 characters',
+						anchorLink: 'additionalNotesRecorded',
+					}),
+				])
+			);
+			testService.testType.additionalNotesRecorded().value.set('x'.repeat(500));
+			component.onMarkAsAbandoned();
+			expect(testService.mode()).toBe(Modes.ABANDON);
+		});
+
+		it('retains the selected explanations and notes in the submitted abandoned result', () => {
+			const adr = testService.testType.adrFail;
+			adr.reasons().value.set([ADR_FAILURE_ROADWORTHINESS, ADR_FAILURE_PART_9]);
+			adr.part9DocumentationNotes().value.set('x'.repeat(1000));
+			adr.part9DeclarationsNotes().value.set('Declaration');
+			adr.part9VehicleNotes().value.set('Vehicle');
+			testService.testType.additionalNotesRecorded().value.set('n'.repeat(500));
+			let storedResult = testService.value();
+			vi.spyOn(component as never, 'testResult').mockImplementation(() => storedResult);
+			vi.spyOn(testRecordsService, 'updateEditingTestResult').mockImplementation((value) => {
+				storedResult = value;
+			});
+			vi.spyOn(TestBed.inject(ResultOfTestService), 'toggleAbandoned').mockImplementation((result) => {
+				storedResult = { ...storedResult, testTypes: [{ ...storedResult.testTypes[0], testResult: result }] };
+			});
+			const create = vi.spyOn(testRecordsService, 'createTestResult').mockImplementation();
+
+			component.onMarkAsAbandoned();
+			expect(testService.mode()).toBe(Modes.ABANDON);
+			testService.testType.reasonForAbandoning().value.set(['Abandoned at presenter request']);
+			component.onAbandon();
+
+			expect(create).toHaveBeenCalledWith(
+				expect.objectContaining({
+					testTypes: [
+						expect.objectContaining({
+							testResult: TestResults.ABANDONED,
+							additionalNotesRecorded: 'n'.repeat(500),
+							adrFail: {
+								isRwtStandardFailure: true,
+								isPart9Failure: true,
+								part9DocumentationNotes: 'x'.repeat(1000),
+								part9DeclarationsNotes: 'Declaration',
+								part9VehicleNotes: 'Vehicle',
+							},
+						}),
+					],
+				})
+			);
+		});
+
+		it('reopens the Test accordion and focuses each linked explanation', () => {
+			const adr = testService.testType.adrFail;
+			adr.reasons().value.set([ADR_FAILURE_PART_9]);
+			for (const { key } of fields) adr[key]().value.set('x'.repeat(1001));
+			fixture.detectChanges();
+			const errors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			component.onReview();
+			fixture.detectChanges();
+			store.overrideSelector(globalErrorState, errors.mock.lastCall?.[0] ?? []);
+			store.refreshState();
+			const summary = TestBed.createComponent(GlobalErrorComponent);
+			summary.detectChanges();
+			document.body.appendChild(fixture.nativeElement);
+			const dispatch = vi.spyOn(store, 'dispatch');
+			vi.useFakeTimers();
+			try {
+				for (const { key } of fields) {
+					expect(document.contains(fixture.nativeElement.querySelector(`#${key}`))).toBe(true);
+					const toggle = fixture.nativeElement.querySelector('#accordion-control-test') as HTMLButtonElement;
+					if (toggle.getAttribute('aria-expanded') === 'true') toggle.click();
+					fixture.detectChanges();
+					(summary.nativeElement.querySelector(`#${key}-global-error`) as HTMLAnchorElement).click();
+					expect(dispatch).toHaveBeenCalledWith(addSectionStateFromGlobalError({ section: 'test' }));
+					actions$.next(addSectionStateFromGlobalError({ section: 'test' }));
+					fixture.detectChanges();
+					vi.advanceTimersByTime(100);
+					expect(toggle.getAttribute('aria-expanded')).toBe('true');
+					expect(document.activeElement).toBe(fixture.nativeElement.querySelector(`#${key}`));
+				}
+			} finally {
+				vi.useRealTimers();
+				summary.destroy();
+				fixture.nativeElement.remove();
+			}
+		});
 	});
 
 	describe('ADRII history', () => {
@@ -585,6 +811,7 @@ describe('TestRecordV2Component', () => {
 					{
 						error: 'Enter explanation for why it does not comply with the requirements',
 						anchorLink: 'part9DocumentationNotes',
+						accordion: 'test',
 					},
 				])
 			);
@@ -1255,6 +1482,89 @@ describe('TestRecordV2Component', () => {
 			testService.testType.secondaryCertificateNumber().value.set(null);
 			component.onMarkAsAbandoned();
 			expect(testService.mode()).toBe(Modes.ABANDON);
+		});
+
+		it('makes the four vehicle fields optional only while abandoning and restores them on Review', () => {
+			setup(Modes.EDIT, TestResults.PASS, []);
+			const { euVehicleCategory, countryOfRegistration, odometerReading, odometerReadingUnits, testStationPNumber } =
+				testService.form;
+			euVehicleCategory().value.set(null);
+			countryOfRegistration().value.set(null);
+			odometerReading().value.set(null);
+			odometerReadingUnits().value.set(null);
+			testStationPNumber().value.set(null);
+			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			const fields = [euVehicleCategory, countryOfRegistration, odometerReading, odometerReadingUnits];
+			const anchors = ['euVehicleCategory', 'countryOfRegistration', 'odometerReading', 'odometerReadingUnits'];
+
+			component.onMarkAsAbandoned();
+			expect(testService.mode()).toBe(Modes.EDIT);
+			expect(setErrors.mock.lastCall?.[0]).toEqual(
+				expect.arrayContaining([expect.objectContaining({ error: 'Test Station Details is required' })])
+			);
+			for (const field of fields) {
+				expect(
+					field()
+						.errors()
+						.some((error) => error.kind === 'required')
+				).toBe(false);
+			}
+			for (const anchor of anchors) {
+				expect(setErrors.mock.lastCall?.[0]).not.toEqual(
+					expect.arrayContaining([expect.objectContaining({ anchorLink: anchor })])
+				);
+			}
+
+			component.onReview();
+			expect(testService.mode()).toBe(Modes.EDIT);
+			for (const anchor of anchors) {
+				expect(setErrors.mock.lastCall?.[0]).toEqual(
+					expect.arrayContaining([expect.objectContaining({ anchorLink: anchor })])
+				);
+			}
+
+			testStationPNumber().value.set('P12345');
+			component.onMarkAsAbandoned();
+			expect(testService.mode()).toBe(Modes.ABANDON);
+			component.onCancel(Modes.EDIT);
+			for (const field of fields) {
+				expect(
+					field()
+						.errors()
+						.some((error) => error.kind === 'required')
+				).toBe(true);
+			}
+		});
+
+		it('still validates supplied vehicle values when abandoning', () => {
+			setup(Modes.EDIT, TestResults.PASS, []);
+			testService.form.countryOfRegistration().value.set('[INVALID_OPTION]');
+			testService.form.odometerReading().value.set(10000000);
+			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+
+			component.onMarkAsAbandoned();
+			expect(testService.mode()).toBe(Modes.EDIT);
+			expect(setErrors.mock.lastCall?.[0]).toEqual(
+				expect.arrayContaining([
+					expect.objectContaining({ error: 'Country Of Registration is invalid', anchorLink: 'countryOfRegistration' }),
+					expect.objectContaining({
+						error: 'Odometer Reading must be less than or equal to 9999999',
+						anchorLink: 'odometerReading',
+					}),
+				])
+			);
+		});
+
+		it('does not require either odometer field when only its counterpart is supplied during abandonment', () => {
+			setup(Modes.EDIT, TestResults.PASS, []);
+			const { odometerReading, odometerReadingUnits } = testService.form;
+			testService.isAbandoning.set(true);
+			odometerReading().value.set(100);
+			odometerReadingUnits().value.set(null);
+			expect(odometerReadingUnits().errors()).toEqual([]);
+			odometerReading().value.set(null);
+			odometerReadingUnits().value.set('miles');
+			expect(odometerReading().errors()).toEqual([]);
 		});
 
 		it('restores pass certificate and defect consistency validation after cancelling abandonment', () => {

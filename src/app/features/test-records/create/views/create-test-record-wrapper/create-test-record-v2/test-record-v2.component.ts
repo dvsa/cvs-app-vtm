@@ -264,6 +264,13 @@ export class TestRecordV2Component implements OnInit {
 				error.error = 'Enter explanation for why it does not comply with the requirements';
 				error.anchorLink = 'part9DocumentationNotes';
 			}
+			if (
+				error.anchorLink === 'part9DocumentationNotes' ||
+				error.anchorLink === 'part9DeclarationsNotes' ||
+				error.anchorLink === 'part9VehicleNotes'
+			) {
+				error.accordion = 'test';
+			}
 		}
 		// Like the dynamic form, COIF custom defect errors are listed after the rest of the page's errors.
 		const customDefectsLast = this.testService.isSpecialistGroup2();

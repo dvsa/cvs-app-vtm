@@ -400,7 +400,7 @@ function omitEmpty(value: Patchable, keys: Set<string>): void {
 }
 
 /** Converts the form model to the test result shape held in the store and sent to the API. */
-export function toTestResult(model: TestResultFormModel, includeAdrFail = true): TestResultSchema {
+export function toTestResult(model: TestResultFormModel): TestResultSchema {
 	const value = structuredClone(model) as unknown as Patchable;
 	omitEmpty(value, OMITTED_WHEN_EMPTY);
 	for (const [index, testType] of (value['testTypes'] as Patchable[]).entries()) {
@@ -419,9 +419,8 @@ export function toTestResult(model: TestResultFormModel, includeAdrFail = true):
 		const formType = model.testTypes[index];
 		const { reasons, part9DocumentationNotes, part9DeclarationsNotes, part9VehicleNotes } = formType.adrFail;
 		if (
-			includeAdrFail &&
 			TEST_TYPES_GROUP7.includes(formType.testTypeId ?? '') &&
-			formType.testResult === TestResults.FAIL &&
+			(formType.testResult === TestResults.FAIL || formType.testResult === TestResults.ABANDONED) &&
 			reasons.length
 		) {
 			testType['adrFail'] = {
