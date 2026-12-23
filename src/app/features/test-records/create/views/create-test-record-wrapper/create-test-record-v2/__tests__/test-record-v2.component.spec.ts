@@ -1392,7 +1392,10 @@ describe('TestRecordV2Component', () => {
 
 	describe('section visibility', () => {
 		const setTestResult = (vehicleType: string, testTypeId: string) => {
-			store.overrideSelector(toEditOrNotToEdit, { vehicleType, testTypes: [{ testTypeId }] } as TestResultSchema);
+			store.overrideSelector(toEditOrNotToEdit, {
+				vehicleType,
+				testTypes: [{ testTypeId, defects: [] }],
+			} as TestResultSchema);
 			store.refreshState();
 		};
 
@@ -1432,6 +1435,41 @@ describe('TestRecordV2Component', () => {
 				expect(fixture.nativeElement.textContent).toContain('Custom Defects');
 			}
 		);
+
+		it('renders the legacy sections and seatbelt heading for specialist group 2 in view mode', () => {
+			setTestResult('psv', '142');
+			testService.initialMode.set(Modes.VIEW);
+			testService.mode.set(Modes.VIEW);
+			vi.spyOn(component, 'ngOnInit').mockImplementation();
+			fixture.detectChanges();
+
+			expect(fixture.nativeElement.querySelector('#accordion-control-seatbelts')?.textContent).toContain('Seatbelt');
+			expect(fixture.nativeElement.querySelector('#accordion-control-seatbelts')?.textContent).not.toContain(
+				'Seatbelts'
+			);
+			expect(fixture.nativeElement.querySelector('app-seatbelts')).toBeTruthy();
+			expect(fixture.nativeElement.querySelector('app-test-custom-defects')).toBeTruthy();
+			expect(fixture.nativeElement.querySelector('app-test-defects')).toBeNull();
+			expect(fixture.nativeElement.querySelector('app-test-required-standards')).toBeNull();
+		});
+
+		it.each(['1', '15'])('uses the legacy seatbelt heading for PSV test %s only in view', (testTypeId) => {
+			setTestResult('psv', testTypeId);
+			vi.spyOn(component, 'ngOnInit').mockImplementation();
+			testService.initialMode.set(Modes.VIEW);
+			testService.mode.set(Modes.VIEW);
+			fixture.detectChanges();
+
+			expect(fixture.nativeElement.querySelector('#accordion-control-seatbelts')?.textContent).not.toContain(
+				'Seatbelts'
+			);
+			expect(fixture.nativeElement.querySelector('#accordion-control-seatbelts')?.textContent).toContain('Seatbelt');
+
+			testService.initialMode.set(Modes.AMEND);
+			testService.mode.set(Modes.AMEND);
+			fixture.detectChanges();
+			expect(fixture.nativeElement.querySelector('#accordion-control-seatbelts')?.textContent).toContain('Seatbelts');
+		});
 	});
 
 	describe('specialist group 4 review and save', () => {

@@ -124,7 +124,7 @@
           @if (!testService.testType.seatbeltInstallationCheckDate().hidden()) {
             <app-accordion
               [id]="'seatbelts'"
-              [title]="'Seatbelts'"
+              [title]="testService.isViewFlow() ? 'Seatbelt' : 'Seatbelts'"
               [description]="''"
             >
               <form ngNoForm>

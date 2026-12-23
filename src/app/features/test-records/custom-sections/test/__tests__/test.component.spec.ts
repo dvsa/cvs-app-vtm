@@ -462,6 +462,42 @@ describe('TestComponent', () => {
 			useCoifTest(Modes.VIEW, TestResults.PASS, { secondaryCertificateNumber: 'COIF123' });
 			expect(fixture.nativeElement.querySelector('#test-secondaryCertificateNumber')?.textContent).toContain('COIF123');
 		});
+
+		it('shows the root test date and the legacy anniversary label in view mode', () => {
+			const result = {
+				vehicleType: 'psv',
+				testStartTimestamp: '2024-05-01T10:00:00.000Z',
+				testTypes: [
+					{
+						testTypeId: '142',
+						testResult: TestResults.PASS,
+						testTypeStartTimestamp: '2024-05-02T10:00:00.000Z',
+						testAnniversaryDate: '2025-05-01',
+						customDefects: [],
+					},
+				],
+			} as TestResultSchema;
+			store.overrideSelector(toEditOrNotToEdit, result);
+			store.refreshState();
+			component.testService.patch(result);
+			component.testService.mode.set(Modes.VIEW);
+			component.testService.initialMode.set(Modes.VIEW);
+			fixture.detectChanges();
+
+			expect(fixture.nativeElement.querySelector('#test-testTypeStartTimestamp')?.textContent).toContain('01/05/2024');
+			expect(fixture.nativeElement.querySelector('#test-testAnniversaryDate')?.parentElement?.textContent).toContain(
+				'Anniversary date:'
+			);
+
+			component.testService.initialMode.set(Modes.AMEND);
+			component.testService.mode.set(Modes.SUMMARY);
+			fixture.detectChanges();
+
+			expect(fixture.nativeElement.querySelector('#test-testTypeStartTimestamp')?.textContent).toContain('02/05/2024');
+			expect(fixture.nativeElement.querySelector('#test-testAnniversaryDate')?.parentElement?.textContent).toContain(
+				'Anniversary Date:'
+			);
+		});
 	});
 
 	describe('specialist group 3 (COIF without annual test)', () => {
@@ -810,6 +846,54 @@ describe('TestComponent', () => {
 		fixture.detectChanges();
 		expect(fixture.nativeElement.querySelector('#test-testExpiryDate')?.textContent.trim()).toBe('01/02/2027');
 		expect(fixture.nativeElement.querySelector('#test-testAnniversaryDate')?.textContent.trim()).toBe('01/01/2027');
+	});
+
+	it.each([
+		['psv', '1'],
+		['psv', '15'],
+		['hgv', '40'],
+	])('uses the legacy anniversary label in view for %s test %s', (vehicleType, testTypeId) => {
+		const result = {
+			vehicleType,
+			testTypes: [{ testTypeId, testResult: TestResults.PASS, testAnniversaryDate: '2027-01-01' }],
+		} as TestResultSchema;
+		store.overrideSelector(toEditOrNotToEdit, result);
+		store.refreshState();
+		component.testService.patch(result);
+		component.testService.initialMode.set(Modes.VIEW);
+		component.testService.mode.set(Modes.VIEW);
+		fixture.detectChanges();
+		expect(fixture.nativeElement.querySelector('#test-testAnniversaryDate')?.parentElement?.textContent).toContain(
+			'Anniversary date:'
+		);
+	});
+
+	it('omits group 12/14 dates from view but preserves the amendment summary', () => {
+		const result = {
+			vehicleType: 'trl',
+			testTypes: [
+				{
+					testTypeId: '71',
+					testResult: TestResults.PASS,
+					testExpiryDate: '2027-02-01',
+					testAnniversaryDate: '2027-01-01',
+				},
+			],
+		} as TestResultSchema;
+		store.overrideSelector(toEditOrNotToEdit, result);
+		store.refreshState();
+		component.testService.patch(result);
+		component.testService.initialMode.set(Modes.VIEW);
+		component.testService.mode.set(Modes.VIEW);
+		fixture.detectChanges();
+		expect(fixture.nativeElement.querySelector('#test-testExpiryDate')).toBeNull();
+		expect(fixture.nativeElement.querySelector('#test-testAnniversaryDate')).toBeNull();
+
+		component.testService.initialMode.set(Modes.AMEND);
+		component.testService.mode.set(Modes.SUMMARY);
+		fixture.detectChanges();
+		expect(fixture.nativeElement.querySelector('#test-testExpiryDate')).toBeTruthy();
+		expect(fixture.nativeElement.querySelector('#test-testAnniversaryDate')).toBeTruthy();
 	});
 
 	it.each([
