@@ -63,7 +63,6 @@ describe('ADR failure form model', () => {
 		const model = patchTestResultFormModel(createInitialTestResultFormModel(), incoming);
 		expect(model.testTypes[0].adrFail.reasons).toEqual([ADR_FAILURE_ROADWORTHINESS, ADR_FAILURE_PART_9]);
 		expect(toTestResult(model).testTypes[0].adrFail).toEqual(incoming.testTypes[0].adrFail);
-		expect(toTestResult(model, false).testTypes[0].adrFail).toBeUndefined();
 		expect(model.testTypes[0].adrFail.part9DocumentationNotes).toBe('Documents');
 
 		model.testTypes[0].adrFail.reasons = [ADR_FAILURE_ROADWORTHINESS];
@@ -74,6 +73,21 @@ describe('ADR failure form model', () => {
 		expect(model.testTypes[0].adrFail.part9DocumentationNotes).toBe('Documents');
 		model.testTypes[0].adrFail.reasons.push(ADR_FAILURE_PART_9);
 		expect(toTestResult(model).testTypes[0].adrFail).toEqual(incoming.testTypes[0].adrFail);
+	});
+
+	it('preserves selected ADR failure details on an abandoned result', () => {
+		const model = createInitialTestResultFormModel();
+		model.testTypes[0].testTypeId = '59';
+		model.testTypes[0].testResult = TestResults.ABANDONED;
+		model.testTypes[0].adrFail.reasons = [ADR_FAILURE_PART_9];
+		model.testTypes[0].adrFail.part9DocumentationNotes = 'Documents';
+		expect(toTestResult(model).testTypes[0].adrFail).toEqual({
+			isRwtStandardFailure: false,
+			isPart9Failure: true,
+			part9DocumentationNotes: 'Documents',
+		});
+		model.testTypes[0].adrFail.reasons = [];
+		expect(toTestResult(model).testTypes[0].adrFail).toBeUndefined();
 	});
 
 	it('omits empty notes and does not add ADR data to other tests or results', () => {
