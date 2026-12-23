@@ -121,7 +121,7 @@ export class TestService {
 
 	readonly isGroup3And4And8 = computed(() => TEST_TYPES_GROUP3_4_8.includes(this.testTypeId()));
 	readonly vehicleRequirementsOptionalWhenAbandoning = computed(
-		() => this.isAbandoning() && (this.isGroup3And4And8() || this.isSpecialistGroup2())
+		() => this.isAbandoning() && (this.isGroup3And4And8() || this.isSpecialistGroup2() || this.isSpecialistGroup4())
 	);
 	readonly isGroup5or13 = computed(() => TEST_TYPES_GROUP5_13.includes(this.testTypeId()));
 	readonly isGroup6And11 = computed(() => TEST_TYPES_GROUP6_11.includes(this.testTypeId()));
@@ -893,7 +893,10 @@ export class TestService {
 		});
 		validate(path.countryOfRegistration, ({ value }) => invalidOptionError(value(), 'Country Of Registration'));
 		disabled(path.euVehicleCategory, { when: () => this.fixedEuVehicleCategory() !== null });
-		required(path.euVehicleCategory, { message: 'EU Vehicle Category is required' });
+		required(path.euVehicleCategory, {
+			when: () => !(this.isAbandoning() && this.isSpecialistGroup4()),
+			message: 'EU Vehicle Category is required',
+		});
 
 		hidden(path.odometerReading, { when: () => !this.hasOdometer() });
 		required(path.odometerReading, {
