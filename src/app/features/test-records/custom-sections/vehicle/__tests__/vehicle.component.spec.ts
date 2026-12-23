@@ -469,6 +469,13 @@ describe('VehicleComponent', () => {
 			expect(hasError(odometerReadingUnits, 'required')).toBe(false);
 		});
 
+		it.each(['86', '59', '186'])('still requires EU vehicle category when abandoning test type %s', (testTypeId) => {
+			testService.isAbandoning.set(true);
+			setTest('hgv', testTypeId, TestResults.PASS);
+			testService.form.euVehicleCategory().value.set(null);
+			expect(getErrorMessage(testService.form.euVehicleCategory, 'required')).toBe('EU Vehicle Category is required');
+		});
+
 		it('revalidates each IVA/MSVA field immediately when its partner changes, including a zero reading', () => {
 			testService.mode.set(Modes.AMEND);
 			setTest('hgv', '186', TestResults.PASS);

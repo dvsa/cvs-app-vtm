@@ -1350,6 +1350,89 @@ describe('TestRecordV2Component', () => {
 			expect(testService.mode()).toBe(Modes.ABANDON);
 		});
 
+		it('makes the four vehicle fields optional only while abandoning and restores them on Review', () => {
+			setup(Modes.EDIT, TestResults.PASS, []);
+			const { euVehicleCategory, countryOfRegistration, odometerReading, odometerReadingUnits, testStationPNumber } =
+				testService.form;
+			euVehicleCategory().value.set(null);
+			countryOfRegistration().value.set(null);
+			odometerReading().value.set(null);
+			odometerReadingUnits().value.set(null);
+			testStationPNumber().value.set(null);
+			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+			const fields = [euVehicleCategory, countryOfRegistration, odometerReading, odometerReadingUnits];
+			const anchors = ['euVehicleCategory', 'countryOfRegistration', 'odometerReading', 'odometerReadingUnits'];
+
+			component.onMarkAsAbandoned();
+			expect(testService.mode()).toBe(Modes.EDIT);
+			expect(setErrors.mock.lastCall?.[0]).toEqual(
+				expect.arrayContaining([expect.objectContaining({ error: 'Test Station Details is required' })])
+			);
+			for (const field of fields) {
+				expect(
+					field()
+						.errors()
+						.some((error) => error.kind === 'required')
+				).toBe(false);
+			}
+			for (const anchor of anchors) {
+				expect(setErrors.mock.lastCall?.[0]).not.toEqual(
+					expect.arrayContaining([expect.objectContaining({ anchorLink: anchor })])
+				);
+			}
+
+			component.onReview();
+			expect(testService.mode()).toBe(Modes.EDIT);
+			for (const anchor of anchors) {
+				expect(setErrors.mock.lastCall?.[0]).toEqual(
+					expect.arrayContaining([expect.objectContaining({ anchorLink: anchor })])
+				);
+			}
+
+			testStationPNumber().value.set('P12345');
+			component.onMarkAsAbandoned();
+			expect(testService.mode()).toBe(Modes.ABANDON);
+			component.onCancel(Modes.EDIT);
+			for (const field of fields) {
+				expect(
+					field()
+						.errors()
+						.some((error) => error.kind === 'required')
+				).toBe(true);
+			}
+		});
+
+		it('still validates supplied vehicle values when abandoning', () => {
+			setup(Modes.EDIT, TestResults.PASS, []);
+			testService.form.countryOfRegistration().value.set('[INVALID_OPTION]');
+			testService.form.odometerReading().value.set(10000000);
+			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
+
+			component.onMarkAsAbandoned();
+			expect(testService.mode()).toBe(Modes.EDIT);
+			expect(setErrors.mock.lastCall?.[0]).toEqual(
+				expect.arrayContaining([
+					expect.objectContaining({ error: 'Country Of Registration is invalid', anchorLink: 'countryOfRegistration' }),
+					expect.objectContaining({
+						error: 'Odometer Reading must be less than or equal to 9999999',
+						anchorLink: 'odometerReading',
+					}),
+				])
+			);
+		});
+
+		it('does not require either odometer field when only its counterpart is supplied during abandonment', () => {
+			setup(Modes.EDIT, TestResults.PASS, []);
+			const { odometerReading, odometerReadingUnits } = testService.form;
+			testService.isAbandoning.set(true);
+			odometerReading().value.set(100);
+			odometerReadingUnits().value.set(null);
+			expect(odometerReadingUnits().errors()).toEqual([]);
+			odometerReading().value.set(null);
+			odometerReadingUnits().value.set('miles');
+			expect(odometerReading().errors()).toEqual([]);
+		});
+
 		it('restores pass certificate and defect consistency validation after cancelling abandonment', () => {
 			setup(Modes.EDIT, TestResults.PASS, [defect]);
 			testService.testType.secondaryCertificateNumber().value.set(null);
