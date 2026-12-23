@@ -12,7 +12,7 @@
 - [ADR 0001: Reference data administration in VTM](adr/0001-reference-data-administration.md)
   Why staff manage reference data inside VTM, using forms described by the data itself.
 - [ADR 0002: Biome replaces ESLint](adr/0002-biome.md)
-  How Biome replaced ESLint and Prettier for TypeScript, and which rules were relaxed.
+  Why Biome replaced ESLint and Prettier for TypeScript, and which rules were relaxed.
 - [ADR 0003: Technical records move off the Dynamic Form Service](adr/0003-technical-records-off-dynamic-forms.md)
   Why technical record sections moved from the Dynamic Form Service to ordinary Angular components.
 - [ADR 0004: Betas opt-in and wrapper routing](adr/0004-betas-and-wrapper-routing.md)

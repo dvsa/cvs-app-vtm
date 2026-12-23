@@ -1,7 +1,7 @@
 ---
 okf:
   type: decision
-description: How Biome replaced ESLint and Prettier for TypeScript, and which rules were relaxed.
+description: Why Biome replaced ESLint and Prettier for TypeScript, and which rules were relaxed.
 ---
 
 # ADR 0002: Biome replaces ESLint
@@ -15,9 +15,10 @@ VTM checked TypeScript with ESLint and formatted it with Prettier. That took the
 
 Adopting the shared ESLint rules had already needed extra setup in VTM. A [2023 spike](https://dvsa.atlassian.net/wiki/spaces/HVT/pages/362676364) describes the parser, import resolver, ignore patterns and rule exclusions involved.
 
-::: callout info "To confirm"
-The pull request does not record why Biome was chosen. This page describes the change and its effects, not the original reasoning.
-:::
+There were two reasons to change:
+
+- **Standard tooling.** Biome is DVSA's chosen tool for linting and formatting, so VTM moved to match.
+- **Speed.** ESLint took upwards of 30 seconds to run, which was a bottleneck both locally and in CI.
 
 ## Decision
 
@@ -29,6 +30,7 @@ Use Biome to lint and format TypeScript, with rules from the shared `@dvsa/biome
 
 ## Consequences
 
+- Linting is no longer a bottleneck. On 23 December 2026 Biome checked all 909 files in under a second on a developer's machine.
 - One tool and one config package cover linting and formatting for TypeScript, and the mobile app uses the same package.
 - The change reformatted more than 700 files. When `git blame` stops at this commit, look at the one before it.
 - The relaxed rules include `noExplicitAny` and `noNonNullAssertion`. They are off for legacy code, not as advice. `AGENTS.md` still asks new code to avoid both.
@@ -37,5 +39,5 @@ Use Biome to lint and format TypeScript, with rules from the shared `@dvsa/biome
 
 ## Sources
 
-- Pull request [#1544](https://github.com/dvsa/cvs-app-vtm/pull/1544)
+- Pull request [#1544](https://github.com/dvsa/cvs-app-vtm/pull/1544). The reasons for the change came from the VTM development team.
 - Checked against the code on 23 December 2026.
