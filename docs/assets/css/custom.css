@@ -1,0 +1,27 @@
+/* Site title, logo and sidebar links share one left edge, 16px in. */
+.menubar-inner {
+	padding-left: 8px;
+}
+
+.sidebar-header {
+	height: auto;
+	padding: 12px 16px;
+	text-align: left;
+}
+
+/* The lockup is unreadable at docmd's default 40px logo height. */
+.logo-link img {
+	height: 72px;
+	max-height: 72px;
+	margin: 0;
+}
+
+/* Paired with assets/js/mermaid-size.js: drop docmd's 420px diagram height cap and keep the aspect ratio. */
+.mermaid-wrapper {
+	height: auto !important;
+}
+
+.mermaid-wrapper > svg {
+	max-height: none !important;
+	height: auto !important;
+}

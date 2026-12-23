@@ -1,1 +1,19 @@
-npx lint-staged && npm run security-checks
+set -e
+npx lint-staged
+
+if ! git diff --cached --quiet -- docs; then
+	# Build from the index so partially staged pages never leak into the exports.
+	if [ ! -x docs/node_modules/.bin/docmd ]; then
+		echo 'Install the docs dependencies with npm ci --prefix docs before committing docs.' >&2
+		exit 1
+	fi
+	tmp=$(mktemp -d)
+	trap 'rm -rf "$tmp"' EXIT
+	git ls-files -z -- docs package.json | git checkout-index -z --stdin --prefix="$tmp/"
+	ln -s "$PWD/docs/node_modules" "$tmp/docs/node_modules"
+	npm --prefix "$tmp/docs" run build
+	cp "$tmp/docs/llms.txt" "$tmp/docs/llms-full.txt" docs/
+	git add -- docs/llms.txt docs/llms-full.txt
+fi
+
+npm run security-checks

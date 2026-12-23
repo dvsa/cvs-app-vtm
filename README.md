@@ -72,6 +72,7 @@ src/app/
 
 ## Contributing
 
+- Business and technical documentation lives in [`docs/`](docs/index.md), built with docmd (`cd docs && npm install && npm start`). Update it in the same PR as any behaviour change.
 - Code conventions (structure, Angular/NgRx patterns, forms, testing) are documented in [AGENTS.md](AGENTS.md). Read it before contributing. AI coding agents use it too, via [CLAUDE.md](CLAUDE.md).
 - Branch from `develop` and open PRs against it. CI also runs on `release/**` branches.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org) (enforced by commitlint). Include the Jira ticket, e.g. `fix(CB2-12345): ...`.
