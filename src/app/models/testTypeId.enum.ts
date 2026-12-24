@@ -158,6 +158,23 @@ export const TEST_TYPES_GROUP3_SPEC_TEST: string[] = [
 // Test Seatbelt installation check COIF without annual test
 export const TEST_TYPES_GROUP4_SPEC_TEST: string[] = ['147'];
 
+export const TEST_TYPES_SIGNAL_FORMS: readonly string[] = [
+	...TEST_TYPES_GROUP12_14,
+	...TEST_TYPES_GROUP9_10_CENTRAL_DOCS,
+	...TEST_TYPES_GROUP9_10,
+	...TEST_TYPES_GROUP1,
+	...TEST_TYPES_GROUP2,
+	...TEST_TYPES_GROUP7,
+	...TEST_TYPES_GROUP1_SPEC_TEST,
+	...TEST_TYPES_GROUP4_SPEC_TEST,
+	...TEST_TYPES_GROUP5_13,
+	...TEST_TYPES_GROUP3_4_8,
+	...TEST_TYPES_GROUP6_11,
+	...TEST_TYPES_GROUP15_16,
+	...TEST_TYPES_GROUP2_SPEC_TEST,
+	...TEST_TYPES_GROUP3_SPEC_TEST,
+];
+
 // Test/Retest Normal/Basic voluntary IVA inspection
 export const TEST_TYPES_GROUP5_SPEC_TEST: string[] = ['153', '190', '191', '154', '184', '196', '197', '185'];
 

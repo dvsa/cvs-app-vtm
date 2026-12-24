@@ -90,6 +90,34 @@ describe('TestResultSummaryWrapperComponent', () => {
 		expect(featureToggleService.isFeatureEnabled).toHaveBeenCalledWith('testresultamend');
 	});
 
+	it.each(['142', '146', '175', '177'])(
+		'renders the V2 view for specialist group 2 test type %s when amend is enabled',
+		(testTypeId) => {
+			featureToggleService.isFeatureEnabled.mockReturnValue(true);
+			store.overrideSelector(toEditOrNotToEdit, { testTypes: [{ testTypeId }] } as TestResultSchema);
+			store.refreshState();
+			const fixture = TestBed.createComponent(TestResultSummaryWrapperComponent);
+			fixture.detectChanges();
+
+			expect(fixture.nativeElement.querySelector('app-test-record-v2')).toBeTruthy();
+			expect(fixture.nativeElement.querySelector('app-test-result-summary')).toBeNull();
+		}
+	);
+
+	it.each(['1', '15', '38', '49', '62', '94', '117'])(
+		'renders the V2 view for newly enabled test type %s',
+		(testTypeId) => {
+			featureToggleService.isFeatureEnabled.mockReturnValue(true);
+			store.overrideSelector(toEditOrNotToEdit, { testTypes: [{ testTypeId }] } as TestResultSchema);
+			store.refreshState();
+			const fixture = TestBed.createComponent(TestResultSummaryWrapperComponent);
+			fixture.detectChanges();
+
+			expect(fixture.nativeElement.querySelector('app-test-record-v2')).toBeTruthy();
+			expect(fixture.nativeElement.querySelector('app-test-result-summary')).toBeNull();
+		}
+	);
+
 	it.each(['143', '144', '148', '150', '151', '176', '178', '179', '181', '182'])(
 		'renders the V2 view for specialist group 3 test type %s when amend is enabled',
 		(testTypeId) => {
@@ -111,7 +139,9 @@ describe('TestResultSummaryWrapperComponent', () => {
 		{ testTypeId: '59', enabled: false },
 		{ testTypeId: '60', enabled: false },
 		{ testTypeId: '50', enabled: false },
-		{ testTypeId: '1', enabled: true },
+		{ testTypeId: '142', enabled: false },
+		{ testTypeId: '1', enabled: false },
+		{ testTypeId: 'not-a-real-test-type-id', enabled: true },
 	])('retains the V1 view for test type $testTypeId when enabled=$enabled', ({ testTypeId, enabled }) => {
 		featureToggleService.isFeatureEnabled.mockReturnValue(enabled);
 		store.overrideSelector(toEditOrNotToEdit, { testTypes: [{ testTypeId }] } as TestResultSchema);
