@@ -228,7 +228,7 @@ export function cleanTestResultPayload(testResultState: TestResultSchema | undef
 	if (!testResultState || !testResultState.testTypes) {
 		return testResultState;
 	}
-	const testResult = cloneDeep(testResultState);
+	const testResult = structuredClone(testResultState);
 
 	// Ensure body model is null when empty, so it doesn't affect downstream services
 	if (testResult.model === '') {
@@ -284,6 +284,17 @@ export function cleanTestResultPayload(testResultState: TestResultSchema | undef
 		// If the test type is a fail/cancel/abandon, and issueRequired is true, set it to false
 		const isFail = testType.testResult === TestResults.FAIL;
 		const isAbandon = testType.testResult === TestResults.ABANDONED;
+		const adrFail = testType.adrFail;
+		if (
+			isAbandon &&
+			TEST_TYPES_GROUP7.includes(testType.testTypeId) &&
+			adrFail?.isPart9Failure &&
+			![adrFail.part9DocumentationNotes, adrFail.part9DeclarationsNotes, adrFail.part9VehicleNotes].some((note) =>
+				note?.trim()
+			)
+		) {
+			delete testType.adrFail;
+		}
 		if ((isFail || isAbandon) && testType.centralDocs?.issueRequired) {
 			testType.centralDocs.issueRequired = false;
 		}
