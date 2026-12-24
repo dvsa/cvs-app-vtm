@@ -11,7 +11,7 @@ import { Store } from '@ngrx/store';
 	selector: 'app-test-result-summary-wrapper',
 	template: `
     @if (useV2()) {
-      <app-test-record-v2 [initialMode]="Modes.VIEW" />
+      <app-test-record-v2 />
     } @else {
       <app-test-result-summary />
     }

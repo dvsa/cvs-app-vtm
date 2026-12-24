@@ -34,7 +34,7 @@ describe('DTOLayer', () => {
 		const result = createResult();
 		const original = structuredClone(result);
 
-		expect(service.transformPayload(result)).toBe(result);
+		expect(service.transformCreatePayload(result)).toBe(result);
 		expect(result).toEqual(original);
 		expect(featureToggleService.shouldUseV2TestResults).toHaveBeenCalledWith('41');
 	});
@@ -47,7 +47,7 @@ describe('DTOLayer', () => {
 		Object.freeze(result.testTypes);
 		result.testTypes.forEach(Object.freeze);
 
-		const payload = service.transformPayload(result);
+		const payload = service.transformCreatePayload(result);
 
 		const { testAnniversaryDate: firstAnniversary, ...firstTest } = original.testTypes[0];
 		const { testAnniversaryDate: secondAnniversary, centralDocs, ...secondTest } = original.testTypes[1];
@@ -61,8 +61,8 @@ describe('DTOLayer', () => {
 		delete testType.centralDocs;
 		const result = createMockTestResult({ testTypes: [testType] });
 
-		expect(service.transformPayload(result)).toEqual(result);
-		expect(service.transformPayload(createMockTestResult())).toEqual(createMockTestResult());
+		expect(service.transformCreatePayload(result)).toEqual(result);
+		expect(service.transformCreatePayload(createMockTestResult())).toEqual(createMockTestResult());
 	});
 
 	it.each([
@@ -98,7 +98,7 @@ describe('DTOLayer', () => {
 			Object.freeze(modType);
 			const original = structuredClone(result);
 
-			const payload = service.transformPayload(result);
+			const payload = service.transformCreatePayload(result);
 
 			expect(JSON.parse(JSON.stringify(payload)).testTypes[0].modType).toEqual({ code });
 			expect(result).toEqual(original);
@@ -109,7 +109,7 @@ describe('DTOLayer', () => {
 			Object.assign(testType.modType!, { description: null });
 			const result = createMockTestResult({ testTypes: [testType] });
 
-			expect(service.transformPayload(result).testTypes[0].modType).toEqual({ code: 'p' });
+			expect(service.transformCreatePayload(result).testTypes[0].modType).toEqual({ code: 'p' });
 		});
 
 		it('preserves selected descriptions, legacy strings, and missing modification types', () => {
@@ -121,7 +121,7 @@ describe('DTOLayer', () => {
 			];
 			const result = createMockTestResult({ testTypes });
 
-			expect(service.transformPayload(result).testTypes.map((testType) => testType.modType)).toEqual(
+			expect(service.transformCreatePayload(result).testTypes.map((testType) => testType.modType)).toEqual(
 				testTypes.map((testType) => testType.modType)
 			);
 		});
@@ -153,7 +153,7 @@ describe('DTOLayer', () => {
 					],
 				});
 
-				const payload = service.transformPayload(result);
+				const payload = service.transformCreatePayload(result);
 				expect(payload.testTypes[0]).not.toHaveProperty('modificationTypeUsed');
 				expect(payload.testTypes[0].modType).toEqual({ code: 'p' });
 				expect(payload.testTypes[0]).not.toHaveProperty('testAnniversaryDate');
@@ -191,7 +191,7 @@ describe('DTOLayer', () => {
 					});
 					const original = structuredClone(result);
 					Object.freeze(result.testTypes[0]);
-					for (const payload of [service.transformPayload(result), service.transformAmendPayload(result)]) {
+					for (const payload of [service.transformCreatePayload(result), service.transformAmendPayload(result)]) {
 						const testType = payload.testTypes[0];
 						if (code === 'p') {
 							expect(testType).not.toHaveProperty('modificationTypeUsed');

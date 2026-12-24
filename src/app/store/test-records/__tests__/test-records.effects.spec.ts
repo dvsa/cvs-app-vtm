@@ -421,10 +421,13 @@ describe('TestResultsEffects', () => {
 				actions$ = hot('-a-', { a: updateTestResult({ value: newTestResult }) });
 
 				vi.spyOn(testResultsService, 'saveTestResult').mockReturnValue(cold('---b', { b: newTestResult }));
+				const dtoLayer = TestBed.inject(DTOLayer);
 
 				expectObservable(effects.updateTestResult$).toBe('----b', {
 					b: updateTestResultSuccess({ payload: { id: '1', changes: newTestResult } }),
 				});
+				testScheduler.flush();
+				expect(dtoLayer.transformAmendPayload).toHaveBeenCalled();
 			});
 		});
 
@@ -1009,11 +1012,14 @@ describe('TestResultsEffects', () => {
 				vi.spyOn(testResultsService, 'postTestResult').mockReturnValue(
 					cold('---b|', { testResultId: testResult }) as unknown as Observable<{ testResultId: string }>
 				);
+				const dtoLayer = TestBed.inject(DTOLayer);
 
 				// expect effect to return success action
 				expectObservable(effects.createTestResult$).toBe('----b', {
 					b: createTestResultSuccess({ payload: { id: testResult.testResultId, changes: testResult } }),
 				});
+				testScheduler.flush();
+				expect(dtoLayer.transformCreatePayload).toHaveBeenCalledWith(testResult);
 			});
 		});
 

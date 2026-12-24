@@ -10,15 +10,10 @@ import { FeatureToggleService } from '@services/feature-toggle-service/feature-t
 export class DTOLayer {
 	featureToggleService = inject(FeatureToggleService);
 
-	transformPayload(editingTestResult: TestResultSchema) {
+	transformCreatePayload(editingTestResult: TestResultSchema): TestResultSchema {
 		const testTypeId = editingTestResult.testTypes?.[0]?.testTypeId;
 		if (!this.featureToggleService.shouldUseV2TestResults(testTypeId)) {
 			return editingTestResult;
-		}
-		if (!this.featureToggleService.shouldUseV2TestResults(testTypeId)) {
-			return editingTestResult.testTypes.some((testType) => TEST_TYPES_GROUP15_16.includes(testType.testTypeId))
-				? this.transformModificationDetails(editingTestResult)
-				: editingTestResult;
 		}
 		const payload = this.stripCentralDocsForNonApplicableTestTypes(editingTestResult);
 
@@ -29,12 +24,6 @@ export class DTOLayer {
 	transformAmendPayload(editingTestResult: TestResultSchema): TestResultSchema {
 		const testTypeId = editingTestResult.testTypes?.[0]?.testTypeId;
 		if (!this.featureToggleService.shouldUseV2TestResults(testTypeId)) {
-			return editingTestResult;
-		}
-		if (
-			!this.featureToggleService.shouldUseV2TestResults(testTypeId) &&
-			!editingTestResult.testTypes.some((testType) => TEST_TYPES_GROUP15_16.includes(testType.testTypeId))
-		) {
 			return editingTestResult;
 		}
 		return this.transformModificationDetails(editingTestResult);
