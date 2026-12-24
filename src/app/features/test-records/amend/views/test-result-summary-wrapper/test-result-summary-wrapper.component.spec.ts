@@ -1,6 +1,6 @@
-import featureConfig from '@/src/assets/featureToggle.json';
 import { Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { testResultRefactorFeatureConfig } from '@mocks/feature-flags.mock';
 import { createMockTestResult } from '@mocks/test-result.mock';
 import { createMockTestType } from '@mocks/test-type.mock';
 import { Modes } from '@models/modes.enum';
@@ -40,7 +40,7 @@ describe('TestResultSummaryWrapperComponent', () => {
 	});
 
 	it('switches the summary with the configured group, independently of the old amend flag', () => {
-		const refactor = featureConfig['test-result-refactor'];
+		const refactor = testResultRefactorFeatureConfig;
 		const selector = store.overrideSelector(selectFeatureFlags, {
 			[FeatureFlags.TEST_RESULT_AMEND]: { enabled: false },
 			[FeatureFlags.TEST_RESULT_REFACTOR]: { ...refactor, testTypesGroup5And13: true },

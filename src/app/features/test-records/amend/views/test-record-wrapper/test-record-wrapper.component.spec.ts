@@ -1,6 +1,6 @@
-import featureConfig from '@/src/assets/featureToggle.json';
 import { Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { testResultRefactorFeatureConfig } from '@mocks/feature-flags.mock';
 import { createMockTestResult } from '@mocks/test-result.mock';
 import { createMockTestType } from '@mocks/test-type.mock';
 import { Modes } from '@models/modes.enum';
@@ -41,7 +41,7 @@ describe('TestRecordWrapperComponent', () => {
 
 	it.each([true, false])('renders the appropriate amend form when the test type group is enabled=%s', (enabled) => {
 		store.overrideSelector(selectFeatureFlags, {
-			[FeatureFlags.TEST_RESULT_REFACTOR]: { ...featureConfig['test-result-refactor'], testTypesGroup5And13: enabled },
+			[FeatureFlags.TEST_RESULT_REFACTOR]: { ...testResultRefactorFeatureConfig, testTypesGroup5And13: enabled },
 		});
 		fixture = TestBed.createComponent(TestRecordWrapperComponent);
 		fixture.detectChanges();
