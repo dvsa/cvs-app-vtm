@@ -58,6 +58,7 @@ import { WeightsComponent } from '@features/test-records/custom-sections/weights
 import { DocumentType } from '@models/document-type.enum';
 import { Modes } from '@models/modes.enum';
 import { Roles } from '@models/roles.enum';
+import { TypeOfTest } from '@models/test-results/typeOfTest.enum';
 import { StatusCodes, VehicleTypes } from '@models/vehicle-tech-record.model';
 import { Actions } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
@@ -235,6 +236,14 @@ export class TestRecordV2Component implements OnInit {
 		if (!testResult) return;
 
 		this.testService.patch(testResult);
+		const typeOfTest = this.testType()?.typeOfTest ?? testResult.typeOfTest ?? TypeOfTest.CONTINGENCY;
+		if (
+			this.testService.isCreateFlow() &&
+			typeOfTest === TypeOfTest.CONTINGENCY &&
+			!testResult.testTypes[0]?.testResult
+		) {
+			this.testService.testType.testResult().value.set(TestResults.PASS);
+		}
 		this.form().reset();
 
 		if (this.testService.mode() === Modes.CREATE) {

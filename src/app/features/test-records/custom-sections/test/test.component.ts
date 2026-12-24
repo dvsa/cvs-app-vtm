@@ -112,10 +112,13 @@ export class TestComponent implements OnInit {
 				untracked(() => this.testService.testType.secondaryCertificateNumber().value.set(null));
 			}
 		});
-		// Like the dynamic form's CopyValueToRootControl, amending a COIF test copies the start time into the
-		// read-only "Test Date" as it changes. The payload takes the root timestamps from the test type regardless.
+		// The legacy COIF templates copy the editable start time into the read-only Test Date.
 		effect(() => {
-			if (!this.testService.isSpecialistGroup2() || this.testService.mode() !== Modes.AMEND) return;
+			if (
+				(!this.testService.isSpecialistGroup2() && !this.testService.isSpecialistGroup3()) ||
+				this.testService.mode() !== Modes.AMEND
+			)
+				return;
 			const start = this.testService.testType.testTypeStartTimestamp().value();
 			untracked(() => this.form.testStartTimestamp().value.set(start));
 		});
@@ -127,7 +130,11 @@ export class TestComponent implements OnInit {
 				? PASS_FAIL_ABANDONED_OPTIONS
 				: RESULT_OPTIONS;
 		}
-		if (this.testService.isSpecialistGroup1() || this.testService.isSpecialistGroup2()) {
+		if (
+			this.testService.isSpecialistGroup1() ||
+			this.testService.isSpecialistGroup2() ||
+			this.testService.isSpecialistGroup3()
+		) {
 			return PASS_FAIL_PRS_OPTIONS;
 		}
 		if (this.testService.isSpecialistGroup4()) {
