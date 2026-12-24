@@ -185,9 +185,19 @@ describe('TestRecordV2Component', () => {
 		});
 
 		it.each([
-			{ scenario: 'no failure reason', reasons: [] },
-			{ scenario: 'Part 9 without an explanation', reasons: [ADR_FAILURE_PART_9] },
-		])('allows abandonment with $scenario', ({ reasons }) => {
+			{ scenario: 'no failure reason', reasons: [], expected: undefined },
+			{ scenario: 'Part 9 without an explanation', reasons: [ADR_FAILURE_PART_9], expected: undefined },
+			{
+				scenario: 'both failure reasons without an explanation',
+				reasons: [ADR_FAILURE_ROADWORTHINESS, ADR_FAILURE_PART_9],
+				expected: undefined,
+			},
+			{
+				scenario: 'roadworthiness alone',
+				reasons: [ADR_FAILURE_ROADWORTHINESS],
+				expected: { isRwtStandardFailure: true, isPart9Failure: false },
+			},
+		])('allows abandonment with $scenario', ({ reasons, expected }) => {
 			testService.testType.adrFail.reasons().value.set(reasons);
 			const setErrors = vi.spyOn(TestBed.inject(GlobalErrorService), 'setErrors');
 			let storedResult = testService.value();
@@ -208,9 +218,8 @@ describe('TestRecordV2Component', () => {
 			expect(create).toHaveBeenCalledOnce();
 			const submitted = create.mock.calls[0][0].testTypes[0];
 			expect(submitted.testResult).toBe(TestResults.ABANDONED);
-			expect(submitted.adrFail).toEqual(
-				reasons.length ? { isRwtStandardFailure: false, isPart9Failure: true } : undefined
-			);
+			expect(submitted.adrFail).toEqual(expected);
+			if (!expected) expect(submitted).not.toHaveProperty('adrFail');
 		});
 
 		it('keeps the existing Notes length validation during abandonment', () => {

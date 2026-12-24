@@ -1,3 +1,4 @@
+import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
 import { VehicleLoadStatusType } from '@dvsa/cvs-type-definitions/types/v1/enums/vehicleLoadStatus.enum.js';
 import {
 	DefectDetailsSchema,
@@ -30,7 +31,12 @@ import {
 	updateTestResultFailed,
 	updateTestResultSuccess,
 } from '../test-records.actions';
-import { TestResultsState, initialTestResultsState, testResultsReducer } from '../test-records.reducer';
+import {
+	TestResultsState,
+	cleanTestResultPayload,
+	initialTestResultsState,
+	testResultsReducer,
+} from '../test-records.reducer';
 
 describe('Test Results Reducer', () => {
 	describe('unknown action', () => {
@@ -507,6 +513,59 @@ describe('Test Results Reducer', () => {
 	});
 
 	describe('cleanTestResultPayload', () => {
+		it.each([false, true])(
+			'omits unexplained Part 9 failures on abandoned ADR tests (roadworthiness: %s)',
+			(roadworthiness) => {
+				const adrFail = {
+					isRwtStandardFailure: roadworthiness,
+					isPart9Failure: true,
+					part9DocumentationNotes: ' ',
+					part9DeclarationsNotes: '',
+				};
+				const editingTestResult = mockTestResultList(1)[0];
+				const input = {
+					...editingTestResult,
+					testTypes: [
+						{ ...editingTestResult.testTypes[0], testTypeId: '59', testResult: TestResults.ABANDONED, adrFail },
+					],
+				};
+
+				expect(cleanTestResultPayload(input)?.testTypes[0]).not.toHaveProperty('adrFail');
+				expect(input.testTypes[0].adrFail).toEqual(adrFail);
+			}
+		);
+
+		it.each(['part9DocumentationNotes', 'part9DeclarationsNotes', 'part9VehicleNotes'] as const)(
+			'preserves an abandoned ADR Part 9 failure with %s',
+			(field) => {
+				const adrFail = { isRwtStandardFailure: true, isPart9Failure: true, [field]: 'Explanation' };
+				const editingTestResult = mockTestResultList(1)[0];
+				const input = {
+					...editingTestResult,
+					testTypes: [
+						{ ...editingTestResult.testTypes[0], testTypeId: '59', testResult: TestResults.ABANDONED, adrFail },
+					],
+				};
+
+				expect(cleanTestResultPayload(input)?.testTypes[0].adrFail).toEqual(adrFail);
+			}
+		);
+
+		it.each([
+			{ testTypeId: '59', result: TestResults.FAIL, part9: true },
+			{ testTypeId: '1', result: TestResults.ABANDONED, part9: true },
+			{ testTypeId: '59', result: TestResults.ABANDONED, part9: false },
+		])('preserves ADR data outside the unexplained abandoned Part 9 case: %o', ({ testTypeId, result, part9 }) => {
+			const adrFail = { isRwtStandardFailure: true, isPart9Failure: part9 };
+			const editingTestResult = mockTestResultList(1)[0];
+			const input = {
+				...editingTestResult,
+				testTypes: [{ ...editingTestResult.testTypes[0], testTypeId, testResult: result, adrFail }],
+			};
+
+			expect(cleanTestResultPayload(input)?.testTypes[0].adrFail).toEqual(adrFail);
+		});
+
 		it('should return the state unaltered if no editing test result', () => {
 			const action = cleanTestResult();
 			const newState = testResultsReducer({ ...initialTestResultsState, editingTestResult: undefined }, action);
