@@ -1,0 +1,17 @@
+{
+  "name": "cvs-app-vtm-docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "docmd dev",
+    "build": "docmd validate && docmd build --strict",
+    "postbuild": "node export-llms.mjs"
+  },
+  "dependencies": {
+    "@docmd/core": "0.10.2"
+  },
+  "engines": {
+    "node": ">=22.0"
+  }
+}

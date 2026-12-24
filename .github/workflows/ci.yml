@@ -52,5 +52,13 @@ jobs:
       - name: Run tests with coverage
         run: npm run test:ci
 
+      - name: Build docs and check the committed LLM files
+        working-directory: docs
+        run: |
+          npm ci
+          npm run build
+          git ls-files --error-unmatch llms.txt llms-full.txt
+          git diff --exit-code -- llms.txt llms-full.txt
+
       - name: Build
         run: npm run build --ignore-scripts -- --configuration production

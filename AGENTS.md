@@ -4,6 +4,8 @@ Guide to the conventions in this repo, for AI coding agents and new developers. 
 
 This file is laid out the same way as `AGENTS.md` in `cvs-app-mobile`. The two frontends are being brought onto the same conventions, so when you pick a pattern for new code, prefer one that both apps already share (see [Shared CVS frontend conventions](#shared-cvs-frontend-conventions)).
 
+For VTM questions, start with [docs/llms.txt](docs/llms.txt) and follow the links to the relevant Markdown pages. [docs/llms-full.txt](docs/llms-full.txt) contains the complete site for tasks that need the wider context. Both work in a fresh checkout.
+
 ## What this is
 
 VTM (Vehicle Testing Management) is an Angular **web app**. DVSA staff use it to create and amend technical records and test results. It is part of the CVS suite. Backend types come from `@dvsa/cvs-type-definitions`. The UI is built on **GOV.UK Frontend** and must meet GOV.UK accessibility standards.
@@ -27,10 +29,10 @@ VTM (Vehicle Testing Management) is an Angular **web app**. DVSA staff use it to
 
 `package.json` `scripts` is the single source of truth for commands. Run `npm run` to list them. Don't copy the list here. `npm start` writes the environment file through `setenv.ts`, then runs `ng serve` on http://localhost:4200.
 
-CI (`.github/workflows/ci.yml`) is the source of truth for what must pass. It runs a Snyk security job, then lint, format check, tests with coverage and a production build. **Before you call a change done, run the same lint, format check and test scripts CI runs.**
+CI (`.github/workflows/ci.yml`) is the source of truth for what must pass. It runs a Snyk security job, then lint, format check, tests with coverage, a docs build and a production build. **Before you call a change done, run the same lint, format check and test scripts CI runs.**
 
 Git hooks (husky):
-- `pre-commit`: lint-staged, then `security-checks` (git-secrets, scanrepo)
+- `pre-commit`: lint-staged, a docs build when `docs/` is staged, then `security-checks` (git-secrets, scanrepo)
 - `commit-msg`: commitlint
 
 ## Repo layout
@@ -48,6 +50,7 @@ src/app/
   models/       # interfaces (*.model.ts) and enums (*.enum.ts)
 src/mocks/      # shared test fixtures and service mocks
 src/environments/  # setenv.ts writes environment.deploy.ts (git-ignored) or environment.prod.ts from .env
+docs/           # docmd documentation site (business, technical, development, ADRs)
 ```
 
 ### Path aliases
@@ -207,6 +210,40 @@ Patterns:
 - **Mocks:** reuse `src/mocks/` (`@mocks/*`) before you write new ones.
 - End-to-end tests live in `cvs-vtm-automation` (Playwright).
 
+## Documentation
+
+`docs/` holds the documentation site, built with docmd. It covers the app from a business and a technical point of view. Treat it as part of the code: a change is not finished until the docs match it.
+
+**When you add, change, rework or remove behaviour, update the docs in the same PR.** This includes new pages and flows, changed journeys, new or changed endpoints, store slices, config keys, feature flags, build or release steps, and new scripts.
+
+| If you change... | Update |
+| --- | --- |
+| What a user sees or does, or a journey | `docs/business/journeys.md` |
+| Technical record statuses, sections, VIN, VRM, plates, letters or certificates | `docs/business/technical-records.md` |
+| Batch create | `docs/business/batch-create.md` |
+| Creating, amending or cancelling tests, or recalls | `docs/business/test-records.md` |
+| Reference data types or administration | `docs/business/reference-data.md` |
+| Roles, guards or sign-in | `docs/business/users-and-roles.md`, `docs/technical/authentication.md` |
+| Domain terms, enums or acronyms | `docs/business/glossary.md` |
+| Bootstrap, routing or folder layout | `docs/technical/architecture.md`, `docs/technical/project-structure.md` |
+| Store slices, persistence or meta-reducers | `docs/technical/state-management.md` |
+| An endpoint, interceptor, cache key or `HttpService` method | `docs/technical/backend-integration.md` |
+| Forms, validators or the signal forms allow list | `docs/technical/forms.md` |
+| Document or media downloads | `docs/technical/media-and-documents.md` |
+| Logging, analytics or Sentry | `docs/technical/observability.md` |
+| Config keys | `docs/technical/configuration.md` |
+| Feature flags | `docs/technical/feature-flags.md` |
+| Setup, scripts, tests, CI or release | `docs/development/*.md` |
+| A significant technical decision | Add an ADR in `docs/adr/`, numbered in date order |
+
+Rules:
+
+- Write in plain British English. Check claims against the code, and mark anything unconfirmed with a `::: callout info "To confirm"` block.
+- Reference code by its repo-relative path in backticks. Never put secrets, config values or environment URLs in the docs.
+- Keep Mermaid diagrams small enough to read at natural size (about 650px wide by 900px tall). Split big ones, and put straight runs of steps in a list.
+- Add every new page to `navigation` in `docs/docmd.config.ts`. Pages left out don't appear in the sidebar.
+- Edit the Markdown sources. Run `npm ci` once in `docs/`, then `npm run build` there to validate links and regenerate `docs/llms.txt` and `docs/llms-full.txt`. The pre-commit hook stages both from staged docs and CI checks they are current. Keep all other generated site files under the ignored `docs/build/` directory.
+
 ## Commits, branches and PRs
 
 - Use **Conventional Commits** (enforced by commitlint). The scope is the Jira ticket: `feat(CB2-12345): short description`. Use `CB2-0000` when there is no ticket. The subject should be lower case.
@@ -240,3 +277,4 @@ These are the same in `cvs-app-mobile` and `cvs-app-vtm`. Keep them in sync acro
 - Default lodash imports (`import _ from 'lodash-es'`). Use named imports.
 - Committing `src/environments/environment.deploy.ts`, which `setenv.ts` generates
 - Committing `.env` files or secrets. The pre-commit hook runs git-secrets, but don't rely on it.
+- Changing behaviour without updating `docs/`. See [Documentation](#documentation).
