@@ -7,11 +7,11 @@ import { FeatureToggleGuard } from '@guards/feature-toggle-guard/feature-toggle.
 import { RoleGuard } from '@guards/role-guard/roles.guard';
 import { Roles } from '@models/roles.enum';
 import { RootRoutes } from '@models/routes.enum';
+import { FeatureFlags } from '@store/feature-flags/feature-flags.feature';
 import { LoginComponent } from './features/login/login.component';
 import { techRecordViewResolver } from './resolvers/tech-record-view/tech-record-view.resolver';
 import { titleResolver } from './resolvers/title/title.resolver';
 import { AxlesService } from './services/axles/axles.service';
-import { FeatureFlags } from './services/feature-toggle-service/feature-toggle-service';
 
 const routes: Routes = [
 	{
@@ -48,17 +48,10 @@ const routes: Routes = [
 			},
 			{
 				path: RootRoutes.BATCH,
-				data: { title: 'Batch', roles: Roles.TechRecordCreate, featureToggleName: FeatureFlags.BATCH_REDESIGN },
-				canActivate: [MsalGuard, RoleGuard, FeatureToggleGuard],
-				providers: [AxlesService],
-				loadChildren: () => import('./features/tech-record/batch/batch.routes').then((m) => m.routes),
-			},
-			{
-				path: RootRoutes.BATCH_CREATE_TECHNICAL_RECORD,
-				data: { title: 'Select vehicle type', roles: Roles.TechRecordCreate },
+				data: { title: 'Batch', roles: Roles.TechRecordCreate },
 				canActivate: [MsalGuard, RoleGuard],
 				providers: [AxlesService],
-				loadChildren: () => import('./features/tech-record/create-batch/create-batch.routes').then((m) => m.routes),
+				loadChildren: () => import('./features/tech-record/batch/batch.routes').then((m) => m.routes),
 			},
 			{
 				path: RootRoutes.CURRENT_TEST_RESULT,

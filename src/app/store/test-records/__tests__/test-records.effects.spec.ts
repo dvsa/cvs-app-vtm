@@ -20,9 +20,9 @@ import { StatusCodes, VehicleTypes } from '@models/vehicle-tech-record.model';
 import { provideMockActions } from '@ngrx/effects/testing';
 import { Action } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
+import { DTOLayer } from '@services/dto/dto.service';
 import { DynamicFormService } from '@services/dynamic-forms/dynamic-form.service';
 import { FormNode, FormNodeTypes } from '@services/dynamic-forms/dynamic-form.types';
-import { DTOLayer } from '@services/dto/dto.service';
 import { FeatureToggleService } from '@services/feature-toggle-service/feature-toggle-service';
 import { HttpService } from '@services/http/http.service';
 import { RouterService } from '@services/router/router.service';
@@ -38,6 +38,7 @@ import {
 	createTestResultFailed,
 	createTestResultSuccess,
 	editingTestResult,
+	editingTestResultV2,
 	fetchSelectedTestResult,
 	fetchSelectedTestResultFailed,
 	fetchSelectedTestResultSuccess,
@@ -338,6 +339,24 @@ describe('TestResultsEffects', () => {
 	describe('updateTestResult$', () => {
 		const newTestResult = { testResultId: '1', testTypes: [{ testTypeId: '1' }] } as TestResultSchema;
 
+		it.each([TestResults.FAIL, TestResults.PRS])(
+			'preserves a group 4 secondary certificate on amendment to %s',
+			async (outcome) => {
+				const testResult = createMockTestResult({
+					testTypes: [
+						createMockTestType({ testTypeId: '147', testResult: outcome, secondaryCertificateNumber: 'stale' }),
+					],
+				});
+				const save = vi.spyOn(testResultsService, 'saveTestResult').mockReturnValue(of(testResult));
+				actions$ = of(updateTestResult({ value: testResult }));
+
+				await firstValueFrom(effects.updateTestResult$);
+
+				expect(save).toHaveBeenCalledOnce();
+				expect(save.mock.calls[0][2].testTypes[0].secondaryCertificateNumber).toBe('stale');
+				expect(testResult.testTypes[0].secondaryCertificateNumber).toBe('stale');
+			}
+		);
 		it.each([
 			[false, false, false],
 			[false, true, false],
@@ -556,7 +575,6 @@ describe('TestResultsEffects', () => {
 				vehicleType: VehicleTypes.PSV,
 				testTypes: [createMockTestType({ testTypeId: '1' })],
 			});
-
 			testScheduler.run(({ hot, expectObservable }) => {
 				store.overrideSelector(selectedTestResultState, testResult);
 
@@ -570,6 +588,28 @@ describe('TestResultsEffects', () => {
 					b: templateSectionsChanged({
 						sectionTemplates: Object.values(masterTpl.psv['testTypesGroup1'] as Record<string, FormNode>),
 						sectionsValue: { testTypes: [{ testTypeId: '1' }] } as unknown as TestResultSchema,
+					}),
+					c: updateResultOfTest(),
+				});
+			});
+		});
+		it.each([true, false])('only retains ADR failure details when V2 requests it: %s', (preserveAdrFail) => {
+			const adrFail = { isRwtStandardFailure: true, isPart9Failure: false };
+			const testResult = createMockTestResult({
+				vehicleType: VehicleTypes.PSV,
+				testTypes: [createMockTestType({ testTypeId: '59', adrFail })],
+			});
+			testScheduler.run(({ hot, expectObservable }) => {
+				store.overrideSelector(selectedTestResultState, testResult);
+				actions$ = hot('-a', {
+					a: preserveAdrFail ? editingTestResultV2({ testTypeId: '59' }) : editingTestResult({ testTypeId: '59' }),
+				});
+				expectObservable(effects.generateSectionTemplatesAndtestResultToUpdate$).toBe('-(bc)', {
+					b: templateSectionsChanged({
+						sectionTemplates: Object.values(masterTpl.psv.default),
+						sectionsValue: {
+							testTypes: [{ testTypeId: '59', ...(preserveAdrFail ? { adrFail } : {}) }],
+						} as unknown as TestResultSchema,
 					}),
 					c: updateResultOfTest(),
 				});
@@ -977,6 +1017,31 @@ describe('TestResultsEffects', () => {
 			});
 		});
 
+		it.each([
+			[TestResults.FAIL, false],
+			[TestResults.FAIL, true],
+			[TestResults.PRS, false],
+			[TestResults.PRS, true],
+		])(
+			'preserves a group 4 secondary certificate on creation with %s and DTO transformations enabled=%s',
+			async (outcome, enabled) => {
+				const testResult = createMockTestResult({
+					testTypes: [
+						createMockTestType({ testTypeId: '147', testResult: outcome, secondaryCertificateNumber: 'stale' }),
+					],
+				});
+				vi.spyOn(featureToggleService, 'isFeatureEnabled').mockReturnValue(enabled);
+				const post = vi.spyOn(testResultsService, 'postTestResult').mockReturnValue(of({ testResultId: '1' }));
+				actions$ = of(createTestResult({ value: testResult }));
+
+				await firstValueFrom(effects.createTestResult$);
+
+				expect(post).toHaveBeenCalledOnce();
+				expect(post.mock.calls[0][0].testTypes[0].secondaryCertificateNumber).toBe('stale');
+				expect(testResult.testTypes[0].secondaryCertificateNumber).toBe('stale');
+			}
+		);
+
 		it('should return createTestResultFailed', () => {
 			testScheduler.run(({ hot, cold, expectObservable }) => {
 				const testResult: TestResultSchema = mockTestResult();
@@ -1104,34 +1169,37 @@ describe('TestResultsEffects', () => {
 	});
 
 	describe('onEnterTestCreateOrAmend', () => {
-		it('should clear the shared test form and its interaction state', () => {
-			const testService = TestBed.inject(TestService);
-			testService.patch({
-				vin: 'VIN00000001',
-				vrm: 'AB12CDE',
-				bodyType: { code: 'b', description: 'Box' },
-				vtg15: { vtg15Required: false, unNumber: '0123' },
-			});
-			testService.form.vin().markAsTouched();
-			testService.form.vin().markAsDirty();
+		it.each([testTypeIdChanged({ testTypeId: '65' }), editingTestResultV2({ testTypeId: '59' })])(
+			'should clear the shared test form and its interaction state for $type',
+			(action) => {
+				const testService = TestBed.inject(TestService);
+				testService.patch({
+					vin: 'VIN00000001',
+					vrm: 'AB12CDE',
+					bodyType: { code: 'b', description: 'Box' },
+					vtg15: { vtg15Required: false, unNumber: '0123' },
+				});
+				testService.form.vin().markAsTouched();
+				testService.form.vin().markAsDirty();
 
-			testScheduler.run(({ hot, flush }) => {
-				actions$ = hot('-a', { a: testTypeIdChanged({ testTypeId: '65' }) });
+				testScheduler.run(({ hot, flush }) => {
+					actions$ = hot('-a', { a: action });
 
-				effects.onEnterTestCreateOrAmend.subscribe();
+					effects.onEnterTestCreateOrAmend.subscribe();
 
-				flush();
-			});
+					flush();
+				});
 
-			expect(testService.model()).toMatchObject({
-				vin: '',
-				vrm: null,
-				bodyType: { code: '', description: '' },
-				vtg15: { vtg15Required: null, unNumber: null },
-			});
-			expect(testService.form.vin().touched()).toBe(false);
-			expect(testService.form.vin().dirty()).toBe(false);
-		});
+				expect(testService.model()).toMatchObject({
+					vin: '',
+					vrm: null,
+					bodyType: { code: '', description: '' },
+					vtg15: { vtg15Required: null, unNumber: null },
+				});
+				expect(testService.form.vin().touched()).toBe(false);
+				expect(testService.form.vin().dirty()).toBe(false);
+			}
+		);
 	});
 
 	describe('updateTestRecordSuccess$', () => {

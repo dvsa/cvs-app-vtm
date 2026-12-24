@@ -8,13 +8,11 @@ import { CommonValidatorsService } from '@forms/validators/common-validators.ser
 import { ReferenceDataResourceType } from '@models/reference-data.model';
 import { AxleSpacing, Axles, VehicleTypes } from '@models/vehicle-tech-record.model';
 import { AxleTyreProperties } from '@models/vehicle/axleTyreProperties';
-import { FeatureFlags, FeatureToggleService } from '../feature-toggle-service/feature-toggle-service';
 import FitmentCodeEnum = AxleTyreProperties.FitmentCodeEnum;
 
 @Injectable()
 export class AxlesService {
 	fb = inject(FormBuilder);
-	featureToggleService = inject(FeatureToggleService);
 	commonValidators = inject(CommonValidatorsService);
 
 	private lockAxlesSignal = signal(false);
@@ -75,16 +73,14 @@ export class AxlesService {
 	}
 
 	refDataValidator(): ValidatorFn {
-		return this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-			? this.commonValidators.doesTyresRefDataExist(ReferenceDataResourceType.Tyres, (control) => {
-					const index = control.parent?.get('axleNumber')?.value || 0;
-					return {
-						error: `Axle ${index} tyre code not in database`,
-						anchorLink: `tyres_tyreCode-${index}`,
-						accordion: 'tyres',
-					};
-				})
-			: (control) => null;
+		return this.commonValidators.doesTyresRefDataExist(ReferenceDataResourceType.Tyres, (control) => {
+			const index = control.parent?.get('axleNumber')?.value || 0;
+			return {
+				error: `Axle ${index} tyre code not in database`,
+				anchorLink: `tyres_tyreCode-${index}`,
+				accordion: 'tyres',
+			};
+		});
 	}
 
 	generateHGVAxleForm(axle?: HGVAxles) {
@@ -95,63 +91,34 @@ export class AxlesService {
 			tyres_tyreCode: this.fb.control<number | null>(axle?.tyres_tyreCode || null, [
 				this.commonValidators.max(99999, (control) => {
 					const index = control.parent?.get('axleNumber')?.value || 0;
-					if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-						return {
-							error: `Axle ${index} tyre code must be less than or equal to 99999`,
-							anchorLink: `tyres_tyreCode-${index}`,
-							accordion: 'tyres',
-						};
-					}
 					return {
 						error: `Axle ${index} tyre code must be less than or equal to 99999`,
 						anchorLink: `tyres_tyreCode-${index}`,
+						accordion: 'tyres',
 					};
 				}),
 				this.commonValidators.min(0, (control) => {
 					const index = control.parent?.get('axleNumber')?.value || 0;
-					if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-						return {
-							error: `Axle ${index} tyre code must be greater than or equal to 0`,
-							anchorLink: `tyres_tyreCode-${index}`,
-							accordion: 'tyres',
-						};
-					}
 					return {
 						error: `Axle ${index} tyre code must be greater than or equal to 0`,
 						anchorLink: `tyres_tyreCode-${index}`,
+						accordion: 'tyres',
 					};
 				}),
 				this.refDataValidator(),
 			]),
 			tyres_tyreSize: this.fb.control<string | null>({ value: axle?.tyres_tyreSize || null, disabled: true }, [
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? this.commonValidators.maxLength(12, 'Tyre Size', 'tyres', 'tyres_tyreSize')
-					: this.commonValidators.maxLength(12, 'Tyre Size'),
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? this.commonValidators.minLength(0, 'Tyre Size', 'tyres', 'tyres_tyreSize')
-					: this.commonValidators.minLength(0, 'Tyre Size'),
+				this.commonValidators.maxLength(12, 'Tyre Size', 'tyres', 'tyres_tyreSize'),
+				this.commonValidators.minLength(0, 'Tyre Size', 'tyres', 'tyres_tyreSize'),
 			]),
 			tyres_plyRating: this.fb.control<string | null>({ value: axle?.tyres_plyRating || null, disabled: true }, [
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? this.commonValidators.maxLength(2, 'Ply Rating', 'tyres', 'tyres_plyRating')
-					: this.commonValidators.maxLength(2, 'Ply Rating'),
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? this.commonValidators.minLength(0, 'Ply Rating', 'tyres', 'tyres_plyRating')
-					: this.commonValidators.minLength(0, 'Ply Rating'),
+				this.commonValidators.maxLength(2, 'Ply Rating', 'tyres', 'tyres_plyRating'),
+				this.commonValidators.minLength(0, 'Ply Rating', 'tyres', 'tyres_plyRating'),
 			]),
-			// TODO remove feature flag when released to production and flag disabled
-			tyres_fitmentCode: this.fb.control<string | null>(
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? axle?.tyres_fitmentCode || FitmentCodeEnum.Single
-					: axle?.tyres_fitmentCode || null
-			),
+			tyres_fitmentCode: this.fb.control<string | null>(axle?.tyres_fitmentCode || FitmentCodeEnum.Single),
 			tyres_dataTrAxles: this.fb.control<number | null>({ value: axle?.tyres_dataTrAxles || null, disabled: true }, [
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? this.commonValidators.max(999, 'Data TR Axles', '', 'tyres', 'tyres_dataTrAxles')
-					: this.commonValidators.max(999, 'Data TR Axles'),
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? this.commonValidators.min(0, 'Data TR Axles', '', 'tyres', 'tyres_dataTrAxles')
-					: this.commonValidators.min(0, 'Data TR Axles'),
+				this.commonValidators.max(999, 'Data TR Axles', '', 'tyres', 'tyres_dataTrAxles'),
+				this.commonValidators.min(0, 'Data TR Axles', '', 'tyres', 'tyres_dataTrAxles'),
 			]),
 
 			// Weight fields
@@ -178,57 +145,32 @@ export class AxlesService {
 			tyres_tyreCode: this.fb.control<number | null>(axle?.tyres_tyreCode || null, [
 				this.commonValidators.max(99999, (control) => {
 					const index = control.parent?.get('axleNumber')?.value || 0;
-					if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-						return {
-							error: `Axle ${index} tyre code must be less than or equal to 99999`,
-							anchorLink: `tyres_tyreCode-${index}`,
-							accordion: 'tyres',
-						};
-					}
 					return {
 						error: `Axle ${index} tyre code must be less than or equal to 99999`,
 						anchorLink: `tyres_tyreCode-${index}`,
+						accordion: 'tyres',
 					};
 				}),
 				this.commonValidators.min(0, (control) => {
 					const index = control.parent?.get('axleNumber')?.value || 0;
-					if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-						return {
-							error: `Axle ${index} tyre code must be greater than or equal to 0`,
-							anchorLink: `tyres_tyreCode-${index}`,
-							accordion: 'tyres_dataTrAxles',
-						};
-					}
 					return {
 						error: `Axle ${index} tyre code must be greater than or equal to 0`,
 						anchorLink: `tyres_tyreCode-${index}`,
+						accordion: 'tyres_dataTrAxles',
 					};
 				}),
 				this.refDataValidator(),
 			]),
 			tyres_tyreSize: this.fb.control<string | null>({ value: axle?.tyres_tyreSize || null, disabled: true }, [
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? this.commonValidators.maxLength(12, 'Tyre Size', 'tyres', 'tyres_tyreSize')
-					: this.commonValidators.maxLength(12, 'Tyre Size'),
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? this.commonValidators.min(0, 'Tyre Size', '', 'tyres_tyreSize', 'tyres')
-					: this.commonValidators.min(0, 'Tyre Size'),
+				this.commonValidators.maxLength(12, 'Tyre Size', 'tyres', 'tyres_tyreSize'),
+				this.commonValidators.min(0, 'Tyre Size', '', 'tyres_tyreSize', 'tyres'),
 			]),
 			tyres_plyRating: this.fb.control<string | null>({ value: axle?.tyres_plyRating || null, disabled: true }, [
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? this.commonValidators.maxLength(2, 'Ply Rating', 'tyres', 'tyres_plyRating')
-					: this.commonValidators.maxLength(2, 'Ply Rating'),
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? this.commonValidators.min(0, 'Ply Rating', '', 'tyres_plyRating', 'tyres')
-					: this.commonValidators.min(0, 'Ply Rating'),
+				this.commonValidators.maxLength(2, 'Ply Rating', 'tyres', 'tyres_plyRating'),
+				this.commonValidators.min(0, 'Ply Rating', '', 'tyres_plyRating', 'tyres'),
 			]),
 			tyres_speedCategorySymbol: this.fb.control<string | null>(axle?.tyres_speedCategorySymbol || null),
-			// TODO remove feature flag when released to production and flag disabled
-			tyres_fitmentCode: this.fb.control<string | null>(
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? axle?.tyres_fitmentCode || FitmentCodeEnum.Single
-					: axle?.tyres_fitmentCode || null
-			),
+			tyres_fitmentCode: this.fb.control<string | null>(axle?.tyres_fitmentCode || FitmentCodeEnum.Single),
 			tyres_dataTrAxles: this.fb.control<number | null>({ value: axle?.tyres_dataTrAxles || null, disabled: true }),
 
 			// Weights fields
@@ -248,8 +190,6 @@ export class AxlesService {
 	}
 
 	generateTRLAxleForm(axle?: TRLAxles) {
-		const featureEnabled = this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS);
-
 		return this.fb.group({
 			axleNumber: this.fb.control<number | null>(axle?.axleNumber || null),
 
@@ -257,40 +197,20 @@ export class AxlesService {
 			brakes_brakeActuator: this.fb.control<number | null>(axle?.brakes_brakeActuator || null, [
 				this.commonValidators.max(999, (control) => {
 					const index = control.parent?.get('axleNumber')?.value || 0;
-					if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-						return {
-							error: featureEnabled
-								? 'Brake actuator and Lever length must be less than or equal to 999mm'
-								: 'This field must be less than or equal to 999',
-							anchorLink: `brakes_brakeActuator-${index}`,
-							accordion: 'brakes',
-						};
-					}
 					return {
-						error: featureEnabled
-							? 'Brake actuator and Lever length must be less than or equal to 999mm'
-							: 'This field must be less than or equal to 999',
+						error: 'Brake actuator and Lever length must be less than or equal to 999mm',
 						anchorLink: `brakes_brakeActuator-${index}`,
+						accordion: 'brakes',
 					};
 				}),
 			]),
 			brakes_leverLength: this.fb.control<number | null>(axle?.brakes_leverLength || null, [
 				this.commonValidators.max(999, (control) => {
 					const index = control.parent?.get('axleNumber')?.value || 0;
-					if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-						return {
-							error: featureEnabled
-								? 'Brake actuator and Lever length must be less than or equal to 999mm'
-								: 'This field must be less than or equal to 999',
-							anchorLink: `brakes_leverLength-${index}`,
-							accordion: 'brakes',
-						};
-					}
 					return {
-						error: featureEnabled
-							? 'Brake actuator and Lever length must be less than or equal to 999mm'
-							: 'This field must be less than or equal to 999',
+						error: 'Brake actuator and Lever length must be less than or equal to 999mm',
 						anchorLink: `brakes_leverLength-${index}`,
+						accordion: 'brakes',
 					};
 				}),
 			]),
@@ -304,62 +224,35 @@ export class AxlesService {
 			tyres_tyreCode: this.fb.control<number | null>(axle?.tyres_tyreCode || null, [
 				this.commonValidators.max(99999, (control) => {
 					const index = control.parent?.get('axleNumber')?.value || 0;
-					if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-						return {
-							error: `Axle ${index} tyre code must be less than or equal to 99999`,
-							anchorLink: `tyres_tyreCode-${index}`,
-							accordion: 'tyres',
-						};
-					}
 					return {
 						error: `Axle ${index} tyre code must be less than or equal to 99999`,
 						anchorLink: `tyres_tyreCode-${index}`,
+						accordion: 'tyres',
 					};
 				}),
 				this.commonValidators.min(0, (control) => {
 					const index = control.parent?.get('axleNumber')?.value || 0;
-					if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-						return {
-							error: `Axle ${index} tyre code must be greater than or equal to 0`,
-							anchorLink: `tyres_tyreCode-${index}`,
-							accordion: 'tyres',
-						};
-					}
 					return {
 						error: `Axle ${index} tyre code must be greater than or equal to 0`,
 						anchorLink: `tyres_tyreCode-${index}`,
+						accordion: 'tyres',
 					};
 				}),
 				this.refDataValidator(),
 			]),
 			tyres_tyreSize: this.fb.control<string | null>({ value: axle?.tyres_tyreSize || null, disabled: true }, [
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? this.commonValidators.max(12, 'Tyre Size', '', 'tyres', 'tyres_tyreSize')
-					: this.commonValidators.max(12, 'Tyre Size'),
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? this.commonValidators.min(0, 'Tyre Size')
-					: this.commonValidators.min(0, 'Tyre Size', '', 'tyres', 'tyres_tyreSize'),
+				this.commonValidators.max(12, 'Tyre Size', '', 'tyres', 'tyres_tyreSize'),
+				this.commonValidators.min(0, 'Tyre Size'),
 			]),
 			tyres_plyRating: this.fb.control<string | null>({ value: axle?.tyres_plyRating || null, disabled: true }, [
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? this.commonValidators.max(2, 'Ply rating', '', 'tyres', 'tyres_plyRating')
-					: this.commonValidators.max(2, 'Ply rating'),
+				this.commonValidators.max(2, 'Ply rating', '', 'tyres', 'tyres_plyRating'),
 
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? this.commonValidators.min(0, 'Ply rating')
-					: this.commonValidators.min(0, 'Ply rating', '', 'tyres', 'tyres_plyRating'),
+				this.commonValidators.min(0, 'Ply rating'),
 			]),
-			// TODO remove feature flag when released to production and flag disabled
-			tyres_fitmentCode: this.fb.control<string | null>(
-				featureEnabled ? axle?.tyres_fitmentCode || FitmentCodeEnum.Single : axle?.tyres_fitmentCode || null
-			),
+			tyres_fitmentCode: this.fb.control<string | null>(axle?.tyres_fitmentCode || FitmentCodeEnum.Single),
 			tyres_dataTrAxles: this.fb.control<number | null>({ value: axle?.tyres_dataTrAxles || null, disabled: true }, [
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? this.commonValidators.max(999, 'Load index', '', 'tyres', 'tyres_dataTrAxles')
-					: this.commonValidators.max(999, 'Load index'),
-				this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)
-					? this.commonValidators.min(0, 'Load index')
-					: this.commonValidators.min(0, 'Load index', '', 'tyres', 'tyres_dataTrAxles'),
+				this.commonValidators.max(999, 'Load index', '', 'tyres', 'tyres_dataTrAxles'),
+				this.commonValidators.min(0, 'Load index'),
 			]),
 
 			// Weights fields
@@ -378,16 +271,10 @@ export class AxlesService {
 	maxWeightHGV(label: string, id: string): ValidatorFn {
 		return this.commonValidators.max(99999, (control) => {
 			const index = control.parent?.get('axleNumber')?.value || 0;
-			if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-				return {
-					error: `Axle ${index} GB, EEC, Design Weight must be less than or equal to 99999kg`,
-					anchorLink: `${id}-${index}`,
-					accordion: 'weights',
-				};
-			}
 			return {
-				error: `Axle ${index} ${label} must be less than or equal to 99999`,
+				error: `Axle ${index} GB, EEC, Design Weight must be less than or equal to 99999kg`,
 				anchorLink: `${id}-${index}`,
+				accordion: 'weights',
 			};
 		});
 	}
@@ -395,16 +282,10 @@ export class AxlesService {
 	maxWeightPSV(label: string, id: string): ValidatorFn {
 		return this.commonValidators.max(99999, (control) => {
 			const index = control.parent?.get('axleNumber')?.value || 0;
-			if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-				return {
-					error: `Axle ${index} Kerb, Laden, GB max, EEC, Design Weight must be less than or equal to 99999kg`,
-					anchorLink: `${id}-${index}`,
-					accordion: 'weights',
-				};
-			}
 			return {
-				error: `Axle ${index} ${label} must be less than or equal to 99999`,
+				error: `Axle ${index} Kerb, Laden, GB max, EEC, Design Weight must be less than or equal to 99999kg`,
 				anchorLink: `${id}-${index}`,
+				accordion: 'weights',
 			};
 		});
 	}
@@ -419,16 +300,10 @@ export class AxlesService {
 			axles: this.fb.control<string>(spacing?.axles || ''),
 			value: this.fb.control<number | null>(spacing?.value || null, [
 				this.commonValidators.max(99999, () => {
-					if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-						return {
-							error: `Axle ${axlesNumber - 1} to ${axlesNumber} spacing must be less than or equal to 99999mm`,
-							anchorLink: `techRecord_dimensions_axleSpacing_${axlesNumber - 2}_value`,
-							accordion: 'dimensions',
-						};
-					}
 					return {
 						error: `Axle ${axlesNumber - 1} to ${axlesNumber} spacing must be less than or equal to 99999mm`,
 						anchorLink: `techRecord_dimensions_axleSpacing_${axlesNumber - 2}_value`,
+						accordion: 'dimensions',
 					};
 				}),
 			]),
@@ -503,9 +378,7 @@ export class AxlesService {
 		const noOfAxles = axlesForm.controls.length === 0 ? null : axlesForm.controls.length;
 		parent.get('techRecord_noOfAxles')?.patchValue(noOfAxles);
 
-		if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-			parent.get('techRecord_frontAxleToRearAxle')?.patchValue(null);
-		}
+		parent.get('techRecord_frontAxleToRearAxle')?.patchValue(null);
 
 		if (type === VehicleTypes.TRL || type === VehicleTypes.HGV) {
 			const axleSpacingsForm = parent.get('techRecord_dimensions_axleSpacing') as FormArray;
@@ -513,29 +386,25 @@ export class AxlesService {
 
 			// Relabel axle spacings
 			for (let i = 0; i < axleSpacingsForm.controls.length; i++) {
-				if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-					if (type === VehicleTypes.TRL) {
-						parent.patchValue({
-							techRecord_rearAxleToRearTrl: null,
-							techRecord_centreOfRearmostAxleToRearOfTrl: null,
-							techRecord_couplingCenterToRearTrlMin: null,
-							techRecord_couplingCenterToRearTrlMax: null,
-							techRecord_couplingCenterToRearAxleMin: null,
-							techRecord_couplingCenterToRearAxleMax: null,
-						});
-					}
-					if (type === VehicleTypes.HGV) {
-						parent.patchValue({
-							techRecord_frontVehicleTo5thWheelCouplingMin: null,
-							techRecord_frontVehicleTo5thWheelCouplingMax: null,
-							techRecord_frontAxleTo5thWheelMin: null,
-							techRecord_frontAxleTo5thWheelMax: null,
-						});
-					}
-					axleSpacingsForm.at(i).patchValue({ axles: `${i + 1}-${i + 2}`, value: null });
-				} else {
-					axleSpacingsForm.at(i).patchValue({ axles: `${i + 1}-${i + 2}` });
+				if (type === VehicleTypes.TRL) {
+					parent.patchValue({
+						techRecord_rearAxleToRearTrl: null,
+						techRecord_centreOfRearmostAxleToRearOfTrl: null,
+						techRecord_couplingCenterToRearTrlMin: null,
+						techRecord_couplingCenterToRearTrlMax: null,
+						techRecord_couplingCenterToRearAxleMin: null,
+						techRecord_couplingCenterToRearAxleMax: null,
+					});
 				}
+				if (type === VehicleTypes.HGV) {
+					parent.patchValue({
+						techRecord_frontVehicleTo5thWheelCouplingMin: null,
+						techRecord_frontVehicleTo5thWheelCouplingMax: null,
+						techRecord_frontAxleTo5thWheelMin: null,
+						techRecord_frontAxleTo5thWheelMax: null,
+					});
+				}
+				axleSpacingsForm.at(i).patchValue({ axles: `${i + 1}-${i + 2}`, value: null });
 			}
 		}
 		this.showDimensionsWarning = true;

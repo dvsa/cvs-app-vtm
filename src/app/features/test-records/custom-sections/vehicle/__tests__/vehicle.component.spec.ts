@@ -360,6 +360,35 @@ describe('VehicleComponent', () => {
 		});
 	});
 
+	describe('handlePrepopulateCountryOfRegistration', () => {
+		it('defaults to Great Britain when creating a test with no country selected', () => {
+			component.form.countryOfRegistration().value.set(null);
+			component.handlePrepopulateCountryOfRegistration();
+			expect(component.form.countryOfRegistration().value()).toBe('gb');
+			expect(testService.value().countryOfRegistration).toBe('gb');
+		});
+
+		it('defaults to Great Britain when the created test starts with an empty string', () => {
+			component.form.countryOfRegistration().value.set('');
+			component.handlePrepopulateCountryOfRegistration();
+			expect(component.form.countryOfRegistration().value()).toBe('gb');
+		});
+
+		it('keeps a country the user has already selected', () => {
+			component.form.countryOfRegistration().value.set('gbj');
+			component.handlePrepopulateCountryOfRegistration();
+			expect(component.form.countryOfRegistration().value()).toBe('gbj');
+		});
+
+		it('does not default the country outside of the create flow', () => {
+			testService.initialMode.set(Modes.AMEND);
+			testService.mode.set(Modes.AMEND);
+			component.form.countryOfRegistration().value.set(null);
+			component.handlePrepopulateCountryOfRegistration();
+			expect(component.form.countryOfRegistration().value()).toBeNull();
+		});
+	});
+
 	describe('prepopulateHazardClassificationOptions', () => {
 		it('should set undefined hazard classifications to null', () => {
 			component.testService.patch({
@@ -438,6 +467,13 @@ describe('VehicleComponent', () => {
 			expect(hasError(countryOfRegistration, 'required')).toBe(false);
 			expect(hasError(odometerReading, 'required')).toBe(false);
 			expect(hasError(odometerReadingUnits, 'required')).toBe(false);
+		});
+
+		it.each(['86', '59', '186'])('still requires EU vehicle category when abandoning test type %s', (testTypeId) => {
+			testService.isAbandoning.set(true);
+			setTest('hgv', testTypeId, TestResults.PASS);
+			testService.form.euVehicleCategory().value.set(null);
+			expect(getErrorMessage(testService.form.euVehicleCategory, 'required')).toBe('EU Vehicle Category is required');
 		});
 
 		it('revalidates each IVA/MSVA field immediately when its partner changes, including a zero reading', () => {

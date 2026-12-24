@@ -22,7 +22,7 @@ import {
 } from '@store/spinner/spinner.reducer';
 import { STORE_FEATURE_BATCH_KEY } from './batch/batch.feature';
 import { BatchState } from './batch/batch.models';
-import { batchReducer } from './batch/batch.reducer';
+import { batchReducer, initialBatchState } from './batch/batch.reducer';
 import { DefectsState, STORE_FEATURE_DEFECTS_KEY, defectsReducer, initialDefectsState } from './defects';
 import { STORE_FEATURE_FLAGS_KEY } from './feature-flags/feature-flags.feature';
 import {
@@ -48,7 +48,6 @@ import {
 	initialTechSearchResultState,
 	techSearchResultReducer,
 } from './tech-record-search/tech-record-search.reducer';
-import { initialBatchState } from './technical-records/batch-create.reducer';
 import {
 	STORE_FEATURE_TECHNICAL_RECORDS_KEY,
 	TechnicalRecordServiceState,

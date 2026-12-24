@@ -33,6 +33,7 @@ import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 export class GovukFormGroupTextareaComponent extends GovukFormGroupBaseComponent implements ControlValueAccessor {
 	readonly blur = output<FocusEvent>();
 	readonly focus = output<FocusEvent>();
+	readonly groupErrorId = input<string | null>(null);
 
 	value = model<string | null | undefined>(null);
 

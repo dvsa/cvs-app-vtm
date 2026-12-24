@@ -16,6 +16,8 @@ export class RetrieveDocumentDirective {
 	readonly certNotNeeded = input(false);
 	readonly fileType = input('pdf');
 	readonly documentType = input<DocumentType>();
+	readonly notFoundMessage = input<string>();
+	readonly handleErrorsLocally = input(false);
 
 	private store = inject(Store);
 	private httpService = inject(HttpService);
@@ -33,7 +35,7 @@ export class RetrieveDocumentDirective {
 		}
 
 		this.httpService
-			.getDocument(this.params())
+			.getDocument(this.params(), { handleErrorsLocally: this.handleErrorsLocally() })
 			.pipe(takeWhile((doc) => doc.type !== HttpEventType.Response, true))
 			.subscribe({
 				next: (response) => {
@@ -60,14 +62,35 @@ export class RetrieveDocumentDirective {
 									},
 								]);
 								break;
+							default:
+								if (this.notFoundMessage()) {
+									console.error(error);
+									this.globalErrorService.setErrors([
+										{
+											error: 'Certificate could not be downloaded. Try again later or contact the IT Service Desk.',
+											anchorLink: '',
+										},
+									]);
+								}
 						}
+					} else if (this.notFoundMessage()) {
+						console.error(error);
+						this.globalErrorService.setErrors([
+							{
+								error: 'Certificate could not be downloaded. Try again later or contact the IT Service Desk.',
+								anchorLink: '',
+							},
+						]);
 					}
 				},
 			});
 	}
 
 	getErrorMessage(): string {
-		return `${this.documentType()} could not be found. <br>Try again later or contact the service desk if this issue keeps happening.`;
+		return (
+			this.notFoundMessage() ??
+			`${this.documentType()} could not be found. <br>Try again later or contact the service desk if this issue keeps happening.`
+		);
 	}
 
 	markAsVisited() {

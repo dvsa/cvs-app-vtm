@@ -2,7 +2,6 @@
   "betas": { "enabled": true },
   "techrecordredesign": { "enabled": false },
   "techrecordredesigncreate": { "enabled": true },
-  "techrecordredesigncreatedetails": { "enabled": true },
   "testresultcreate": { "enabled": true },
   "testresultamend": { "enabled": true },
   "test-result-refactor": {

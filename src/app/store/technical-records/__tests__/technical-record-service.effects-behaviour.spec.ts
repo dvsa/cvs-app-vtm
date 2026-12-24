@@ -9,7 +9,6 @@ import { VehicleTypes } from '@models/vehicle-tech-record.model';
 import { provideMockActions } from '@ngrx/effects/testing';
 import { Action } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { BatchTechnicalRecordService } from '@services/batch-technical-record/batch-technical-record.service';
 import { HttpService } from '@services/http/http.service';
 import { TechnicalRecordService } from '@services/technical-record/technical-record.service';
 import { UserService } from '@services/user-service/user-service';
@@ -19,7 +18,12 @@ import { Observable, firstValueFrom, of, throwError, toArray } from 'rxjs';
 import { TestScheduler } from 'rxjs/testing';
 import * as actions from '../technical-record-service.actions';
 import { TechnicalRecordServiceEffects } from '../technical-record-service.effects';
-import { editingTechRecord, selectTechRecord, techRecord } from '../technical-record-service.selectors';
+import {
+	editingTechRecord,
+	selectBatchApplicationId,
+	selectTechRecord,
+	techRecord,
+} from '../technical-record-service.selectors';
 
 describe('Technical record effect behaviour', () => {
 	let actions$: Observable<Action>;
@@ -69,7 +73,6 @@ describe('Technical record effect behaviour', () => {
 				{ provide: HttpService, useValue: http },
 				{ provide: Router, useValue: { navigate } },
 				{ provide: TechnicalRecordService, useValue: { updateEditingTechRecord: vi.fn() } },
-				{ provide: BatchTechnicalRecordService, useValue: { applicationId$: of('application-1') } },
 				{
 					provide: UserService,
 					useValue: { name$: of('Test User'), id$: of('user-1'), userEmail$: of('user@example.com') },
@@ -80,6 +83,7 @@ describe('Technical record effect behaviour', () => {
 		store.overrideSelector(editingTechRecord, editedRecord);
 		store.overrideSelector(selectTechRecord, record);
 		store.overrideSelector(selectMergedRouteUrl, '');
+		store.overrideSelector(selectBatchApplicationId, 'application-1');
 		effects = TestBed.inject(TechnicalRecordServiceEffects);
 	});
 
@@ -150,6 +154,25 @@ describe('Technical record effect behaviour', () => {
 				techRecord_applicationId: 'application-1',
 			});
 			expect(editedRecord).not.toHaveProperty('techRecord_applicationId');
+		});
+
+		it.each([
+			['undefined before the create page has cleared it', undefined],
+			["'' after the create page has cleared it", ''],
+		])('overwrites techRecord_applicationId with %s', async (_label, applicationId) => {
+			store.overrideSelector(selectBatchApplicationId, applicationId);
+			store.refreshState();
+			http.createTechRecord.mockReturnValue(of(record));
+			actions$ = of(
+				actions.createVehicleRecord({
+					vehicle: { ...editedRecord, techRecord_applicationId: 'existing' } as TechRecordType<'put'>,
+				})
+			);
+			await firstValueFrom(effects.createVehicleRecord$);
+			expect(http.createTechRecord).toHaveBeenCalledExactlyOnceWith({
+				...editedRecord,
+				techRecord_applicationId: applicationId,
+			});
 		});
 
 		it('preserves batch retry information and API validation messages when creation fails', async () => {

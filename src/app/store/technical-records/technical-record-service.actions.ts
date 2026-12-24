@@ -202,3 +202,5 @@ function createOutcomeAction<T extends boolean>(
 
 	return createAction(type, actionCreator);
 }
+
+export const clearBatch = createAction('[Technical Record Batch Create] clear all');

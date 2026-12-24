@@ -10,7 +10,6 @@ import { VehicleTypes } from '@models/vehicle-tech-record.model';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { concatLatestFrom } from '@ngrx/operators';
 import { Store, select } from '@ngrx/store';
-import { BatchTechnicalRecordService } from '@services/batch-technical-record/batch-technical-record.service';
 import { HttpService } from '@services/http/http.service';
 import { TechnicalRecordService } from '@services/technical-record/technical-record.service';
 import { UserService } from '@services/user-service/user-service';
@@ -60,14 +59,18 @@ import {
 	updateTechRecordFailure,
 	updateTechRecordSuccess,
 } from './technical-record-service.actions';
-import { editingTechRecord, selectTechRecord, techRecord } from './technical-record-service.selectors';
+import {
+	editingTechRecord,
+	selectBatchApplicationId,
+	selectTechRecord,
+	techRecord,
+} from './technical-record-service.selectors';
 
 @Injectable()
 export class TechnicalRecordServiceEffects {
 	private actions$ = inject(Actions);
 	private httpService = inject(HttpService);
 	private technicalRecordService = inject(TechnicalRecordService);
-	private batchTechRecordService = inject(BatchTechnicalRecordService);
 	private userService = inject(UserService);
 	private store = inject<Store<State>>(Store);
 	private router = inject(Router);
@@ -113,7 +116,7 @@ export class TechnicalRecordServiceEffects {
 	createVehicleRecord$ = createEffect(() =>
 		this.actions$.pipe(
 			ofType(createVehicleRecord),
-			withLatestFrom(this.batchTechRecordService.applicationId$, this.userService.name$, this.userService.id$),
+			withLatestFrom(this.store.select(selectBatchApplicationId), this.userService.name$, this.userService.id$),
 			concatMap(([{ batchRecordId, vehicle }, applicationId]) => {
 				const vehicleRecord = { ...vehicle, techRecord_applicationId: applicationId };
 

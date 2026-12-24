@@ -146,5 +146,12 @@ describe('feature toggle service', () => {
 			store.refreshState();
 			expect(service.shouldUseV2TestResults('1')).toBe(false);
 		});
+
+		it('should return true for specialist group 4 test type 147 when the flag is enabled', () => {
+			store.overrideSelector(selectFeatureFlags, {
+				[FeatureFlags.TEST_RESULT_REFACTOR]: { ...noGroups, testTypesSpecialistGroup4: true },
+			});
+			expect(service.shouldUseV2TestResults('147')).toBe(true);
+		});
 	});
 });

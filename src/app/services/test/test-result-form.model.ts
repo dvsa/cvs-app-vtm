@@ -22,7 +22,11 @@ import {
 	TypeOfTest,
 	VehicleType,
 } from '@dvsa/cvs-type-definitions/types/v1/test-result';
+import { TEST_TYPES_GROUP7 } from '../../models/testTypeId.enum';
 import { VehicleTypes } from '../../models/vehicle-tech-record.model';
+
+export const ADR_FAILURE_ROADWORTHINESS = 'roadworthiness';
+export const ADR_FAILURE_PART_9 = 'part9';
 
 export interface CodeAndDescriptionFormModel {
 	code: string | null;
@@ -31,7 +35,7 @@ export interface CodeAndDescriptionFormModel {
 
 /**
  * An additional (or custom) defect being entered; its fields are empty until the user types them.
- * Only custom defects (e.g. COIF tests) record a reference number, additional defects (IVA/MSVA) leave it out.
+ * Specialist custom defects record a reference number; additional defects leave it out.
  */
 export interface CustomDefectFormModel
 	extends Partial<Omit<SpecialistCustomDefectsSchema, 'referenceNumber' | 'defectName' | 'defectNotes'>> {
@@ -73,6 +77,12 @@ export interface TestTypeFormModel {
 	testCode: string | null;
 	createdAt: string | null;
 	testTypeClassification: string | null;
+	adrFail: {
+		reasons: string[];
+		part9DocumentationNotes: string | null;
+		part9DeclarationsNotes: string | null;
+		part9VehicleNotes: string | null;
+	};
 	centralDocs: {
 		issueRequired: boolean | null;
 		notes: string | null;
@@ -193,6 +203,12 @@ export function createInitialTestTypeFormModel(): TestTypeFormModel {
 		testCode: null,
 		createdAt: null,
 		testTypeClassification: null,
+		adrFail: {
+			reasons: [],
+			part9DocumentationNotes: null,
+			part9DeclarationsNotes: null,
+			part9VehicleNotes: null,
+		},
 		centralDocs: { issueRequired: false, notes: ' ', reasonsForIssue: [] },
 		loadStatus: {
 			vehicleLoadStatus: null,
@@ -348,7 +364,28 @@ export function patchTestResultFormModel(current: TestResultFormModel, value: un
 					? { ...incoming, modType: { code: incoming.modType, description: '' } }
 					: incoming;
 			const patched = patchLeaves(testType, normalized, TEST_TYPE_GROUPS);
-			return { ...patched, customDefects: patched.customDefects ?? [], defects: patched.defects ?? [] };
+			if (incoming && 'adrFail' in incoming) {
+				const adrFail = incoming.adrFail;
+				patched.adrFail = {
+					reasons: [
+						...(adrFail?.isRwtStandardFailure ? [ADR_FAILURE_ROADWORTHINESS] : []),
+						...(adrFail?.isPart9Failure ? [ADR_FAILURE_PART_9] : []),
+					],
+					part9DocumentationNotes: adrFail?.part9DocumentationNotes ?? null,
+					part9DeclarationsNotes: adrFail?.part9DeclarationsNotes ?? null,
+					part9VehicleNotes: adrFail?.part9VehicleNotes ?? null,
+				};
+			} else {
+				patched.adrFail = testType.adrFail;
+			}
+			return {
+				...patched,
+				customDefects: (patched.customDefects ?? []).map((defect) => ({
+					...defect,
+					referenceNumber: defect.referenceNumber ?? null,
+				})),
+				defects: patched.defects ?? [],
+			};
 		});
 	} else {
 		next.testTypes = current.testTypes;
@@ -366,8 +403,40 @@ function omitEmpty(value: Patchable, keys: Set<string>): void {
 export function toTestResult(model: TestResultFormModel): TestResultSchema {
 	const value = structuredClone(model) as unknown as Patchable;
 	omitEmpty(value, OMITTED_WHEN_EMPTY);
-	for (const testType of value['testTypes'] as Patchable[]) {
+	for (const [index, testType] of (value['testTypes'] as Patchable[]).entries()) {
+		const modelTestType = model.testTypes[index];
+		if (
+			modelTestType &&
+			TEST_TYPES_GROUP7.includes(modelTestType.testTypeId ?? '') &&
+			modelTestType.testResult === TestResults.FAIL
+		) {
+			testType['certificateNumber'] = null;
+		}
 		omitEmpty(testType, TEST_TYPE_OMITTED_WHEN_EMPTY);
+		for (const defect of testType['customDefects'] as Patchable[]) {
+			if (defect['referenceNumber'] === null) delete defect['referenceNumber'];
+		}
+		const formType = model.testTypes[index];
+		const { reasons, part9DocumentationNotes, part9DeclarationsNotes, part9VehicleNotes } = formType.adrFail;
+		if (
+			TEST_TYPES_GROUP7.includes(formType.testTypeId ?? '') &&
+			(formType.testResult === TestResults.FAIL || formType.testResult === TestResults.ABANDONED) &&
+			reasons.length
+		) {
+			testType['adrFail'] = {
+				isRwtStandardFailure: reasons.includes(ADR_FAILURE_ROADWORTHINESS),
+				isPart9Failure: reasons.includes(ADR_FAILURE_PART_9),
+				...(reasons.includes(ADR_FAILURE_PART_9)
+					? {
+							...(part9DocumentationNotes ? { part9DocumentationNotes } : {}),
+							...(part9DeclarationsNotes ? { part9DeclarationsNotes } : {}),
+							...(part9VehicleNotes ? { part9VehicleNotes } : {}),
+						}
+					: {}),
+			};
+		} else {
+			delete testType['adrFail'];
+		}
 		if (typeof testType['smokeTestKLimitApplied'] === 'number') {
 			testType['smokeTestKLimitApplied'] = String(testType['smokeTestKLimitApplied']);
 		}

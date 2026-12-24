@@ -29,12 +29,27 @@
     <ng-template #secondaryCertificateNumberField>
       @if (!testType.secondaryCertificateNumber().hidden()) {
         <!-- Secondary certificate number -->
-        <govuk-form-group-input
-          [label]="testService.secondaryCertificateNumberLabel()"
-          [hint]="testService.isCreateFlow() ? 'COIF Certificate number' : ''"
-          [formField]="testType.secondaryCertificateNumber"
-          [width]="testService.isCreateFlow() ? undefined : FormNodeWidth.XL"
-        ></govuk-form-group-input>
+        @if (testService.isSpecialistGroup2()) {
+          <govuk-form-group-input
+            [label]="testService.secondaryCertificateNumberLabel()"
+            [hint]="testService.isCreateFlow() ? 'COIF Certificate number' : ''"
+            [formField]="testType.secondaryCertificateNumber"
+            [width]="testService.isCreateFlow() ? undefined : FormNodeWidth.XL"
+          ></govuk-form-group-input>
+        } @else {
+          <govuk-form-group-input
+            [label]="testService.secondaryCertificateNumberLabel()"
+            [formField]="testType.secondaryCertificateNumber"
+            [width]="
+              testService.isSpecialistGroup3() && testService.isCreateFlow()
+                ? undefined
+                : FormNodeWidth.XL
+            "
+            appToUppercase
+            appNoSpace
+            appTrimWhitespace
+          ></govuk-form-group-input>
+        }
       }
     </ng-template>
 
@@ -56,6 +71,85 @@
       }
     </ng-template>
 
+    <ng-template #adrFailureFields>
+      @if (!testType.adrFail.reasons().hidden()) {
+        <ng-template #part9Fields>
+          @if (!testType.adrFail.part9DocumentationNotes().hidden()) {
+            <div
+              class="govuk-form-group"
+              [class.govuk-form-group--error]="part9ExplanationError()"
+            >
+              <fieldset
+                class="govuk-fieldset"
+                [attr.aria-describedby]="
+                  part9ExplanationError() ? 'adr-part9-error' : null
+                "
+              >
+                <legend
+                  class="govuk-fieldset__legend govuk-fieldset__legend--s"
+                >
+                  Explain why it does not comply with special requirements of
+                  Part 9
+                </legend>
+                @if (testType.adrFail().touched()) {
+                  @for (
+                    error of testType.adrFail().errors();
+                    track error.kind
+                  ) {
+                    @if (error.kind === 'adrPart9Explanation') {
+                      <p class="govuk-error-message" id="adr-part9-error">
+                        <span class="govuk-visually-hidden">Error: </span>
+                        Enter an explanation into the documentation,
+                        declarations or vehicle sections
+                      </p>
+                    }
+                  }
+                }
+                <govuk-form-group-textarea
+                  class="govuk-label govuk-label--s"
+                  label="Documentation"
+                  [formField]="testType.adrFail.part9DocumentationNotes"
+                  [groupErrorId]="
+                    part9ExplanationError() ? 'adr-part9-error' : null
+                  "
+                />
+                <govuk-form-group-textarea
+                  class="govuk-label govuk-label--s"
+                  label="Declarations"
+                  [formField]="testType.adrFail.part9DeclarationsNotes"
+                  [groupErrorId]="
+                    part9ExplanationError() ? 'adr-part9-error' : null
+                  "
+                />
+                <govuk-form-group-textarea
+                  class="govuk-label govuk-label--s"
+                  label="Vehicle"
+                  [formField]="testType.adrFail.part9VehicleNotes"
+                  [groupErrorId]="
+                    part9ExplanationError() ? 'adr-part9-error' : null
+                  "
+                />
+              </fieldset>
+            </div>
+          }
+        </ng-template>
+        <div
+          [class.govuk-form-group--error]="
+            testType.adrFail.reasons().touched() &&
+            testType.adrFail.reasons().invalid()
+          "
+        >
+          <govuk-checkbox-group
+            label="Reason(s) for failure"
+            [formField]="testType.adrFail.reasons"
+            [options]="adrFailureOptions"
+            [conditionalValue]="ADR_FAILURE_PART_9"
+            [conditionalTemplate]="part9Fields"
+          />
+        </div>
+      }
+    </ng-template>
+
     @if (testService.mode() === Modes.AMEND && !testType.createdAt().hidden()) {
       <!-- Created -->
       <govuk-form-group-date
@@ -68,8 +162,9 @@
       <govuk-form-group-date
         mode="iso-date"
         label="Test Date"
+        [id]="'testDate'"
         [formField]="
-          testService.isSpecialistGroup2()
+          testService.isSpecialistGroup2() || testService.isSpecialistGroup3()
             ? form.testStartTimestamp
             : testType.testTypeStartTimestamp
         "
@@ -93,7 +188,12 @@
         [options]="resultOptions()"
       ></govuk-form-group-radio>
     }
-    @if (testService.isGroup15And16()) {
+    @if (
+      testService.isGroup15And16() ||
+      (testService.isSpecialistGroup3() &&
+        testService.mode() === Modes.AMEND) ||
+      (testService.isSpecialistGroup4() && testService.mode() === Modes.AMEND)
+    ) {
       <ng-container [ngTemplateOutlet]="abandonFields" />
     }
 
@@ -114,6 +214,7 @@
         label="Description"
         [formField]="testType.testTypeName"
       ></govuk-form-group-input>
+      <ng-container [ngTemplateOutlet]="adrFailureFields" />
     }
 
     @if (shouldShowGenerateADRCertificate()) {
@@ -127,7 +228,15 @@
       <ng-container [ngTemplateOutlet]="certificateNumberField" />
     }
 
-    @if (testService.mode() === Modes.EDIT) {
+    @if (
+      !testType.secondaryCertificateNumber().hidden() &&
+      !(
+        (testService.isSpecialistGroup2() ||
+          testService.isSpecialistGroup3() ||
+          testService.isSpecialistGroup4()) &&
+        testService.mode() === Modes.AMEND
+      )
+    ) {
       <ng-container [ngTemplateOutlet]="secondaryCertificateNumberField" />
     }
 
@@ -191,12 +300,33 @@
             [formField]="testType.testAnniversaryDate"
           ></govuk-form-group-date>
         }
+      } @else if (testService.isSpecialistGroup3()) {
+        <!-- Specialist group 3 follows the legacy order: description, secondary certificate number and test number. -->
+        <govuk-form-group-input
+          label="Description"
+          [formField]="testType.testTypeName"
+        ></govuk-form-group-input>
+
+        <ng-container [ngTemplateOutlet]="secondaryCertificateNumberField" />
+
+        <govuk-form-group-input
+          label="Test Number"
+          [formField]="testType.testNumber"
+        ></govuk-form-group-input>
       } @else {
         <!-- Test description -->
         <govuk-form-group-input
           label="Description"
           [formField]="testType.testTypeName"
         ></govuk-form-group-input>
+        <ng-container [ngTemplateOutlet]="adrFailureFields" />
+
+        @if (
+          testService.isSpecialistGroup4() &&
+          !testType.secondaryCertificateNumber().hidden()
+        ) {
+          <ng-container [ngTemplateOutlet]="secondaryCertificateNumberField" />
+        }
 
         @if (testService.isGroup15And16()) {
           @if (!testType.certificateNumber().hidden()) {
@@ -242,12 +372,17 @@
             ></govuk-form-group-date>
           }
 
-          <ng-container [ngTemplateOutlet]="abandonFields" />
+          @if (!testService.isSpecialistGroup4()) {
+            <ng-container [ngTemplateOutlet]="abandonFields" />
+          }
         }
       }
 
       @if (
-        testService.isSpecialistGroup1() || testService.isSpecialistGroup2()
+        testService.isSpecialistGroup1() ||
+        testService.isSpecialistGroup2() ||
+        testService.isSpecialistGroup3() ||
+        testService.isSpecialistGroup4()
       ) {
         <!-- Test start date and time -->
         <govuk-form-group-date
@@ -465,7 +600,10 @@
                 id="test-testTypeStartTimestamp"
               >
                 {{
-                  testResult.testTypes[0].testTypeStartTimestamp
+                  (testService.isSpecialistGroup2() && testService.isViewFlow()
+                    ? testResult.testStartTimestamp
+                    : testResult.testTypes[0].testTypeStartTimestamp
+                  )
                     | date: 'dd/MM/yyyy' : 'UTC'
                     | defaultNullOrEmpty
                 }}
@@ -540,6 +678,62 @@
               </td>
             </tr>
           }
+          @if (
+            testService.isGroup7() &&
+              testResult.testTypes[0].testResult === 'fail' &&
+              testResult.testTypes[0].adrFail;
+            as adrFail
+          ) {
+            <tr class="govuk-table__row">
+              <td class="govuk-table__header" style="width: 30%">
+                Reason(s) for failure:
+              </td>
+              <td class="govuk-table__cell" id="test-adrFailureReasons">
+                @if (adrFail.isRwtStandardFailure) {
+                  <p class="govuk-body">
+                    It does not meet the required roadworthiness standard
+                  </p>
+                }
+                @if (adrFail.isPart9Failure) {
+                  <p class="govuk-body">
+                    It does not comply with the special requirements of Part 9
+                  </p>
+                }
+              </td>
+            </tr>
+            @if (
+              adrFail.isPart9Failure &&
+              (adrFail.part9DocumentationNotes ||
+                adrFail.part9DeclarationsNotes ||
+                adrFail.part9VehicleNotes)
+            ) {
+              <tr class="govuk-table__row">
+                <td class="govuk-table__header" style="width: 30%">
+                  Why it does not comply with special requirements of part 9:
+                </td>
+                <td
+                  class="govuk-table__cell whitespace-pre-line overflow-anywhere"
+                  id="test-adrPart9Explanation"
+                >
+                  @if (adrFail.part9DocumentationNotes) {
+                    <p class="govuk-body">
+                      Documentation: {{ adrFail.part9DocumentationNotes }}
+                    </p>
+                  }
+                  @if (adrFail.part9DeclarationsNotes) {
+                    <p class="govuk-body">
+                      Declarations: {{ adrFail.part9DeclarationsNotes }}
+                    </p>
+                  }
+                  @if (adrFail.part9VehicleNotes) {
+                    <p class="govuk-body">
+                      Vehicle: {{ adrFail.part9VehicleNotes }}
+                    </p>
+                  }
+                </td>
+              </tr>
+            }
+          }
           @if (!testType.certificateNumber().hidden()) {
             <tr class="govuk-table__row">
               <td class="govuk-table__header" style="width: 30%">
@@ -610,7 +804,10 @@
                 </td>
               </tr>
             }
-            @if (!testType.testExpiryDate().hidden()) {
+            @if (
+              !testType.testExpiryDate().hidden() &&
+              !(testService.isViewFlow() && testService.isGroup12or14())
+            ) {
               <tr class="govuk-table__row">
                 <td class="govuk-table__header" style="width: 30%">
                   Expiry Date:
@@ -627,10 +824,17 @@
                 </td>
               </tr>
             }
-            @if (!testType.testAnniversaryDate().hidden()) {
+            @if (
+              !testType.testAnniversaryDate().hidden() &&
+              !(testService.isViewFlow() && testService.isGroup12or14())
+            ) {
               <tr class="govuk-table__row">
                 <td class="govuk-table__header" style="width: 30%">
-                  Anniversary Date:
+                  {{
+                    testService.isViewFlow()
+                      ? 'Anniversary date:'
+                      : 'Anniversary Date:'
+                  }}
                 </td>
                 <td
                   class="govuk-table__cell whitespace-pre-line overflow-anywhere"

@@ -1,5 +1,5 @@
 @if (techRecord$ | async; as techRecord) {
-  <app-vehicle-technical-record-wrapper
+  <app-vehicle-technical-record
     *appRoleRequired="roles.TechRecordView"
     [techRecord]="techRecord"
   />

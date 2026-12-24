@@ -1,13 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { FormArray, ValidatorFn } from '@angular/forms';
 import { AdrService } from '@services/adr/adr.service';
-import { FeatureFlags, FeatureToggleService } from '@services/feature-toggle-service/feature-toggle-service';
 import { isEmpty } from 'lodash-es';
 
 @Injectable({ providedIn: 'root' })
 export class AdrValidatorsService {
-	adrService = inject(AdrService);
-	featureToggleService = inject(FeatureToggleService);
+	private readonly adrService = inject(AdrService);
 
 	requiredWithDangerousGoods(message: string, accordion?: string): ValidatorFn {
 		return (control) => {
@@ -16,15 +14,12 @@ export class AdrValidatorsService {
 				(!control.value || (Array.isArray(control.value) && control.value.length === 0)) &&
 				this.adrService.canDisplayDangerousGoodsSection(control.parent.value)
 			) {
-				if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-					return {
-						required: {
-							error: `${message} is required with Approved to carry dangerous goods`,
-							accordion: accordion ? accordion : 'adr',
-						},
-					};
-				}
-				return { required: `${message} is required with Able to carry dangerous goods` };
+				return {
+					required: {
+						error: `${message} is required with Approved to carry dangerous goods`,
+						accordion: accordion || 'adr',
+					},
+				};
 			}
 
 			return null;
@@ -38,10 +33,7 @@ export class AdrValidatorsService {
 				!control.value &&
 				this.adrService.canDisplayCompatibilityGroupJSection(control.parent.value)
 			) {
-				if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-					return { required: { error: `${message} is required with Permitted dangerous goods`, accordion: 'adr' } };
-				}
-				return { required: `${message} is required with Permitted dangerous goods` };
+				return { required: { error: `${message} is required with Permitted dangerous goods`, accordion: 'adr' } };
 			}
 
 			return null;
@@ -56,10 +48,7 @@ export class AdrValidatorsService {
 				}
 
 				if (!control.value) {
-					if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-						return { required: { error: `${message} is required with ADR body type`, accordion: 'adr' } };
-					}
-					return { required: `${message} is required with ADR body type` };
+					return { required: { error: `${message} is required with ADR body type`, accordion: 'adr' } };
 				}
 			}
 
@@ -70,10 +59,7 @@ export class AdrValidatorsService {
 	requiredWithTankOrBattery(message: string): ValidatorFn {
 		return (control) => {
 			if (control.parent && !control.value && this.adrService.canDisplayTankOrBatterySection(control.parent.value)) {
-				if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-					return { required: { error: `${message} is required with ADR body type`, accordion: 'adr' } };
-				}
-				return { required: `${message} is required with ADR body type` };
+				return { required: { error: `${message} is required with ADR body type`, accordion: 'adr' } };
 			}
 
 			return null;
@@ -87,10 +73,7 @@ export class AdrValidatorsService {
 				!control.value &&
 				this.adrService.canDisplayTankStatementSelectSection(control.parent.value)
 			) {
-				if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-					return { required: { error: `${message} is required with Substances permitted`, accordion: 'adr' } };
-				}
-				return { required: `${message} is required with Substances permitted` };
+				return { required: { error: `${message} is required with Substances permitted`, accordion: 'adr' } };
 			}
 
 			return null;
@@ -100,10 +83,7 @@ export class AdrValidatorsService {
 	requiredWithBrakeEndurance(message: string): ValidatorFn {
 		return (control) => {
 			if (control.parent && !control.value && this.adrService.canDisplayWeightSection(control.parent.value)) {
-				if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-					return { required: { error: `${message} is required`, accordion: 'adr' } };
-				}
-				return { required: `${message} is required` };
+				return { required: { error: `${message} is required`, accordion: 'adr' } };
 			}
 
 			return null;
@@ -117,10 +97,7 @@ export class AdrValidatorsService {
 				!control.value &&
 				this.adrService.canDisplayBatteryListNumberSection(control.parent.value)
 			) {
-				if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-					return { required: { error: `${message} is required with Battery list applicable`, accordion: 'adr' } };
-				}
-				return { required: `${message} is required with Battery list applicable` };
+				return { required: { error: `${message} is required with Battery list applicable`, accordion: 'adr' } };
 			}
 
 			return null;
@@ -141,19 +118,11 @@ export class AdrValidatorsService {
 				const allFieldsEmpty = !tc3InspectionType?.value && !tc3PeriodicNumber?.value && !tc3ExpiryDate?.value;
 
 				if (allFieldsEmpty) {
-					if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-						return {
-							required: {
-								error: message,
-								anchorLink: `techRecord_adrDetails_tank_tankDetails_tc3Details_${index}_tc3Type`,
-								accordion: 'adr',
-							},
-						};
-					}
 					return {
 						required: {
 							error: message,
 							anchorLink: `techRecord_adrDetails_tank_tankDetails_tc3Details_${index}_tc3Type`,
+							accordion: 'adr',
 						},
 					};
 				}
@@ -183,38 +152,20 @@ export class AdrValidatorsService {
 					const control = unNumbersArray?.controls[index];
 					if (control) {
 						const errors = control.errors || {};
-						if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-							control.setErrors({
-								...errors,
-								required: {
-									error: `UN number ${index + 1} is required or remove UN number ${index + 1}`,
-									anchorLink: `techRecord_adrDetails_tank_tankDetails_tankStatement_productListUnNo-${index + 1}`,
-									accordion: 'adr',
-								},
-							});
-						} else {
-							control.setErrors({
-								...errors,
-								required: {
-									error: `UN number ${index + 1} is required or remove UN number ${index + 1}`,
-									anchorLink: `techRecord_adrDetails_tank_tankDetails_tankStatement_productListUnNo-${index + 1}`,
-								},
-							});
-						}
+						control.setErrors({
+							...errors,
+							required: {
+								error: `UN number ${index + 1} is required or remove UN number ${index + 1}`,
+								anchorLink: `techRecord_adrDetails_tank_tankDetails_tankStatement_productListUnNo-${index + 1}`,
+								accordion: 'adr',
+							},
+						});
 
-						if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-							return {
-								required: {
-									error: `UN number ${index + 1} is required or remove UN number ${index + 1}`,
-									anchorLink: `techRecord_adrDetails_tank_tankDetails_tankStatement_productListUnNo-${index + 1}`,
-									accordion: 'adr',
-								},
-							};
-						}
 						return {
 							required: {
 								error: `UN number ${index + 1} is required or remove UN number ${index + 1}`,
 								anchorLink: `techRecord_adrDetails_tank_tankDetails_tankStatement_productListUnNo-${index + 1}`,
+								accordion: 'adr',
 							},
 						};
 					}
@@ -252,34 +203,21 @@ export class AdrValidatorsService {
 					// Set errors on both simultaneously
 					refNo.setErrors({ ...refNoErrors, required: message });
 
-					if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-						unNumbers.controls[0].setErrors({
-							...unNumbersErrors,
-							required: {
-								error: message,
-								anchorLink: 'techRecord_adrDetails_tank_tankDetails_tankStatement_productListUnNo-1',
-								accordion: 'adr',
-							},
-						});
-					} else {
-						unNumbers.controls[0].setErrors({
-							...unNumbersErrors,
-							required: {
-								error: message,
-								anchorLink: 'techRecord_adrDetails_tank_tankDetails_tankStatement_productListUnNo-1',
-							},
-						});
-					}
+					unNumbers.controls[0].setErrors({
+						...unNumbersErrors,
+						required: {
+							error: message,
+							anchorLink: 'techRecord_adrDetails_tank_tankDetails_tankStatement_productListUnNo-1',
+							accordion: 'adr',
+						},
+					});
 
-					if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-						return {
-							required: {
-								error: message,
-								accordion: 'adr',
-							},
-						};
-					}
-					return { required: message };
+					return {
+						required: {
+							error: message,
+							accordion: 'adr',
+						},
+					};
 				}
 
 				// If reference number or the first UN number are populated, and the control is valid, then clear required error
@@ -297,10 +235,7 @@ export class AdrValidatorsService {
 	requiredWithADRApplicationApproved(message: string): ValidatorFn {
 		return (control) => {
 			if (control.parent && !control.value && this.adrService.applicationDetailsRequired(control.parent.value)) {
-				if (this.featureToggleService.isFeatureEnabled(FeatureFlags.TECH_RECORD_REDESIGN_CREATE_DETAILS)) {
-					return { required: { error: `${message} is required with Ready for inspection`, accordion: 'adr' } };
-				}
-				return { required: `${message} is required with Ready for inspection` };
+				return { required: { error: `${message} is required with Ready for inspection`, accordion: 'adr' } };
 			}
 
 			return null;

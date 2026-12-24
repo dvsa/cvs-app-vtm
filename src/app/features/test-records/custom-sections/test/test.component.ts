@@ -17,6 +17,7 @@ import { DefaultNullOrEmpty } from '@/src/app/pipes/default-null-or-empty/defaul
 import { FormNodeWidth } from '@/src/app/services/dynamic-forms/dynamic-form.types';
 import { MultiOptionsService } from '@/src/app/services/multi-options/multi-options.service';
 import { TestTypeService } from '@/src/app/services/test-type/test-type.service';
+import { ADR_FAILURE_PART_9, ADR_FAILURE_ROADWORTHINESS } from '@/src/app/services/test/test-result-form.model';
 import { TestService } from '@/src/app/services/test/test.service';
 import { selectAllReferenceDataByResourceType } from '@/src/app/store/reference-data';
 import { techRecord } from '@/src/app/store/technical-records';
@@ -26,6 +27,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, u
 import { FormField } from '@angular/forms/signals';
 import { ApprovalMediaDownloadComponent } from '@components/approval-media-download/approval-media-download.component';
 import { ReasonForNotLoading } from '@dvsa/cvs-type-definitions/types/v1/enums/reasonForNotLoading.enum.js';
+import { TestResults } from '@dvsa/cvs-type-definitions/types/v1/enums/testResult.enum.js';
 import { UnladenBodyType } from '@dvsa/cvs-type-definitions/types/v1/enums/unladenBodyType.enum.js';
 import { VehicleLoadStatusType } from '@dvsa/cvs-type-definitions/types/v1/enums/vehicleLoadStatus.enum.js';
 import { RadioComponent } from '@forms/components/govuk-form-group-radio/radio/radio.component';
@@ -34,6 +36,7 @@ import { GovukFormGroupTextareaComponent } from '@forms/components/govuk-form-gr
 import { getOptionsFromEnum } from '@forms/utils/enum-map';
 import { DocumentType } from '@models/document-type.enum';
 import { Modes } from '@models/modes.enum';
+import { TEST_TYPES_GROUP4_SPEC_TEST } from '@models/testTypeId.enum';
 import { Store } from '@ngrx/store';
 import { TechnicalRecordService } from '@services/technical-record/technical-record.service';
 import { GenerateAdrCertificateComponent } from './generate-adr-certificate/generate-adr-certificate.component';
@@ -75,15 +78,47 @@ export class TestComponent implements OnInit {
 	abandonReasons = computed(() => this.getAbandonReasonsList());
 
 	readonly FormNodeWidth = FormNodeWidth;
+	readonly ADR_FAILURE_PART_9 = ADR_FAILURE_PART_9;
+	readonly part9ExplanationError = computed(
+		() =>
+			this.testService.testType.adrFail().touched() &&
+			this.testService.testType
+				.adrFail()
+				.errors()
+				.some((error) => error.kind === 'adrPart9Explanation')
+	);
 	readonly ABANDON_REASONS_REGEX = new RegExp('\\. (?<!\\..\\. )');
 	readonly YES_NO_OPTIONS = YES_NO_OPTIONS;
+	readonly adrFailureOptions = [
+		{ value: ADR_FAILURE_ROADWORTHINESS, label: 'It does not meet the required roadworthiness standard' },
+		{ value: ADR_FAILURE_PART_9, label: 'It does not comply with the special requirements of Part 9' },
+	];
 	readonly UNLADEN_BODY_TYPES_OPTIONS = getOptionsFromEnum(UnladenBodyType);
 	readonly REASON_FOR_NOT_LOADING_OPTIONS = getOptionsFromEnum(ReasonForNotLoading);
 	constructor() {
-		// Like the dynamic form's CopyValueToRootControl, amending a COIF test copies the start time into the
-		// read-only "Test Date" as it changes. The payload takes the root timestamps from the test type regardless.
+		let previousResult: TestResults | null = null;
+		let previousTestTypeId: string | null = null;
 		effect(() => {
-			if (!this.testService.isSpecialistGroup2() || this.testService.mode() !== Modes.AMEND) return;
+			const { testTypeId, testResult } = this.testService.model().testTypes[0];
+			const shouldClear =
+				this.testService.isEditing() &&
+				testTypeId === previousTestTypeId &&
+				TEST_TYPES_GROUP4_SPEC_TEST.includes(testTypeId ?? '') &&
+				previousResult === TestResults.PASS &&
+				(testResult === TestResults.FAIL || testResult === TestResults.PRS);
+			previousTestTypeId = testTypeId;
+			previousResult = testResult;
+			if (shouldClear) {
+				untracked(() => this.testService.testType.secondaryCertificateNumber().value.set(null));
+			}
+		});
+		// The legacy COIF templates copy the editable start time into the read-only Test Date.
+		effect(() => {
+			if (
+				(!this.testService.isSpecialistGroup2() && !this.testService.isSpecialistGroup3()) ||
+				this.testService.mode() !== Modes.AMEND
+			)
+				return;
 			const start = this.testService.testType.testTypeStartTimestamp().value();
 			untracked(() => this.form.testStartTimestamp().value.set(start));
 		});
@@ -95,7 +130,14 @@ export class TestComponent implements OnInit {
 				? PASS_FAIL_ABANDONED_OPTIONS
 				: RESULT_OPTIONS;
 		}
-		if (this.testService.isSpecialistGroup1() || this.testService.isSpecialistGroup2()) {
+		if (
+			this.testService.isSpecialistGroup1() ||
+			this.testService.isSpecialistGroup2() ||
+			this.testService.isSpecialistGroup3()
+		) {
+			return PASS_FAIL_PRS_OPTIONS;
+		}
+		if (this.testService.isSpecialistGroup4()) {
 			return PASS_FAIL_PRS_OPTIONS;
 		}
 		return PASS_FAIL_OPTIONS;
