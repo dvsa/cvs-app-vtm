@@ -50,7 +50,7 @@ src/app/
   models/       # interfaces (*.model.ts) and enums (*.enum.ts)
 src/mocks/      # shared test fixtures and service mocks
 src/environments/  # setenv.ts writes environment.deploy.ts (git-ignored) or environment.prod.ts from .env
-docs/           # docmd documentation site (business, technical, development)
+docs/           # docmd documentation site (business, technical, development, ADRs)
 ```
 
 ### Path aliases
@@ -234,6 +234,7 @@ Patterns:
 | Config keys | `docs/technical/configuration.md` |
 | Feature flags | `docs/technical/feature-flags.md` |
 | Setup, scripts, tests, CI or release | `docs/development/*.md` |
+| A significant technical decision | Add an ADR in `docs/adr/`, numbered in date order |
 
 Rules:
 

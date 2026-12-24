@@ -7,6 +7,25 @@
 - [CVS Vehicle Testing Management](index.md)
   Find the right guide for a VTM journey, a code change or a release.
 
+## Adr
+
+- [ADR 0001: Reference data administration in VTM](adr/0001-reference-data-administration.md)
+  Why staff manage reference data inside VTM, using forms described by the data itself.
+- [ADR 0002: Biome replaces ESLint](adr/0002-biome.md)
+  Why Biome replaced ESLint and Prettier for TypeScript, and which rules were relaxed.
+- [ADR 0003: Technical records move off the Dynamic Form Service](adr/0003-technical-records-off-dynamic-forms.md)
+  Why technical record sections moved from the Dynamic Form Service to ordinary Angular components.
+- [ADR 0004: Betas opt-in and wrapper routing](adr/0004-betas-and-wrapper-routing.md)
+  Why old and new screens share one route through wrapper components, and why users can opt in to betas.
+- [ADR 0005: Remote feature flags](adr/0005-remote-feature-flags.md)
+  Why VTM fetches feature flags from the backend instead of shipping them in the build.
+- [ADR 0006: Bundle size](adr/0006-bundle-size.md)
+  What made the initial bundle large, how it was cut by over a third, and how to keep it small.
+- [ADR 0007: Vitest for unit tests](adr/0007-vitest.md)
+  Why VTM moved its unit tests from Jest to Vitest, and what sharing one test environment requires.
+- [ADR 0008: Signal forms for test results](adr/0008-signal-forms-for-test-results.md)
+  Why test results moved to one signal form on TestService, released one test type group at a time.
+
 ## Business
 
 - [Batch create](business/batch-create.md)

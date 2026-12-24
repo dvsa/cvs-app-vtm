@@ -6,7 +6,7 @@ description: What reference data is, who can change it and which screens use it.
 
 # Reference data
 
-Reference data is the set of options forms offer, such as tyre codes, vehicle makes and countries of registration. Staff can change it in VTM without a release.
+Reference data is the set of options forms offer, such as tyre codes, vehicle makes and countries of registration. Staff can change it in VTM without a release. [ADR 0001](/adr/0001-reference-data-administration) records how this came about.
 
 ## Managing it
 

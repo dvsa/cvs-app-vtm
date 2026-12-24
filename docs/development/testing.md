@@ -8,7 +8,7 @@ description: Unit test setup and conventions, the shared-environment trap, and w
 
 ## Unit tests
 
-Tests use Vitest through Angular's `unit-test` builder, with jsdom.
+Tests use Vitest through Angular's `unit-test` builder, with jsdom. [ADR 0007](/adr/0007-vitest) covers the move from Jest.
 
 | Task | Command |
 | --- | --- |

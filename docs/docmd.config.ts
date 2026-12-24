@@ -68,6 +68,23 @@ export default defineConfig({
 				{ title: 'Build and release', path: '/development/build-and-release' },
 			],
 		},
+		{
+			title: 'Architectural decision records',
+			collapsible: true,
+			children: [
+				{ title: 'ADR-0001: Reference data administration', path: '/adr/0001-reference-data-administration' },
+				{ title: 'ADR-0002: Biome replaces ESLint', path: '/adr/0002-biome' },
+				{
+					title: 'ADR-0003: Technical records off dynamic forms',
+					path: '/adr/0003-technical-records-off-dynamic-forms',
+				},
+				{ title: 'ADR-0004: Betas and wrapper routing', path: '/adr/0004-betas-and-wrapper-routing' },
+				{ title: 'ADR-0005: Remote feature flags', path: '/adr/0005-remote-feature-flags' },
+				{ title: 'ADR-0006: Bundle size', path: '/adr/0006-bundle-size' },
+				{ title: 'ADR-0007: Vitest for unit tests', path: '/adr/0007-vitest' },
+				{ title: 'ADR-0008: Signal forms for test results', path: '/adr/0008-signal-forms-for-test-results' },
+			],
+		},
 	],
 	layout: {
 		focusMode: true,

@@ -71,4 +71,4 @@ The app is being modernised in place, so two styles exist for several things:
 | Actions and reducers | `createAction`, `createReducer` | `createActionGroup`, `createFeature` |
 | Services | `@Injectable({ providedIn: 'root' })` | `@Service()` |
 
-`AGENTS.md` says which to use in new code.
+`AGENTS.md` says which to use in new code. For the size of the first download and how to keep it small, see [ADR 0006](/adr/0006-bundle-size).

@@ -6,7 +6,7 @@ description: The three form approaches in VTM, where each is used and how a test
 
 # Forms
 
-Most of VTM is forms. Three approaches exist, because the app is moving from the oldest to the newest one area at a time.
+Most of VTM is forms. Three approaches exist, because the app is moving from the oldest to the newest one area at a time. [ADR 0003](/adr/0003-technical-records-off-dynamic-forms) and [ADR 0008](/adr/0008-signal-forms-for-test-results) explain why.
 
 | Approach | Used by | Where |
 | --- | --- | --- |
