@@ -10,14 +10,10 @@ import { FeatureToggleService } from '@services/feature-toggle-service/feature-t
 export class DTOLayer {
 	featureToggleService = inject(FeatureToggleService);
 
-	transformCreatePayload(editingTestResult: TestResultSchema) {
-		if (!this.featureToggleService.isFeatureEnabled('testresultcreate')) {
+	transformCreatePayload(editingTestResult: TestResultSchema): TestResultSchema {
+		const testTypeId = editingTestResult.testTypes?.[0]?.testTypeId;
+		if (!this.featureToggleService.shouldUseV2TestResults(testTypeId)) {
 			return editingTestResult;
-		}
-		if (!this.featureToggleService.isFeatureEnabled('testresultamend')) {
-			return editingTestResult.testTypes.some((testType) => TEST_TYPES_GROUP15_16.includes(testType.testTypeId))
-				? this.transformModificationDetails(editingTestResult)
-				: editingTestResult;
 		}
 		const payload = this.stripCentralDocsForNonApplicableTestTypes(editingTestResult);
 
@@ -26,13 +22,8 @@ export class DTOLayer {
 	}
 
 	transformAmendPayload(editingTestResult: TestResultSchema): TestResultSchema {
-		if (!this.featureToggleService.isFeatureEnabled('testresultcreate')) {
-			return editingTestResult;
-		}
-		if (
-			!this.featureToggleService.isFeatureEnabled('testresultamend') &&
-			!editingTestResult.testTypes.some((testType) => TEST_TYPES_GROUP15_16.includes(testType.testTypeId))
-		) {
+		const testTypeId = editingTestResult.testTypes?.[0]?.testTypeId;
+		if (!this.featureToggleService.shouldUseV2TestResults(testTypeId)) {
 			return editingTestResult;
 		}
 		return this.transformModificationDetails(editingTestResult);

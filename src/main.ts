@@ -75,7 +75,7 @@ export function MSALGuardConfigFactory(): MsalGuardConfiguration {
 	};
 }
 
-const featureFactory = (store: Store) => () => store.dispatch(fetchFeatureFlags({ local: false }));
+const featureFactory = (store: Store) => () => store.dispatch(fetchFeatureFlags());
 
 if (environment.production) {
 	enableProdMode();

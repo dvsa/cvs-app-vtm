@@ -20,6 +20,7 @@ import { StatusCodes, VehicleTypes } from '@models/vehicle-tech-record.model';
 import { provideMockActions } from '@ngrx/effects/testing';
 import { Action } from '@ngrx/store';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
+import { DTOLayer } from '@services/dto/dto.service';
 import { DynamicFormService } from '@services/dynamic-forms/dynamic-form.service';
 import { FormNode, FormNodeTypes } from '@services/dynamic-forms/dynamic-form.types';
 import { FeatureToggleService } from '@services/feature-toggle-service/feature-toggle-service';
@@ -204,6 +205,13 @@ describe('TestResultsEffects', () => {
 				DynamicFormService,
 				FeatureToggleService,
 				{
+					provide: DTOLayer,
+					useValue: {
+						transformCreatePayload: vi.fn((value: TestResultSchema) => value),
+						transformAmendPayload: vi.fn((value: TestResultSchema) => value),
+					},
+				},
+				{
 					provide: HttpService,
 					useValue: {
 						getRecalls: vi.fn(),
@@ -354,9 +362,22 @@ describe('TestResultsEffects', () => {
 			[false, true, false],
 			[true, false, true],
 			[true, true, true],
-		])('applies amendment cleanup with create=%s and amend=%s', (createEnabled, amendEnabled, shouldTransform) => {
-			vi.spyOn(featureToggleService, 'isFeatureEnabled').mockImplementation((...features) =>
-				features.some((feature) => (feature === 'testresultcreate' ? createEnabled : amendEnabled))
+		])('applies amendment cleanup with create=%s and amend=%s', (_createEnabled, _amendEnabled, shouldTransform) => {
+			vi.spyOn(featureToggleService, 'shouldUseV2TestResults').mockReturnValue(shouldTransform);
+			const dtoLayer = TestBed.inject(DTOLayer);
+			vi.mocked(dtoLayer.transformAmendPayload).mockImplementation((testResult) =>
+				shouldTransform
+					? {
+							...testResult,
+							testTypes: testResult.testTypes.map((testType) => {
+								const { modificationTypeUsed, modType, ...rest } = testType;
+								return {
+									...rest,
+									modType: modType && typeof modType !== 'string' ? { code: modType.code } : modType,
+								};
+							}),
+						}
+					: testResult
 			);
 			const value = createMockTestResult({
 				testTypes: [
@@ -400,10 +421,13 @@ describe('TestResultsEffects', () => {
 				actions$ = hot('-a-', { a: updateTestResult({ value: newTestResult }) });
 
 				vi.spyOn(testResultsService, 'saveTestResult').mockReturnValue(cold('---b', { b: newTestResult }));
+				const dtoLayer = TestBed.inject(DTOLayer);
 
 				expectObservable(effects.updateTestResult$).toBe('----b', {
 					b: updateTestResultSuccess({ payload: { id: '1', changes: newTestResult } }),
 				});
+				testScheduler.flush();
+				expect(dtoLayer.transformAmendPayload).toHaveBeenCalled();
 			});
 		});
 
@@ -988,11 +1012,14 @@ describe('TestResultsEffects', () => {
 				vi.spyOn(testResultsService, 'postTestResult').mockReturnValue(
 					cold('---b|', { testResultId: testResult }) as unknown as Observable<{ testResultId: string }>
 				);
+				const dtoLayer = TestBed.inject(DTOLayer);
 
 				// expect effect to return success action
 				expectObservable(effects.createTestResult$).toBe('----b', {
 					b: createTestResultSuccess({ payload: { id: testResult.testResultId, changes: testResult } }),
 				});
+				testScheduler.flush();
+				expect(dtoLayer.transformCreatePayload).toHaveBeenCalledWith(testResult);
 			});
 		});
 

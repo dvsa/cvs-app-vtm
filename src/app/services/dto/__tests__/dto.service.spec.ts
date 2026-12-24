@@ -7,7 +7,7 @@ import { DTOLayer } from '../dto.service';
 
 describe('DTOLayer', () => {
 	let service: DTOLayer;
-	const featureToggleService = { isFeatureEnabled: vi.fn<(feature: string) => boolean>() };
+	const featureToggleService = { shouldUseV2TestResults: vi.fn<(testTypeId?: string) => boolean>() };
 	const createResult = () =>
 		createMockTestResult({
 			testTypes: ['41', '1'].map((testTypeId) =>
@@ -22,29 +22,25 @@ describe('DTOLayer', () => {
 		});
 
 	beforeEach(() => {
-		featureToggleService.isFeatureEnabled.mockReturnValue(true);
+		featureToggleService.shouldUseV2TestResults.mockReturnValue(true);
 		TestBed.configureTestingModule({
 			providers: [{ provide: FeatureToggleService, useValue: featureToggleService }],
 		});
 		service = TestBed.inject(DTOLayer);
 	});
 
-	it.each([
-		[false, false],
-		[false, true],
-		[true, false],
-	])('leaves the payload untouched when create=%s and amend=%s', (createEnabled, amendEnabled) => {
-		featureToggleService.isFeatureEnabled.mockImplementation((feature) =>
-			feature === 'testresultcreate' ? createEnabled : amendEnabled
-		);
+	it('leaves the payload untouched when the refactor is disabled', () => {
+		featureToggleService.shouldUseV2TestResults.mockReturnValue(false);
 		const result = createResult();
 		const original = structuredClone(result);
 
 		expect(service.transformCreatePayload(result)).toBe(result);
 		expect(result).toEqual(original);
+		expect(featureToggleService.shouldUseV2TestResults).toHaveBeenCalledWith('41');
 	});
 
 	it('removes anniversary dates and retains central documents only for applicable tests without mutating input', () => {
+		featureToggleService.shouldUseV2TestResults.mockReturnValue(true);
 		const result = createResult();
 		const original = structuredClone(result);
 		Object.freeze(result);
@@ -81,9 +77,7 @@ describe('DTOLayer', () => {
 	])(
 		'gates amendment cleanup for create=%s, amend=%s and test type %s',
 		(createEnabled, amendEnabled, testTypeId, shouldTransform) => {
-			featureToggleService.isFeatureEnabled.mockImplementation((feature) =>
-				feature === 'testresultcreate' ? createEnabled : amendEnabled
-			);
+			featureToggleService.shouldUseV2TestResults.mockReturnValue(shouldTransform);
 			const result = createMockTestResult({
 				testTypes: [createMockTestType({ testTypeId, modType: { code: 'p', description: '' } })],
 			});
@@ -147,8 +141,8 @@ describe('DTOLayer', () => {
 		});
 
 		describe('inactive modification details', () => {
-			it('cleans group 15/16 creation when only the creation feature is enabled', () => {
-				featureToggleService.isFeatureEnabled.mockImplementation((feature) => feature === 'testresultcreate');
+			it('cleans group 15/16 creation when V2 is enabled', () => {
+				featureToggleService.shouldUseV2TestResults.mockReturnValue(true);
 				const result = createMockTestResult({
 					testTypes: [
 						createMockTestType({
@@ -162,7 +156,7 @@ describe('DTOLayer', () => {
 				const payload = service.transformCreatePayload(result);
 				expect(payload.testTypes[0]).not.toHaveProperty('modificationTypeUsed');
 				expect(payload.testTypes[0].modType).toEqual({ code: 'p' });
-				expect(payload.testTypes[0].testAnniversaryDate).toBe(result.testTypes[0].testAnniversaryDate);
+				expect(payload.testTypes[0]).not.toHaveProperty('testAnniversaryDate');
 			});
 
 			it.each([

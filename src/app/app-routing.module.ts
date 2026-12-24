@@ -7,6 +7,7 @@ import { FeatureToggleGuard } from '@guards/feature-toggle-guard/feature-toggle.
 import { RoleGuard } from '@guards/role-guard/roles.guard';
 import { Roles } from '@models/roles.enum';
 import { RootRoutes } from '@models/routes.enum';
+import { FeatureFlags } from '@store/feature-flags/feature-flags.feature';
 import { LoginComponent } from './features/login/login.component';
 import { techRecordViewResolver } from './resolvers/tech-record-view/tech-record-view.resolver';
 import { titleResolver } from './resolvers/title/title.resolver';
@@ -77,7 +78,7 @@ const routes: Routes = [
 			},
 			{
 				path: RootRoutes.BETAS,
-				data: { title: 'Betas', featureToggleName: 'betas' },
+				data: { title: 'Betas', featureToggleName: FeatureFlags.BETAS },
 				canActivate: [MsalGuard, FeatureToggleGuard],
 				loadComponent: () => import('./features/betas/betas.component').then((m) => m.BetasComponent),
 			},
